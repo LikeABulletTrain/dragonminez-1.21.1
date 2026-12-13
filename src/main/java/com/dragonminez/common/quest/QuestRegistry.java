@@ -292,8 +292,8 @@ public class QuestRegistry {
 	 */
 	private static void loadSingleSagaFile(Path sagaDir, Path file, Map<String, String> sagaSources) {
 		String display = "sagas/" + relativeName(sagaDir, file);
-		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-			JsonObject root = GSON.fromJson(reader, JsonObject.class);
+		try {
+			JsonObject root = QuestBiomeTagMigration.read(file);
 			if (root == null) {
 				reportError(display, "the file is empty, saga skipped");
 				return;
@@ -390,8 +390,8 @@ public class QuestRegistry {
 
 			for (Path file : files) {
 				String display = "quests/" + folder.getFileName() + "/" + file.getFileName();
-				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-					JsonObject root = GSON.fromJson(reader, JsonObject.class);
+				try {
+					JsonObject root = QuestBiomeTagMigration.read(file);
 					QuestParser.validate("quests", display, root);
 					Quest quest = parseQuestOrReport(display, root);
 					if (quest == null) continue;
@@ -483,8 +483,8 @@ public class QuestRegistry {
 
 	private static void loadSingleSideQuestFile(Path sideQuestDir, Path file, Map<String, String> idSources) {
 		String display = "sidequests/" + relativeName(sideQuestDir, file);
-		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-			JsonObject root = GSON.fromJson(reader, JsonObject.class);
+		try {
+			JsonObject root = QuestBiomeTagMigration.read(file);
 			QuestParser.validate("quests", display, root);
 			Quest quest = parseQuestOrReport(display, root);
 			if (quest == null) return;

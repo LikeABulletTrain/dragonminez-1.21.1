@@ -625,14 +625,11 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 
 	@Override
 	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-		int index = Mth.clamp(getSeatIndex(passenger), 0, properties.seatCount() - 1);
-		Vec3 seat = properties.seats().get(index);
-		// Upstream seat origins include the 1.20 player offsets: hip - 0.6 + 0.35.
-		// Convert back to a hip anchor before 1.21 subtracts the rider attachment.
-		if (passenger instanceof Player) seat = seat.add(0.0D, PLAYER_SEAT_OFFSET, 0.0D);
-		if (this.level().isClientSide) seat = applyVisualTransform(seat, 1.0F);
-		return seat.yRot(-this.getYRot() * Mth.DEG_TO_RAD);
-	}
+        int index = getSeatIndex(passenger);
+        if (index < 0) return super.getPassengerAttachmentPoint(passenger, dimensions, scale);
+        Vec3 seat = properties.seats().get(index);
+        return this.level().isClientSide ? applyVisualTransform(seat, 1.0F) : seat;
+    }
 
 	@Override
 	protected void positionRider(Entity passenger, MoveFunction callback) {

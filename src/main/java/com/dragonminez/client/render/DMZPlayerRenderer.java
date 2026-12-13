@@ -210,7 +210,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 			);
 		}
 
-		if (!hudPortrait && FlySkillEvent.getInstance().isFlyingFast(entity)
+		if (!hudPortrait && !entity.isPassenger() && FlySkillEvent.getInstance().isFlyingFast(entity)
 				&& !com.dragonminez.common.init.entities.ki.GumBindEntity.isClientBound(entity)) {
 			float pivotY = entity.getBbHeight() / 2f;
 			poseStack.translate(0, pivotY, 0);
