@@ -2,6 +2,8 @@ package com.dragonminez.client.render.layer;
 
 import com.dragonminez.client.render.effects.CandyEffect;
 import com.dragonminez.Reference;
+import com.dragonminez.client.render.EntityPreviewRenderContext;
+import com.dragonminez.client.render.compat.AeroCamSyncCompat;
 import com.dragonminez.client.render.compat.CosmeticArmorCompat;
 import com.dragonminez.client.render.firstperson.dto.FirstPersonManager;
 import com.dragonminez.client.render.HeadPortraitRenderer;
@@ -221,16 +223,23 @@ public class DMZHairLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 
 	private boolean shouldRenderHair(T animatable) {
 		if (animatable.isInvisible() && !animatable.isSpectator()) return false;
-		if (CandyEffect.isCandy(animatable)) return false;
+		if (CandyEffect.isCandy(animatable) || animatable.hasEffect(MainEffects.CANDY)) return false;
 		if (HeadPortraitRenderer.isActive()) return true;
-		if (FirstPersonManager.shouldRenderFirstPerson(animatable)) return false;
+		Minecraft minecraft = Minecraft.getInstance();
+		if (animatable == minecraft.player
+				&& FirstPersonManager.shouldRenderFirstPerson(animatable)
+				&& !EntityPreviewRenderContext.isRendering()) return false;
+		if (FirstPersonManager.shouldRenderFirstPerson(animatable)
+				&& !AeroCamSyncCompat.isLoaded()
+				&& !EntityPreviewRenderContext.isRendering()) return false;
 
 		ItemStack headItem = resolveHeadArmorStack(animatable);
 		if (!headItem.isEmpty()) {
 			ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(headItem.getItem());
 			if (itemId != null) {
 				List<String> allowedHelmets = ConfigManager.getServerConfig().getGameplay().getHelmetsThatKeepHair();
-				if (!allowedHelmets.contains(itemId.toString())) return false;
+				boolean createGoggles = itemId.getNamespace().equals("create") && itemId.getPath().equals("goggles");
+				if (!createGoggles && !allowedHelmets.contains(itemId.toString())) return false;
 			}
 		}
 		return true;

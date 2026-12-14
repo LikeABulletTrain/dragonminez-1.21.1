@@ -18,6 +18,9 @@ import com.dragonminez.server.events.players.statuseffect.RelicItemsStatusHandle
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EffectInstance;
@@ -154,7 +157,7 @@ public final class TransformationPostShaderManager {
 		applyRuntimeUniforms(postChain, partialTicks, mc);
 	}
 
-	public static void processShaderpackOutline(float partialTicks) {
+	public static void processShaderpackOutline(float partialTicks, Matrix4f view) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.level == null || mc.gameRenderer == null) return;
 		if (ACTIVE_MASK_PLAYERS.isEmpty() || activeUniformState == null || !ModRenderTypes.hasTransformationMaskShader()) return;
@@ -169,11 +172,19 @@ public final class TransformationPostShaderManager {
 		maskTarget.clear(Minecraft.ON_OSX);
 		maskTarget.copyDepthFrom(main);
 
+		// The queued entity vertices are camera-relative. AFTER_LEVEL has already
+		// restored the global model-view, so apply the world view for this draw.
+		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		modelView.pushMatrix();
+		modelView.set(view);
+		RenderSystem.applyModelViewMatrix();
 		TransformationMaskRenderState.setCurrentTargets(maskTarget);
 		try {
 			maskBufferSource.endMaskBatch();
 		} finally {
 			TransformationMaskRenderState.setCurrentTargets(null);
+			modelView.popMatrix();
+			RenderSystem.applyModelViewMatrix();
 			main.bindWrite(false);
 		}
 
@@ -470,4 +481,9 @@ public final class TransformationPostShaderManager {
 			);
 		}
 	}
+    /** Retains the feature API while sharing the captured world-view mask path. */
+    public static void processShaderpackOutline(float partialTicks) {
+        processShaderpackOutline(partialTicks, com.dragonminez.client.render.CameraProjectionCapture
+                .viewPoseStack(new PoseStack()).last().pose());
+    }
 }

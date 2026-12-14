@@ -50,3 +50,7 @@ Native tests also caught one-point resource costs being snapped back to full; ke
 - Feature branch: 91 unit tests and 124 native server GameTests passed, including the complete 147-slot legacy packet layout, eight appended packets, network-thread handling, deferred strict protocol validation, NBT stat retention, pinned respawn target, quest backups/backfills, Lua resource spending and the imported gameplay/API coverage.
 - Packaging checks verify all 26 compatibility and 29 public API top-level classes, nested LuaJ, MariaDB relocation and bundled license notices. Lua editor declarations are regenerated from the runtime vocabulary.
 - No manual client/modpack rendering validation was performed. The feature release is a prerelease; use the same feature jar on client and server. CI/release links and published jar checksums are recorded in release notes.
+
+## Original port fixes
+
+The [carry-forward audit](original-port-fix-coverage.md) tracks all 18 post-2.1.3 fixes and the eight distinct supplied v2.2/v2.2.1 commits. Our fixes remain part of both builds; lueefr gameplay additions remain exclusive to the feature branch.

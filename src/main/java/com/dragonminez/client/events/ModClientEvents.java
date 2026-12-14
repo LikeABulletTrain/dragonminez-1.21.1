@@ -93,6 +93,7 @@ public class ModClientEvents {
 
 	@SubscribeEvent
 	public static void registerGuiOverlays(RegisterGuiLayersEvent e) {
+		e.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "lock_on_hud"), LockOnEvent.HUD_LOCK_ON);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "ki_sense_hud"), com.dragonminez.client.gui.hud.KiSenseOverlay.HUD_KI_SENSE);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "party_marker_hud"), com.dragonminez.client.gui.hud.PartyMarkerOverlay.HUD_PARTY_MARKER);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "xenoversehud"), XenoverseHUD.HUD_XENOVERSE);

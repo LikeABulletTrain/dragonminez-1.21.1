@@ -56,6 +56,14 @@ public abstract class ScaledScreen extends Screen implements TutorialHost {
 			renderable.render(graphics, mouseX, mouseY, partialTick);
 		}
 	}
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		if (this.minecraft != null && this.minecraft.level != null) {
+			// Match the in-world gradient used by Screen in 1.20.1, without 1.21's blur.
+			renderTransparentBackground(graphics);
+		} else {
+			super.renderBackground(graphics, mouseX, mouseY, partialTick);
+		}
+	}
 
 	protected void updateUiScale() {
 		if (this.minecraft == null) {

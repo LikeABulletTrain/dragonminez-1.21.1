@@ -372,7 +372,7 @@ public class GeneralServerConfig {
 		private Double HTCTpMultiplier = 1.75;
 		private Double otherworldDeadTpMultiplier = 2.0;
 		private Boolean maxLevelValueInsteadOfStats = true;
-		private Integer maxValue = 1000000;
+		private Long maxValue = 1_000_000L;
 		private Double vitCurveKnee = 16000.0;
 		private Double defCurveKnee = 20000.0;
 		private CapsulesConfig capsules = new CapsulesConfig();
@@ -559,7 +559,7 @@ public class GeneralServerConfig {
 		}
 
 		public Integer getMaxValue() {
-			return Math.max(1000, Math.min(maxValue, Integer.MAX_VALUE));
+			return (int) Math.max(1000L, Math.min(maxValue != null ? maxValue : 1_000_000L, Integer.MAX_VALUE));
 		}
 
 		public Boolean getMaxLevelValueInsteadOfStats() {

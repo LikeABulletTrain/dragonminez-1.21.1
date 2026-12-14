@@ -89,7 +89,7 @@ public class DMZCloudsRenderer {
 			VertexBuffer.unbind();
 		}
 
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShader(GameRenderer::getRendertypeCloudsShader);
 		RenderSystem.setShaderTexture(0, CLOUDS_LOCATION);
 
 		poseStack.pushPose();
@@ -134,7 +134,7 @@ public class DMZCloudsRenderer {
 		float shadowG = g * 0.6F;
 		float shadowB = b * 0.6F;
 
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShader(GameRenderer::getRendertypeCloudsShader);
 		BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
 
 		float floorY = (float) Math.floor(y / 4.0D) * 4.0F;

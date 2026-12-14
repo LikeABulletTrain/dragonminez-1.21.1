@@ -2,6 +2,7 @@ package com.dragonminez.client.events;
 
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import com.dragonminez.Reference;
+import com.dragonminez.client.render.CameraProjectionCapture;
 import com.dragonminez.client.render.effects.AuraBorderRenderer;
 import com.dragonminez.client.render.effects.AuraRenderer;
 import com.dragonminez.client.render.effects.AuraTrailRenderer;
@@ -93,28 +94,36 @@ public class PlayerEffectsRenderHandler {
 				mc.getMainRenderTarget().bindWrite(false);
 				renderWeapons(mc, event);
 				renderEffects(mc, event);
-				TransformationPostShaderManager.processShaderpackOutline(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+				TransformationPostShaderManager.processShaderpackOutline(event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix());
 			}
 			return;
 		}
 
 		if (stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
 			renderWeapons(mc, event);
-		} else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
-			int fabulousLayer = BloomPipeline.bindMainIfFabulousLayer();
-			try {
-				renderEffects(mc, event);
-			} finally {
-				BloomPipeline.restoreFramebuffer(fabulousLayer);
-			}
 		}
+        if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            mc.getMainRenderTarget().bindWrite(false);
+            renderEffects(mc, event);
+        }
 	}
 
 	private static void renderWeapons(Minecraft mc, RenderLevelStageEvent event) {
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-		PoseStack poseStack = createDeferredEffectPose(event);
-		KiWeaponRenderer.processWeapons(buffers, poseStack);
+		PoseStack poseStack = event.getPoseStack();
+		// Queued weapon vertices include the entity render's model-view transform.
+		// Flush existing world geometry before drawing those vertices with identity.
 		buffers.endBatch();
+		var modelView = RenderSystem.getModelViewStack();
+		modelView.pushMatrix().identity();
+		RenderSystem.applyModelViewMatrix();
+		try {
+			KiWeaponRenderer.processWeapons(buffers, poseStack);
+			buffers.endBatch();
+		} finally {
+			modelView.popMatrix();
+			RenderSystem.applyModelViewMatrix();
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -186,7 +195,7 @@ public class PlayerEffectsRenderHandler {
 			if (cameraPos.distanceToSqr(entityPos) < 0.25) isCameraColliding = true;
 		}
 
-		AuraRenderer.processFusionFlashes(mc, gameTime, partialTick, poseStack, buffers);
+		AuraRenderer.processFusionFlashes(mc, gameTime, partialTick, CameraProjectionCapture.viewPoseStack(poseStack), buffers);
 		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
