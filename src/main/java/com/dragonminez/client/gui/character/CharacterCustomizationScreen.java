@@ -1765,7 +1765,10 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	private boolean handlePreviewGridClick(double uiMouseX, double uiMouseY) {
 		int top = getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2 + LEFT_PANEL_PADDING;
-		TabId tab = tabId(activeTabs.get(currentTabIndex));
+		CharacterTab activeTab = activeTabs.get(currentTabIndex);
+		if (!activeTab.isBuiltIn()) return false;
+		TabId tab = tabId(activeTab);
+		if (tab == null) return false;
 
 		return switch (tab) {
 			case PRESET -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 40, character.getMinBodyType(), getCombinedBodyTypeCount(), presetGridRows(), bodyTypeBar, this::setBodyTypeFromPreview);

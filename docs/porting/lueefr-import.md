@@ -22,3 +22,7 @@ On quest load, replace only BIOME objects whose `biome` is exactly `#neoforge:is
 ## Verification
 
 Regression coverage includes nested/current-version/custom quest files, exact backups, idempotence, unrelated tags and malformed JSON. Native GameTests cover punch machines and vehicle seating. Published build evidence and remaining runtime limits are recorded in the release notes after validation; upstream validation reports are not proof of this integration.
+
+## Original port fixes
+
+The [carry-forward audit](original-port-fix-coverage.md) tracks all 18 post-2.1.3 fixes and the eight distinct supplied v2.2/v2.2.1 commits. Our fixes remain part of both builds; lueefr gameplay additions remain exclusive to the feature branch.

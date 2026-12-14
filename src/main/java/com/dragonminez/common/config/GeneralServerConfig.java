@@ -485,7 +485,7 @@ public class GeneralServerConfig {
 		// Long, not Integer: server owners set this well past Integer.MAX_VALUE (10000000000 is a
 		// real value in the wild). As an Integer, Gson aborts the whole parse with
 		// "Expected an int but was 10000000000", which takes the entire synced config down with it.
-		private Long maxValue = 10000L;
+		private Long maxValue = 1_000_000L;
 		private Double vitCurveKnee = 16000.0;
 		private Double defCurveKnee = 20000.0;
 		private CapsulesConfig capsules = new CapsulesConfig();
@@ -663,7 +663,7 @@ public class GeneralServerConfig {
 		}
 
 		public Integer getMaxValue() {
-			return (int) Math.max(1000L, Math.min(maxValue != null ? maxValue : 10000L, Integer.MAX_VALUE));
+			return (int) Math.max(1000L, Math.min(maxValue != null ? maxValue : 1_000_000L, Integer.MAX_VALUE));
 		}
 
 		public Boolean getMaxLevelValueInsteadOfStats() {
