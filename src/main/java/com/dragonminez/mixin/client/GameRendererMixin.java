@@ -19,13 +19,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
 	@Shadow @Final private Camera mainCamera;
 
-	@ModifyVariable(method = "renderLevel", at = @At(value = "STORE"), ordinal = 0)
-	private PoseStack dragonminez$applyFlightRoll(PoseStack poseStack) {
-		float roll = ((RollCamera) mainCamera).dragonminez$getRoll();
-		if (Math.abs(roll) > 0.01F) poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
-		return poseStack;
-	}
 
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;rotation()Lorg/joml/Quaternionf;"))
+    private org.joml.Quaternionf dragonminez$applyFlightRoll(org.joml.Quaternionf rotation) {
+        float roll = ((RollCamera) mainCamera).dragonminez$getRoll();
+        return Math.abs(roll) > 0.01F ? new org.joml.Quaternionf(rotation).rotateZ(-roll * ((float)Math.PI / 180.0F)) : rotation;
+    }
 
 	@Inject(method = "render", at = @At("RETURN"))
 	private void dragonminez$checkTooltipRendered(CallbackInfo ci) {

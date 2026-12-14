@@ -1,5 +1,6 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -36,19 +37,23 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public final class TechniquePreview {
 	private enum Phase { CHARGE, FIRE, REST }
 
@@ -315,12 +320,14 @@ public final class TechniquePreview {
 			case MEDIUM_BALL -> {
 				KiBlastEntity ball = new KiBlastEntity(level, player);
 				ball.setupKiBlastPlayer(player, 0.0F, speed, core, border, outline, size);
+                ball.poseOffset(player, spec.getAnimationPrefix());
 				ball.setCastTime(charge);
 				yield ball;
 			}
 			case GIANT_BALL -> {
 				KiBlastEntity ball = new KiBlastEntity(level, player);
 				ball.setupKiLargeBlastPlayer(player, 0.0F, speed, core, border, outline, size);
+                ball.poseOffset(player, spec.getAnimationPrefix());
 				ball.setCastTime(charge);
 				yield ball;
 			}
@@ -376,7 +383,8 @@ public final class TechniquePreview {
 		};
 
 		if (entity == null) return;
-		entity.setKiType(spec.getKiType().ordinal());
+		entity.castPose(spec.getAnimationPrefix());
+        entity.setKiType(spec.getKiType().ordinal());
 		main = add(entity, Integer.MAX_VALUE, false, false, false, PIECES);
 	}
 
@@ -641,7 +649,7 @@ public final class TechniquePreview {
 			overridePose(player);
 		} else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
 			restorePose(player);
-			enqueue(mc, event.getPoseStack(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+			enqueue(mc, event.getPoseStack(), event.getPartialTick().getGameTimeDeltaPartialTick(true));
 		}
 	}
 

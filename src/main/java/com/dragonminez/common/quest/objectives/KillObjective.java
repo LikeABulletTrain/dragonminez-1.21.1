@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -11,6 +12,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+@Getter
 
 public class KillObjective extends QuestObjective {
 
@@ -115,74 +117,7 @@ public class KillObjective extends QuestObjective {
 		}
 	}
 
-	public String getEntityId() {
-		return this.entityId;
-	}
-
-	public int getCount() {
-		return this.count;
-	}
-
-	public double getHealth() {
-		return this.health;
-	}
-
-	public double getMeleeDamage() {
-		return this.meleeDamage;
-	}
-
-	public double getKiDamage() {
-		return this.kiDamage;
-	}
-
-	public SpawnMode getSpawnMode() {
-		return this.spawnMode;
-	}
-
-	public CountMode getCountMode() {
-		return this.countMode;
-	}
-
-	public int getTextureVariant() {
-		return this.textureVariant;
-	}
-
-	public int getAiTier() {
-		return this.aiTier;
-	}
-
-	public boolean isCanTransform() {
-		return this.canTransform;
-	}
-
-	public Double getTransformHealth() {
-		return this.transformHealth;
-	}
-
-	public Double getTransformMeleeDamage() {
-		return this.transformMeleeDamage;
-	}
-
-	public Double getTransformKiDamage() {
-		return this.transformKiDamage;
-	}
-
-	public Double getTransformHealthMultiplier() {
-		return this.transformHealthMultiplier;
-	}
-
-	public Double getTransformMeleeMultiplier() {
-		return this.transformMeleeMultiplier;
-	}
-
-	public Double getTransformKiMultiplier() {
-		return this.transformKiMultiplier;
-	}
-
 	/**
 	 * Fraction of max health (0..1) at which this enemy triggers its transformation.
 	 */
-	public Double getTransformTriggerPercent() {
-		return this.transformTriggerPercent;
-	}
 }

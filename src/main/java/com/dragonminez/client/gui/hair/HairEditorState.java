@@ -34,6 +34,8 @@ final class HairEditorState implements HairRenderContext.Preview {
 	private final String initialGlobalColor;
 
 	private HairStyleSlot slot = HairStyleSlot.BASE;
+    String formId;
+    int slotCount() { return formId==null?HairStyleSlot.count():1; }
 	private CustomHair.HairFace face = CustomHair.HairFace.FRONT;
 	private CustomHair.HairFace selectedFace;
 	private int selectedIndex = -1;
@@ -117,7 +119,7 @@ final class HairEditorState implements HairRenderContext.Preview {
 	}
 
 	void setSlot(HairStyleSlot newSlot) {
-		if (newSlot == slot) return;
+		if (newSlot == slot || (formId!=null && newSlot!=HairStyleSlot.BASE)) return;
 		slot = newSlot;
 		clampSegmentSelection();
 		restartPulse();
@@ -381,6 +383,16 @@ final class HairEditorState implements HairRenderContext.Preview {
 		style().setKeepEmpty(true);
 		selectedSegment = -1;
 	}
+
+    void loadPreset(EnumMap<HairStyleSlot, CustomHair> imported, boolean base) {
+        recordStep();
+        imported.forEach((key, hair) -> styles.get(key).copyFrom(hair));
+        hairBase = base;
+        presetId = 0;
+        forceDirty = true;
+        simulation.invalidateSimulation();
+        clampSegmentSelection();
+    }
 
 	void replaceStyles(EnumMap<HairStyleSlot, CustomHair> imported) {
 		recordStep();

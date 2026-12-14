@@ -1,5 +1,6 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.DMZRendererCache;
 import com.dragonminez.client.render.util.IrisCompat;
@@ -29,11 +30,14 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -45,7 +49,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public final class DimensionalFistEffect {
 
 	private static final int MAX_FISTS = 12;
@@ -209,7 +213,8 @@ public final class DimensionalFistEffect {
 	}
 
 	@SubscribeEvent
-	public static void onClientTick(ClientTickEvent.Post event) {
+	public static void onClientTick(ClientTickEvent.Pre event) {
+
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
 			FISTS.clear();
@@ -227,7 +232,7 @@ public final class DimensionalFistEffect {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
 
-		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(false);
+		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(true);
 		Vec3 camPos = event.getCamera().getPosition();
 		PoseStack poseStack = event.getPoseStack();
 
@@ -336,7 +341,7 @@ public final class DimensionalFistEffect {
 
 		Camera camera = mc.gameRenderer.getMainCamera();
 		Vec3 camPos = camera.getPosition();
-		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(false);
+		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
 		if (iris) mc.getMainRenderTarget().bindWrite(false);
 		PoseStack poseStack = iris ? viewStack(camera) : event.getPoseStack();
@@ -350,7 +355,7 @@ public final class DimensionalFistEffect {
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
 
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
 		RenderSystem.applyModelViewMatrix();
@@ -387,11 +392,12 @@ public final class DimensionalFistEffect {
 
 	private static void drawPortal(Matrix4f pose, float radius, float time, float opening) {
 		Tesselator tesselator = Tesselator.getInstance();
-		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+		BufferBuilder buffer;
 
 		float pulse = 0.85F + 0.15F * Mth.sin(time * 0.9F);
 		float coreAlpha = 0.55F * opening;
 
+		buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 		buffer.addVertex(pose, 0.0F, 0.0F, 0.0F).setColor(CORE_COLOR[0], CORE_COLOR[1], CORE_COLOR[2], coreAlpha);
 		for (int i = 0; i <= RING_SEGMENTS; i++) {
 			double angle = (Math.PI * 2.0D / RING_SEGMENTS) * i;
@@ -409,7 +415,6 @@ public final class DimensionalFistEffect {
 	private static void drawRing(Matrix4f pose, float inner, float outer, float[] color, float alpha, float spin) {
 		Tesselator tesselator = Tesselator.getInstance();
 		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-
 		for (int i = 0; i <= RING_SEGMENTS; i++) {
 			double angle = (Math.PI * 2.0D / RING_SEGMENTS) * i + spin;
 			float cos = (float) Math.cos(angle);

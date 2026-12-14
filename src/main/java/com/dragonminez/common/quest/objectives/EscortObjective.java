@@ -1,10 +1,14 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+import lombok.Getter;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+
 import javax.annotation.Nullable;
 
 /**
@@ -13,7 +17,9 @@ import javax.annotation.Nullable;
  * QuestFieldSessions. JSON: {@code {"type": "ESCORT", "entity": "minecraft:villager",
  * "x": 120, "y": 70, "z": -40, "radius": 6, "health": 40}}
  */
+@Getter
 public class EscortObjective extends QuestObjective {
+
 	private final String entityId;
 	private final BlockPos targetPos;
 	private final int radius;
@@ -37,7 +43,7 @@ public class EscortObjective extends QuestObjective {
 	@Nullable
 	public EntityType<?> resolveEntityType() {
 		try {
-			return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(entityId)).orElse(null);
+			return BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(entityId));
 		} catch (Exception e) {
 			return null;
 		}
@@ -46,26 +52,5 @@ public class EscortObjective extends QuestObjective {
 	@Override
 	public boolean checkProgress(Object... params) {
 		return isCompleted();
-	}
-
-	public String getEntityId() {
-		return this.entityId;
-	}
-
-	public BlockPos getTargetPos() {
-		return this.targetPos;
-	}
-
-	public int getRadius() {
-		return this.radius;
-	}
-
-	public double getEscortHealth() {
-		return this.escortHealth;
-	}
-
-	@Nullable
-	public String getDimension() {
-		return this.dimension;
 	}
 }

@@ -54,7 +54,7 @@ public final class SaiyanTailRules {
 	public static float wrapAmount(Entity entity, boolean tailOut) {
 		float target = tailOut ? 0.0f : 1.0f;
 		if (wrapFrozen || entity == null || entity.level() == null) return target;
-		double now = entity.level().getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		double now = entity.level().getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
 		WrapState state = WRAPS.get(entity.getId());
 		if (state == null || now < state.seen - 1.0 || now - state.seen > STALE_TICKS) {
 			if (WRAPS.size() > PRUNE_SIZE) WRAPS.values().removeIf(s -> Math.abs(now - s.seen) > STALE_TICKS);

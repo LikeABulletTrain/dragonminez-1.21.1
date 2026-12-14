@@ -21,7 +21,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class NamekWaterlilyBlock extends BushBlock {
-	public static final MapCodec<NamekWaterlilyBlock> CODEC = simpleCodec(NamekWaterlilyBlock::new);
+	public static final com.mojang.serialization.MapCodec<NamekWaterlilyBlock> CODEC = simpleCodec(NamekWaterlilyBlock::new);
 
 	@Override
 	protected MapCodec<? extends BushBlock> codec() {

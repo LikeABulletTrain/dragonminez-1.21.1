@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,11 +32,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * Server-side coordinator for beam clashes. Each server-level tick it detects new
- * head-on beam collisions, advances active clashes (tug-of-war + QTE meters), resolves
- * winners, and keeps both participants invulnerable for the duration.
- */
 @EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
 public class BeamClashManager {
     private static final double OPPOSITION_DOT = -0.3;

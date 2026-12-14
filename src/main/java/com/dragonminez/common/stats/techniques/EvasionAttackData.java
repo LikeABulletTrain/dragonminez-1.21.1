@@ -1,14 +1,20 @@
 package com.dragonminez.common.stats.techniques;
 
+import lombok.*;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.TechniqueConfig;
 import com.dragonminez.common.stats.StatsData;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.nbt.CompoundTag;
 
+@Getter
+@Setter
 public class EvasionAttackData extends TechniqueData {
-	public static final float LEVEL_MODIFIER_STEP = 0.025F;
-	public static final float MAX_MODIFIER_LIMIT = 0.5F;
+	public static final float LEVEL_MODIFIER_STEP = 0.025f;
+	public static final float MAX_MODIFIER_LIMIT = 0.5f;
 	public static final int SLEEP_RECOVERY_MAX_TICKS = 140;
+
 	private float damageMultiplier;
 	private int durationTicks;
 	private int durationLevel;
@@ -16,29 +22,23 @@ public class EvasionAttackData extends TechniqueData {
 	private String animationId;
 	private boolean useStrikePower;
 
-	public EvasionAttackData() {
-		super();
-	}
+	public EvasionAttackData() { super(); }
 
 	@Override
-	public TechniqueType getType() {
-		return TechniqueType.EVASION_ATTACK;
-	}
+	public TechniqueType getType() { return TechniqueType.EVASION_ATTACK; }
 
-	public float getActualDamageMultiplier() {
-		return damageMultiplier;
-	}
+	public float getActualDamageMultiplier() { return damageMultiplier; }
 
 	public int getActualDurationTicks() {
 		if ("sleep_recovery".equals(this.id)) return SLEEP_RECOVERY_MAX_TICKS;
 		float bonus = Math.min(MAX_MODIFIER_LIMIT, Math.max(0, durationLevel) * LEVEL_MODIFIER_STEP);
-		return Math.max(1, Math.round(durationTicks * (1.0F + bonus)));
+		return Math.max(1, Math.round(durationTicks * (1.0f + bonus)));
 	}
 
 	public int getActualCooldown() {
 		TechniqueConfig.EvasionAttackConfig cfg = ConfigManager.getTechniqueConfig().getEvasionConfig(this.id);
 		int base = cfg.getCooldownTicks() > 0 ? cfg.getCooldownTicks() : this.cooldown;
-		float reduction = Math.max(1.0F - MAX_MODIFIER_LIMIT, 1.0F - Math.max(0, cooldownLevel) * LEVEL_MODIFIER_STEP);
+		float reduction = Math.max(1.0f - MAX_MODIFIER_LIMIT, 1.0f - Math.max(0, cooldownLevel) * LEVEL_MODIFIER_STEP);
 		return Math.max(1, Math.round(base * reduction));
 	}
 
@@ -68,7 +68,7 @@ public class EvasionAttackData extends TechniqueData {
 	public double getActualHitDamage(StatsData statsData) {
 		TechniqueConfig.EvasionAttackConfig cfg = ConfigManager.getTechniqueConfig().getEvasionConfig(this.id);
 		double statValue = useStrikePower ? statsData.getStats().getStrikePower() : statsData.getStats().getKiPower();
-		return 0.1 * statValue * getActualDamageMultiplier() * Math.max(0.0, cfg.getDamageMultiplier());
+		return 0.10 * statValue * getActualDamageMultiplier() * Math.max(0.0, cfg.getDamageMultiplier());
 	}
 
 	@Override
@@ -115,53 +115,5 @@ public class EvasionAttackData extends TechniqueData {
 		this.useStrikePower = tag.getBoolean("UseStrikePower");
 		this.castTime = tag.getInt("CastTime");
 		this.cooldown = tag.getInt("Cooldown");
-	}
-
-	public float getDamageMultiplier() {
-		return this.damageMultiplier;
-	}
-
-	public int getDurationTicks() {
-		return this.durationTicks;
-	}
-
-	public int getDurationLevel() {
-		return this.durationLevel;
-	}
-
-	public int getCooldownLevel() {
-		return this.cooldownLevel;
-	}
-
-	public String getAnimationId() {
-		return this.animationId;
-	}
-
-	public boolean isUseStrikePower() {
-		return this.useStrikePower;
-	}
-
-	public void setDamageMultiplier(final float damageMultiplier) {
-		this.damageMultiplier = damageMultiplier;
-	}
-
-	public void setDurationTicks(final int durationTicks) {
-		this.durationTicks = durationTicks;
-	}
-
-	public void setDurationLevel(final int durationLevel) {
-		this.durationLevel = durationLevel;
-	}
-
-	public void setCooldownLevel(final int cooldownLevel) {
-		this.cooldownLevel = cooldownLevel;
-	}
-
-	public void setAnimationId(final String animationId) {
-		this.animationId = animationId;
-	}
-
-	public void setUseStrikePower(final boolean useStrikePower) {
-		this.useStrikePower = useStrikePower;
 	}
 }

@@ -2,7 +2,6 @@ package com.dragonminez.server.world.structure.fitted;
 
 import com.dragonminez.server.world.structure.helper.MainStructureTypes;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -27,7 +26,7 @@ import java.util.List;
 import java.util.Optional;
 
 public class FittedTemplateStructure extends Structure {
-	public static final MapCodec<FittedTemplateStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+	public static final com.mojang.serialization.MapCodec<FittedTemplateStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
 			settingsCodec(instance),
 			ResourceLocation.CODEC.fieldOf("template").forGetter(FittedTemplateStructure::template),
 			TerrainFit.CODEC.optionalFieldOf("terrain_fit", TerrainFit.NONE).forGetter(FittedTemplateStructure::fit),
@@ -133,7 +132,7 @@ public class FittedTemplateStructure extends Structure {
 	}
 
 	private Optional<SitePlan> plan(StructureTemplateManager templates, HeightSampler sampler, ChunkPos chunk,
-								Rotation[] rotations, int coarseness, int maxBuildHeight) {
+									Rotation[] rotations, int coarseness, int maxBuildHeight) {
 		StructureTemplate structureTemplate = templates.getOrCreate(this.template);
 		Vec3i size = structureTemplate.getSize();
 		if (size.getX() <= 0 || size.getY() <= 0 || size.getZ() <= 0) return Optional.empty();
@@ -151,7 +150,7 @@ public class FittedTemplateStructure extends Structure {
 	}
 
 	private SitePlan evaluate(StructureTemplate structureTemplate, int ground, Rotation rotation, HeightSampler sampler,
-								ChunkPos chunk, int[][] samples, int maxBuildHeight) {
+							  ChunkPos chunk, int[][] samples, int maxBuildHeight) {
 		StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(rotation);
 		BoundingBox local = structureTemplate.getBoundingBox(settings, BlockPos.ZERO);
 		int centerX = chunk.getMiddleBlockX();

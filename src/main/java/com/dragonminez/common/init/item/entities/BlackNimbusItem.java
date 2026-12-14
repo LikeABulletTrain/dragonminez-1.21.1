@@ -48,6 +48,7 @@ public class BlackNimbusItem extends Item {
 
 	@Override
 	public void appendHoverText(@NotNull ItemStack pStack, @NotNull Item.TooltipContext context, List<Component> pTooltipComponents, @NotNull TooltipFlag pIsAdvanced) {
+        net.minecraft.world.level.Level level = context.level();
 		pTooltipComponents.add(Component.translatable("item.dragonminez.black_nimbus.tooltip").withStyle(ChatFormatting.GRAY));
 	}
 }

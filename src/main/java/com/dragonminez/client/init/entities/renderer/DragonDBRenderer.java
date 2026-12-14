@@ -34,7 +34,7 @@ public class DragonDBRenderer extends GeoEntityRenderer<DragonWishEntity> {
 				float white = whiteIntensity(animatable.getFadeProgress(partialTick));
 				if (white <= 0.0F) return;
 				RenderType additive = ModRenderTypes.whiteFlash(getTextureLocation(animatable));
-				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, additive, bufferSource.getBuffer(additive), partialTick, packedLight, packedOverlay, Color.ofRGBA(white, white, white, 1.0F).argbInt());
+				getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, additive, bufferSource.getBuffer(additive), partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(white, white, white, 1.0F));
 			}
 		});
 	}

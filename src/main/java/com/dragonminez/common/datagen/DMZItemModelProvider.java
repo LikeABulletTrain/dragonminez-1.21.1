@@ -36,7 +36,9 @@ public class DMZItemModelProvider extends ItemModelProvider {
 		//Items (MainItems)
 		for (DragonRadarDefinition radarDefinition : DragonBallDefinitions.getRadars()) {
 			DragonRadarAssetDefinition assets = radarDefinition.resolveAssetDefinition();
-			DeferredHolder<Item, ? extends Item> item = MainItems.getDragonRadarItemOrThrow(radarDefinition.getId());
+			DeferredHolder<net.minecraft.world.item.Item, ? extends Item> item = MainItems.getDragonRadarItemOrThrow(radarDefinition.getId());
+			// Varios radares comparten la misma asset definition (y por tanto la misma textura).
+			// Si existe un icono propio con el nombre de registro del item, ese manda.
 			ResourceLocation ownTexture = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "item/" + item.getId().getPath());
 			if (files.exists(ownTexture, ITEM_TEXTURE)) {
 				withExistingParent(item.getId().getPath(), mcLoc("item/generated")).texture("layer0", ownTexture);

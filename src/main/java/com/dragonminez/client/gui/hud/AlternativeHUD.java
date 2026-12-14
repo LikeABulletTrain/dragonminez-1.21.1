@@ -8,8 +8,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public class AlternativeHUD {
 	private static final float HP_X = 9.0f, HP_Y = 3.0f, HP_TEXT_X = 45.0f;
@@ -37,7 +37,10 @@ public class AlternativeHUD {
 	private static float lastHealth = -1.0f;
 
 	public static final LayeredDraw.Layer HUD_ALTERNATIVE = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {

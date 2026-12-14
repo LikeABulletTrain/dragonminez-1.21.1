@@ -132,7 +132,7 @@ public class HellzoneGrenadeEntity extends AbstractKiProjectile {
         this.setFireTick(this.tickCount);
         this.setMaxLife(END_TICK);
 
-        float progress = Mth.clamp(charge / MAX_CHARGE, 0.0F, 1.0F);
+        float progress = Mth.clamp(charge / (com.dragonminez.common.stats.techniques.KiAttackData.maxCharge() / 100.0F), 0.0F, 1.0F);
         this.orbCount = Math.round(Mth.lerp(progress, (float) MIN_ORBS, (float) MAX_ORBS));
         this.buildSlots(owner);
 
@@ -530,7 +530,7 @@ public class HellzoneGrenadeEntity extends AbstractKiProjectile {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             super.defineSynchedData(builder);
             builder.define(HELD_HAND, 0);
         }

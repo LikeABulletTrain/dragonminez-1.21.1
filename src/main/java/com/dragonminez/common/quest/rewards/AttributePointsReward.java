@@ -1,11 +1,14 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestReward;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
+import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
+@Getter
 public class AttributePointsReward extends QuestReward {
 	private final int amount;
 
@@ -27,7 +30,8 @@ public class AttributePointsReward extends QuestReward {
 	public void giveReward(ServerPlayer player, double rewardMultiplier) {
 		int scaled = scaledAmount(rewardMultiplier);
 		if (scaled <= 0) return;
-		StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> data.getResources().addPendingAttributePoints(scaled));
+		StatsProvider.get(StatsCapability.INSTANCE, player)
+				.ifPresent(data -> data.getResources().addPendingAttributePoints(scaled));
 	}
 
 	@Override
@@ -38,9 +42,5 @@ public class AttributePointsReward extends QuestReward {
 	@Override
 	public Component getDescription(double rewardMultiplier) {
 		return Component.translatable("gui.dragonminez.quests.rewards.attribute_points", scaledAmount(rewardMultiplier));
-	}
-
-	public int getAmount() {
-		return this.amount;
 	}
 }

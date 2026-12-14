@@ -17,8 +17,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
@@ -560,6 +560,7 @@ public class PartyMenuScreen extends BaseMenuScreen {
 
 		int startY = panelY + 35;
 		int viewHeight = MAX_VISIBLE_ITEMS * ITEM_HEIGHT;
+
 		listScroll.layout(panelX + 5, startY, 130, viewHeight, displayList.size() * ITEM_HEIGHT).barAt(panelX + 130);
 		boolean overList = listScroll.isInView(mouseX, mouseY);
 		double contentMouseY = listScroll.toContent(mouseY);
@@ -593,7 +594,7 @@ public class PartyMenuScreen extends BaseMenuScreen {
 
 	private void renderRightPanelDetails(GuiGraphics graphics, int panelX, int panelY) {
 		if (selectedIndex < 0 || selectedIndex >= displayList.size()) {
-			TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt("???").withStyle(ChatFormatting.BOLD), panelX + 70, panelY + 16, 0xFFFFD700, 0x000000);
+			TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("text.dragonminez.partymenuscreen.a03b221c6c").withStyle(ChatFormatting.BOLD), panelX + 70, panelY + 16, 0xFFFFD700, 0x000000);
 			if (currentView != View.JOIN) {
 				TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("gui.dragonminez.character_stats.stats").withStyle(ChatFormatting.BOLD), panelX + 70, panelY + 84, 0x68CCFF, 0x000000);
 			}
@@ -655,7 +656,7 @@ public class PartyMenuScreen extends BaseMenuScreen {
 		y = inviteRow(graphics, centreX, y, tr("gui.dragonminez.party.invite.difficulty"),
 				difficultyLabel(invite.getPartyDifficulty()), 0xFFFFFF);
 		y = inviteRow(graphics, centreX, y, tr("gui.dragonminez.party.invite.expires"),
-				txt(secondsLeft + "s"), secondsLeft <= 10 ? 0xFFFF5555 : 0xFFFFFF);
+				tr("text.dragonminez.partymenuscreen.c142d89262" , secondsLeft), secondsLeft <= 10 ? 0xFFFF5555 : 0xFFFFFF);
 
 		Difficulty own = ownDifficulty();
 		if (invite.getPartyDifficulty().ordinal() < own.ordinal()) {
@@ -745,7 +746,7 @@ public class PartyMenuScreen extends BaseMenuScreen {
 
 		graphics.pose().pushPose();
 		graphics.pose().translate(0.0D, 0.0D, 150.0D);
-		EntityPreviewRenderContext.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, renderEntity);
+		InventoryScreen.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, renderEntity);
 		graphics.pose().popPose();
 
 		renderEntity.yBodyRot = yBodyRotO;
@@ -756,9 +757,9 @@ public class PartyMenuScreen extends BaseMenuScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (listScroll.scrollWheel(scrollY) || welcomeScroll.scrollWheel(scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (listScroll.scrollWheel(delta) || welcomeScroll.scrollWheel(delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

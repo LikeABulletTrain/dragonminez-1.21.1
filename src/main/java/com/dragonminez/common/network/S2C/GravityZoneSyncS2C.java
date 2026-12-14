@@ -1,10 +1,8 @@
 package com.dragonminez.common.network.S2C;
 
-import com.dragonminez.common.network.ClientPacketHandler;
-import com.dragonminez.compat.DistExecutor;
+import com.dragonminez.client.render.shader.ClientGravityState;
 import net.minecraft.network.FriendlyByteBuf;
 import com.dragonminez.compat.network.NetworkEvent;
-import net.neoforged.api.distmarker.Dist;
 
 import java.util.function.Supplier;
 
@@ -67,10 +65,9 @@ public class GravityZoneSyncS2C {
 	}
 
 	public void handle(Supplier<NetworkEvent.Context> ctx) {
-		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-				() -> () -> ClientPacketHandler.handleGravityZoneSync(
-						machineGravity, environmentalGravity, netGravity, statMult, tpGravityMult,
-						idealWeight, totalWeight, effectiveWeight, loadRatio, weightTpMult, zone)));
+		ctx.get().enqueueWork(() -> ClientGravityState.update(
+				machineGravity, environmentalGravity, netGravity, statMult, tpGravityMult,
+				idealWeight, totalWeight, effectiveWeight, loadRatio, weightTpMult, zone));
 		ctx.get().setPacketHandled(true);
 	}
 }

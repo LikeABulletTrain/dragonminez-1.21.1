@@ -48,16 +48,20 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import com.dragonminez.client.render.util.SkinPixelTextures;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.common.EventBusSubscriber;
-import com.dragonminez.client.render.util.SkinPixelTextures;
 
 import java.util.Locale;
 
@@ -81,6 +85,7 @@ public class ClientStatsEvents {
 	private static boolean actionChargeRequiresRelease = false;
 	private static String lastTransformationState = null;
 	private static boolean wasKiChargeKeyDown = false;
+    private static boolean chargeSent;
 	private static long lastDashTime = 0;
 	private static boolean wasDashKeyDown = false;
 	private static boolean wasDescendActionDown = false;
@@ -185,7 +190,7 @@ public class ClientStatsEvents {
 					if (player.onGround()) spawnFloatingRubble(player, 0.6f + bioSwell * 1.4f);
 				}
 
-				boolean isAuraActive = stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura();
+				boolean isAuraActive = com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 				if (!isAuraActive) continue;
 
 				float totalScale = getBodyScale(stats)[0];
@@ -211,6 +216,10 @@ public class ClientStatsEvents {
 
 		localActionChargeReleased = false;
 		if (mc.screen != null) {
+            if (chargeSent) {
+                chargeSent = false;
+                NetworkHandler.sendToServer(new UpdateStatC2S(UpdateStatC2S.StatAction.CHARGE_KI, false));
+            }
 			StatsProvider.get(StatsCapability.INSTANCE, localPlayer).ifPresent(data -> {
 				if (data.getStatus().isBlocking()) {
 					data.getStatus().setBlocking(false);
@@ -275,22 +284,11 @@ public class ClientStatsEvents {
 			var nextForm = TransformationsHelper.getNextAvailableForm(data);
 			boolean isOozaruNextForm = !isStackMode && TransformationsHelper.isOozaruForm(nextForm);
 			boolean canAutoChargeOozaru = !isActionRestricted && TransformationsHelper.shouldAutoChargeOozaru(localPlayer, data);
-			boolean actionCharging = data.getStatus().isActionCharging();
-			String transformationState = character.getActiveFormGroup() + "\u0000" + character.getActiveForm()
-					+ "\u0000" + character.getActiveStackFormGroup() + "\u0000" + character.getActiveStackForm();
-			if (lastTransformationState != null && !lastTransformationState.equals(transformationState) && isActionKeyPressed) {
-				actionChargeRequiresRelease = true;
-			}
-			lastTransformationState = transformationState;
-			if (wasActionCharging && !actionCharging && isActionKeyPressed) {
-				actionChargeRequiresRelease = true;
-			}
-			if (!isActionKeyPressed) {
-				actionChargeRequiresRelease = false;
-			}
+			// Alt+G is the racial secondary action, so while RACIAL is selected the modifier must not
+			// also charge the primary one — otherwise the primary fires (and can stun) before the
+			// secondary packet is ever sent.
 			boolean racialSecondaryChord = isDescendKeyPressed && data.getStatus().getSelectedAction() == ActionMode.RACIAL;
-			boolean shouldChargeAction = (isActionKeyPressed && !actionChargeRequiresRelease && !racialSecondaryChord) || canAutoChargeOozaru;
-			wasActionCharging = actionCharging;
+			boolean shouldChargeAction = (isActionKeyPressed && !racialSecondaryChord) || canAutoChargeOozaru;
 			localActionChargeReleased = !shouldChargeAction;
 
 			boolean kiWeaponActive = PlayerAttackHelper.isKiWeaponActive(localPlayer);
@@ -345,7 +343,8 @@ public class ClientStatsEvents {
 				} else kiRgb = character.getRgbAuraColor();
 				int colorMain = ColorUtils.rgbToInt(kiRgb[0], kiRgb[1], kiRgb[2]);
 				int colorBorder = ColorUtils.darkenColor(colorMain, 0.85f);
-				NetworkHandler.sendToServer(new KiBlastC2S(true, fireKiVolley, colorMain, colorBorder, getCameraAim()));
+				com.dragonminez.client.combat.ClientKiAim.sendNow();
+				NetworkHandler.sendToServer(new KiBlastC2S(true, fireKiVolley, colorMain, colorBorder));
 				kiBlastTimer = 10;
 				blockLockTicks = fireKiVolley ? 30 : 20;
 			}
@@ -428,7 +427,8 @@ public class ClientStatsEvents {
 			boolean chargeSignal = isKiChargeKeyPressed || isLowerReleaseDown;
 			boolean descendSignal = isDescendKeyPressed || isLowerReleaseDown;
 
-			if (chargeSignal != data.getStatus().isChargingKi()) {
+			if (chargeSignal != chargeSent) {
+                chargeSent = chargeSignal;
 				NetworkHandler.sendToServer(new UpdateStatC2S(UpdateStatC2S.StatAction.CHARGE_KI, chargeSignal));
 			}
 
@@ -460,9 +460,7 @@ public class ClientStatsEvents {
 			boolean isFlying = data.getSkills().isSkillActive("fly") && !localPlayer.onGround() && !localPlayer.isInWater();
 
 			if (isFlying) {
-				// A newly queued sound is not active yet; testing isActive() here allocated another
-				// looping instance every tick until OpenAL's source pool was exhausted.
-				if (flightSound == null || flightSound.isStopped()) {
+				if (flightSound == null || !mc.getSoundManager().isActive(flightSound)) {
 					flightSound = new FlightSoundInstance(localPlayer);
 					mc.getSoundManager().play(flightSound);
 				}
@@ -496,6 +494,21 @@ public class ClientStatsEvents {
 			downNow[i] = down;
 		}
 
+        // A second press releases an already fired technique even while its cast locks input.
+        for (int i = 0; i < TECHNIQUE_VISIBLE_SLOTS; i++) {
+            if (!downNow[i] || wasSlotKeyDown[i] || isStunned) continue;
+            String id = techniques.getEquippedSlots()[i];
+            if (id == null || id.isEmpty()) continue;
+            boolean firing = player.level().getEntitiesOfClass(com.dragonminez.common.init.entities.ki.AbstractKiProjectile.class,
+                    player.getBoundingBox().inflate(256)).stream().anyMatch(ki -> ki.getOwner() == player
+                    && ki.isFiring() && !ki.isReleased() && id.equals(ki.getTechniqueId()));
+            if (!firing) continue;
+            NetworkHandler.sendToServer(TechniqueChargeC2S.detach(i));
+            wasSlotKeyDown[i] = true;
+            if (!sessionActive || id.equals(techniques.getChargingTechniqueId())) resetChargeSession();
+            return;
+        }
+
 		if (activeChargeSlot < 0) {
 			resetChargeSession();
 			boolean firingRestricted = TechniqueDispatcher.isMovementRestrictedKiAttack(player, data) || player.getVehicle() instanceof VehicleEntity;
@@ -503,12 +516,20 @@ public class ClientStatsEvents {
 			for (int i = 0; i < TECHNIQUE_VISIBLE_SLOTS; i++) {
 				boolean pressed = downNow[i] && !wasSlotKeyDown[i];
 				wasSlotKeyDown[i] = downNow[i];
-				if (!pressed || isStunned || firingRestricted) continue;
+				if (!pressed || isStunned) continue;
 
 				String id = techniques.getEquippedSlots()[i];
 				TechniqueData t = (id == null || id.isEmpty()) ? null : techniques.getUnlockedTechniques().get(id);
 				if (t == null) continue;
-				if (!canActivateTechnique(data, player, t)) continue;
+                if (firingRestricted) {
+                    if (t instanceof KiAttackData) NetworkHandler.sendToServer(TechniqueChargeC2S.detach(i));
+                    continue;
+                }
+                if (!canActivateTechnique(data, player, t)
+                        || (t instanceof KiAttackData && data.getCooldowns().hasCooldown("TechniqueCooldown_" + id))) {
+                    if (t instanceof KiAttackData) NetworkHandler.sendToServer(TechniqueChargeC2S.detach(i));
+                    continue;
+                }
 
 				if (t instanceof StrikeAttackData) {
 					techniques.selectSlot(i);
@@ -529,13 +550,13 @@ public class ClientStatsEvents {
 						var lockedReviveTarget = LockOnEvent.getLockedTarget();
 						NetworkHandler.sendToServer(new WorldBossReviveC2S(lockedReviveTarget != null ? lockedReviveTarget.getId() : -1));
 					} else if (t instanceof KiAttackData ki && !data.getCooldowns().hasCooldown("TechniqueCooldown_" + id)) { if (player.isPassenger() && TechniqueDispatcher.restrictsMovementWhileCharging(ki.getKiType())) continue; var lockedKiTarget = LockOnEvent.getLockedTarget(); int kiTargetId = lockedKiTarget != null ? lockedKiTarget.getId() : -1;
-					if (ki.isInstantCast()) NetworkHandler.sendToServer(TechniqueChargeC2S.start(i, kiTargetId, getCameraAim()));
+					if (ki.isInstantCast()) com.dragonminez.client.combat.ClientKiAim.startCharge(i,kiTargetId);
 					else {
 						activeChargeSlot = i;
 						chargeReleaseSent = false;
 						chargePending = true;
 						chargePendingTicks = 0;
-						NetworkHandler.sendToServer(TechniqueChargeC2S.start(i, kiTargetId, getCameraAim()));
+						com.dragonminez.client.combat.ClientKiAim.startCharge(i,kiTargetId);
 					}
 					net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new DMZClientEvent.KiAttackCast(player, i));
 				}
@@ -558,23 +579,12 @@ public class ClientStatsEvents {
 		}
 
 		boolean slotDown = activeChargeSlot < TECHNIQUE_VISIBLE_SLOTS && downNow[activeChargeSlot];
-		if (slotDown && sessionActive && !chargeReleaseSent) {
-			// Keep server camera aim fresh while holding — otherwise after ~2s it falls back
-			// to body look and charging orbs/beams track the torso instead of the crosshair.
-			if (player.tickCount % 2 == 0) {
-				NetworkHandler.sendToServer(TechniqueChargeC2S.updateAim(getCameraAim()));
-			}
-		}
 		if (!slotDown && !chargeReleaseSent) {
-			NetworkHandler.sendToServer(TechniqueChargeC2S.setHolding(false, getCameraAim()));
+			com.dragonminez.client.combat.ClientKiAim.sendNow();
+			NetworkHandler.sendToServer(TechniqueChargeC2S.setHolding(false));
 			chargeReleaseSent = true;
 			net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new DMZClientEvent.KiAttackRelease(player));
 		}
-	}
-
-	private static Vec3 getCameraAim() {
-		var look = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
-		return new Vec3(look.x(), look.y(), look.z());
 	}
 
 	private static void notifyMasteryBlocked(StatsData data, Character character, LocalPlayer localPlayer) {
@@ -672,13 +682,10 @@ public class ClientStatsEvents {
 			if (speedAttr != null) {
 				double totalModFactor = 1.0;
 
-				AttributeModifier formMod = speedAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(StatsEvents.SPEED_UUID));
-				if (formMod != null) totalModFactor *= (1.0 + formMod.amount());
-
-				AttributeModifier speedMod = speedAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(StatsEvents.SPEED_UUID));
+				AttributeModifier speedMod = speedAttr.getModifier(StatsEvents.SPEED_UUID);
 				if (speedMod != null) totalModFactor *= (1.0 + speedMod.amount());
 
-				AttributeModifier turboMod = speedAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(StatsEvents.TURBO_SPEED_UUID));
+				AttributeModifier turboMod = speedAttr.getModifier(StatsEvents.TURBO_SPEED_UUID);
 				if (turboMod != null) totalModFactor *= (1.0 + turboMod.amount());
 
 				AttributeModifier gravityMod = speedAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(GravityLogic.GRAVITY_SPEED_UUID));
@@ -761,6 +768,7 @@ public class ClientStatsEvents {
 		wasRightClickDown = false;
 		lastTransformTapTime = 0;
 		lastKiChargeTapTime = 0;
+        chargeSent = false;
 		resetChargeTracking();
 		KiSenseState.reset();
 		KiSenseScan.clear();

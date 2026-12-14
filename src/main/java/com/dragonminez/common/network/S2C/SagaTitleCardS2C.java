@@ -1,16 +1,19 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.client.gui.hud.SagaTitleCardHUD;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.function.Supplier;
 
-/**
- * Triggers the cinematic saga title-card splash when a player starts a saga's first quest.
- */
+/** Triggers the cinematic saga title-card splash when a player starts a saga's first quest. */
+@Getter
 public class SagaTitleCardS2C {
+
 	private final String sagaName;
 
 	public SagaTitleCardS2C(String sagaName) {
@@ -26,11 +29,8 @@ public class SagaTitleCardS2C {
 	}
 
 	public static void handle(SagaTitleCardS2C msg, Supplier<NetworkEvent.Context> ctx) {
-		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SagaTitleCardHUD.show(msg.sagaName)));
+		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+				() -> () -> SagaTitleCardHUD.show(msg.sagaName)));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public String getSagaName() {
-		return this.sagaName;
 	}
 }

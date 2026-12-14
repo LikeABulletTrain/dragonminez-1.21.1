@@ -1,5 +1,6 @@
 package com.dragonminez.server.world.raid;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -16,22 +17,22 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import java.util.UUID;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = Reference.MOD_ID)
 public class RaidTriggerEvents {
 
 	public static final String PENDING_RAID_TAG = DBSagasEntity.RAID_SUPERVILLAIN_SOURCE_TAG;
@@ -39,7 +40,7 @@ public class RaidTriggerEvents {
 	private static final double DEFAULT_SPAWN_CHANCE = 0.05D;
 
 	@SubscribeEvent
-	public static void onNaturalSpawn(MobSpawnEvent.PositionCheck event) {
+	public static void onNaturalSpawn(net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent event) {
 		if (event.getSpawnType() != MobSpawnType.NATURAL) return;
 		if (!(event.getEntity() instanceof DBSagasEntity saga)) return;
 		ServerLevel level = event.getLevel().getLevel();
@@ -87,6 +88,7 @@ public class RaidTriggerEvents {
 		Entity entity = event.getEntity();
 		String rawRaidId = entity.getPersistentData().getString(DBSagasEntity.RAID_ID_TAG);
 		if (rawRaidId.isBlank()) return;
+
 		Raid raid = RaidSavedData.get(event.getLevel().getServer()).getRaid(UUID.fromString(rawRaidId));
 		if (raid == null || raid.isFinished()) event.setCanceled(true);
 	}
@@ -97,10 +99,13 @@ public class RaidTriggerEvents {
 		Entity entity = event.getEntity();
 		Entity.RemovalReason reason = entity.getRemovalReason();
 		if (reason == null || (!reason.shouldDestroy() && reason != Entity.RemovalReason.CHANGED_DIMENSION)) return;
+
 		String rawRaidId = entity.getPersistentData().getString(DBSagasEntity.RAID_ID_TAG);
-		if (rawRaidId.isBlank() || event.getLevel().getServer() == null) return;
+		if (rawRaidId.isBlank()) return;
+
 		Raid raid = RaidSavedData.get(event.getLevel().getServer()).getRaid(UUID.fromString(rawRaidId));
 		if (raid == null || raid.isFinished()) return;
+
 		if (raid.forgetMob(entity.getUUID()) && reason != Entity.RemovalReason.KILLED) {
 			LogUtil.info(Env.SERVER, "Raid {} stopped tracking mob {} ({})", rawRaidId, entity.getUUID(), reason);
 		}
@@ -180,7 +185,7 @@ public class RaidTriggerEvents {
 
 	@SubscribeEvent
 	public static void onOmenRemoved(MobEffectEvent.Remove event) {
-		if (event.getEffect() != MainEffects.RAID_WRATH.value()) return;
+		if (event.getEffect() != MainEffects.RAID_WRATH) return;
 		if (!(event.getEntity() instanceof ServerPlayer player)) return;
 		player.getPersistentData().remove(PENDING_RAID_TAG);
 		NetworkHandler.sendToPlayer(new RaidMusicS2C(""), player);

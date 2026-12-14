@@ -9,8 +9,8 @@ import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.GeneralUserConfig;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -54,16 +54,6 @@ public abstract class ScaledScreen extends Screen implements TutorialHost {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		for (Renderable renderable : this.renderables) {
 			renderable.render(graphics, mouseX, mouseY, partialTick);
-		}
-	}
-
-	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		if (this.minecraft != null && this.minecraft.level != null) {
-			// Match the in-world gradient used by Screen in 1.20.1, without 1.21's blur.
-			renderTransparentBackground(graphics);
-		} else {
-			super.renderBackground(graphics, mouseX, mouseY, partialTick);
 		}
 	}
 
@@ -261,6 +251,7 @@ public abstract class ScaledScreen extends Screen implements TutorialHost {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double delta = scrollY;
 		return super.mouseScrolled(toUiX(mouseX), toUiY(mouseY), scrollX, scrollY);
 	}
 
@@ -274,6 +265,6 @@ public abstract class ScaledScreen extends Screen implements TutorialHost {
 	}
 
 	public MutableComponent txt(String text) {
-		return Component.literal(text).withStyle(Style.EMPTY.withFont(DMZ_FONT));
+		return com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(Style.EMPTY.withFont(DMZ_FONT));
 	}
 }

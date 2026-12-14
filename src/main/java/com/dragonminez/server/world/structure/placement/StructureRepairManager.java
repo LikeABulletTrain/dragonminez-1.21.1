@@ -3,8 +3,8 @@ package com.dragonminez.server.world.structure.placement;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.common.config.ConfigManager;
-import com.dragonminez.server.world.data.StructurePlanSavedData;
 import com.dragonminez.server.world.npc.StructureNpcs;
+import com.dragonminez.server.world.data.StructurePlanSavedData;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -349,7 +349,7 @@ public final class StructureRepairManager {
 		private final Map<Integer, Pending> forced = new HashMap<>();
 
 		static RepairData get(ServerLevel level) {
-			return level.getDataStorage().computeIfAbsent(new Factory<>(RepairData::new, (tag, provider) -> RepairData.load(tag)), NAME);
+			return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(RepairData::new, (tag, registries) -> RepairData.load(tag)), NAME);
 		}
 
 		void begin(int salt, ChunkPos origin, Set<Long> chunks) {
@@ -374,7 +374,7 @@ public final class StructureRepairManager {
 		}
 
 		@Override
-		public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
+		public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 			ListTag list = new ListTag();
 			for (Map.Entry<Integer, Pending> e : this.forced.entrySet()) {
 				CompoundTag entry = new CompoundTag();

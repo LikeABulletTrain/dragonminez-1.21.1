@@ -1,7 +1,9 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.BlockPos;
+@Getter
 
 public class CoordsObjective extends QuestObjective {
 	private final BlockPos targetPos;
@@ -23,13 +25,5 @@ public class CoordsObjective extends QuestObjective {
 			}
 		}
 		return false;
-	}
-
-	public BlockPos getTargetPos() {
-		return this.targetPos;
-	}
-
-	public int getRadius() {
-		return this.radius;
 	}
 }

@@ -1,11 +1,16 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+import lombok.Getter;
 import net.minecraft.core.BlockPos;
+
 import javax.annotation.Nullable;
 import java.util.List;
 
+@Getter
 public class CheckpointRaceObjective extends QuestObjective {
+
 	private final List<BlockPos> checkpoints;
 	private final int radius;
 	@Nullable
@@ -22,9 +27,7 @@ public class CheckpointRaceObjective extends QuestObjective {
 		this.dimension = dimension == null || dimension.isBlank() ? null : dimension.trim();
 	}
 
-	/**
-	 * The checkpoint the player must reach next, or null when all are passed.
-	 */
+	/** The checkpoint the player must reach next, or null when all are passed. */
 	public BlockPos getCheckpoint(int index) {
 		return index >= 0 && index < checkpoints.size() ? checkpoints.get(index) : null;
 	}
@@ -32,18 +35,5 @@ public class CheckpointRaceObjective extends QuestObjective {
 	@Override
 	public boolean checkProgress(Object... params) {
 		return isCompleted();
-	}
-
-	public List<BlockPos> getCheckpoints() {
-		return this.checkpoints;
-	}
-
-	public int getRadius() {
-		return this.radius;
-	}
-
-	@Nullable
-	public String getDimension() {
-		return this.dimension;
 	}
 }

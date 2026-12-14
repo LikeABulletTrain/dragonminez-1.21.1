@@ -22,6 +22,7 @@ import com.dragonminez.common.stats.techniques.PredefinedTechniques;
 import com.dragonminez.server.world.data.DragonBallSavedData;
 import com.dragonminez.server.world.gen.OverworldSurfaceRules;
 import com.dragonminez.server.world.region.OverworldRegion;
+import com.dragonminez.common.config.ConfigManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
@@ -32,24 +33,26 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerPotBlock;
-import com.dragonminez.common.init.MainBlockEntities;
 import net.neoforged.neoforge.common.brewing.BrewingRecipe;
+import net.neoforged.neoforge.common.brewing.BrewingRecipeRegistry;
 import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
-import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import com.dragonminez.common.init.MainBlockEntities;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import terrablender.api.Regions;
 import terrablender.api.SurfaceRuleManager;
 
@@ -63,7 +66,7 @@ public class ModCommonEvents {
 		if (event.getPackType() == PackType.SERVER_DATA) {
 			event.addRepositorySource((packConsumer) -> {
 				Pack dragonballPack = Pack.readMetaAndCreate(
-					new net.minecraft.server.packs.PackLocationInfo("dmz_dragonballs_runtime_data", Component.literal("DMZ Dragonballs Runtime Data"), PackSource.BUILT_IN, java.util.Optional.empty()),
+					new net.minecraft.server.packs.PackLocationInfo("dmz_dragonballs_runtime_data", net.minecraft.network.chat.Component.translatable("text.dragonminez.modcommonevents.211d3220b0"), PackSource.BUILT_IN, java.util.Optional.empty()),
 					new Pack.ResourcesSupplier() {
 						@Override public net.minecraft.server.packs.PackResources openPrimary(net.minecraft.server.packs.PackLocationInfo location) { return new DragonBallDataPackResources(location); }
 						@Override public net.minecraft.server.packs.PackResources openFull(net.minecraft.server.packs.PackLocationInfo location, Pack.Metadata metadata) { return openPrimary(location); }
@@ -85,6 +88,7 @@ public class ModCommonEvents {
 
         // Quest NPC — single entity type for all data-driven quest NPCs | Usa un solo tipo de entidad para todos los NPCs de misiones basados en datos
         event.put(MainEntities.QUEST_NPC.get(), MastersEntity.createAttributes().build());
+        event.put(MainEntities.CUSTOM_NPC.get(), MastersEntity.createAttributes().build());
 
 		for (var entity : MainEntities.getDragonWishEntities().values()) {
 			event.put(entity.get(), DragonWishEntity.createAttributes().build());
@@ -159,6 +163,7 @@ public class ModCommonEvents {
     }
 
 	public static void commonSetup(final FMLCommonSetupEvent event) {
+        event.enqueueWork(com.dragonminez.common.config.ConfigManager::validateExtensionRules);
 		new PredefinedTechniques().init();
 
 		event.enqueueWork(() -> {
@@ -178,26 +183,10 @@ public class ModCommonEvents {
 			((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(MainBlocks.NAMEK_AJISSA_SAPLING.getId(), MainBlocks.POTTED_AJISSA_SAPLING);
 			((FlowerPotBlock) Blocks.FLOWER_POT).addPlant(MainBlocks.NAMEK_SACRED_SAPLING.getId(), MainBlocks.POTTED_SACRED_SAPLING);
 
-			Regions.register(new OverworldRegion(40));
+			int weight=ConfigManager.getServerConfig().getWorldGen().rockyWeight();
+            if(weight>0)Regions.register(new OverworldRegion(weight,ConfigManager.getServerConfig().getWorldGen().rockyAnchors()));
 			SurfaceRuleManager.addSurfaceRules(SurfaceRuleManager.RuleCategory.OVERWORLD, Reference.MOD_ID, OverworldSurfaceRules.makeRules());
 		});
-	}
-
-	public static void onRegisterBrewingRecipes(RegisterBrewingRecipesEvent event) {
-		var builder = event.getBuilder();
-		ItemStack waterBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
-		builder.addRecipe(new BrewingRecipe(
-				DataComponentIngredient.of(true, waterBottle),
-				Ingredient.of(MainItems.NAMEK_MOSS.get()),
-				MainPotions.createCurativeFlask()));
-
-		ItemStack heartMedicine = new ItemStack(MainItems.HEART_MEDICINE.get());
-		for (var regeneration : List.of(Potions.REGENERATION, Potions.LONG_REGENERATION, Potions.STRONG_REGENERATION)) {
-			builder.addRecipe(new BrewingRecipe(
-					DataComponentIngredient.of(true, PotionContents.createItemStack(Items.POTION, regeneration)),
-					Ingredient.of(MainItems.SENZU_BEAN.get()),
-					heartMedicine));
-		}
 	}
 
 

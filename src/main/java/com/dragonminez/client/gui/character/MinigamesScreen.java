@@ -18,7 +18,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
@@ -52,7 +52,7 @@ public class MinigamesScreen extends BaseMenuScreen {
 	private CustomTextureButton shadowIncBtn;
 
 	public MinigamesScreen() {
-		super(Component.literal("hub"));
+		super(net.minecraft.network.chat.Component.translatable("text.dragonminez.minigamesscreen.08d33503ee"));
 	}
 
 	@Override
@@ -254,7 +254,7 @@ public class MinigamesScreen extends BaseMenuScreen {
 				renderDescription(graphics, rightPanelX, rightPanelY, 142, mouseX, mouseY);
 			} else {
 				TrainingConfig trainingConfig = ConfigManager.getTrainingConfig();
-				Component learnLine = tr("gui.dragonminez.minigames.learn").append(" ").append(tr("entity.dragonminez.questnpc." + master(selectedIndex)));
+				Component learnLine = tr("gui.dragonminez.minigames.learn").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9")).append(tr("entity.dragonminez.questnpc." + master(selectedIndex)));
 				Component progressLine = tr("gui.dragonminez.minigames.learn_progress", clientLearnRuns(MINIGAMES[selectedIndex]),
 						Math.max(1, trainingConfig.getLearnRequiredRuns()), Math.max(1, trainingConfig.getLearnRequiredLevel()));
 				int wrapWidth = (int) (118 / 0.75f);
@@ -381,9 +381,9 @@ public class MinigamesScreen extends BaseMenuScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (descBar.mouseScrolled(toUiX(mouseX) - panelSlide, toUiY(mouseY), scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (descBar.mouseScrolled(toUiX(mouseX) - panelSlide, toUiY(mouseY), delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	private void renderPlayerModel(GuiGraphics graphics, int x, int y, int scale, float mouseX, float mouseY) {
@@ -392,13 +392,17 @@ public class MinigamesScreen extends BaseMenuScreen {
 
 		int adjustedScale = getAdjustedModelScale(scale);
 
-		float xRotation = (float) Math.atan((y - mouseY) / 40.0F);
+		float headY = y - player.getBbHeight() * adjustedScale * 0.85f;
+		float xRotation = (float) Math.atan((headY - mouseY) / 40.0F);
 		float yRotation = (float) Math.atan((x - mouseX) / 40.0F);
 
 		Quaternionf pose = (new Quaternionf()).rotateZ((float) Math.PI);
 		Quaternionf cameraOrientation = (new Quaternionf()).rotateX(xRotation * 20.0F * ((float) Math.PI / 180F));
 		pose.mul(cameraOrientation);
 
+		float bodyOld = player.yBodyRotO;
+		float yawOld = player.yRotO;
+		float pitchOld = player.xRotO;
 		float yBodyRotO = player.yBodyRot;
 		float yRotO = player.getYRot();
 		float xRotO = player.getXRot();
@@ -411,11 +415,18 @@ public class MinigamesScreen extends BaseMenuScreen {
 		player.yHeadRot = player.getYRot();
 		player.yHeadRotO = player.getYRot();
 
+		player.yBodyRotO = player.yBodyRot;
+		player.yRotO = player.getYRot();
+		player.xRotO = player.getXRot();
+
 		graphics.pose().pushPose();
 		graphics.pose().translate(0.0D, 0.0D, 150.0D);
-		EntityPreviewRenderContext.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+		InventoryScreen.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
 		graphics.pose().popPose();
 
+		player.yBodyRotO = bodyOld;
+		player.yRotO = yawOld;
+		player.xRotO = pitchOld;
 		player.yBodyRot = yBodyRotO;
 		player.setYRot(yRotO);
 		player.setXRot(xRotO);

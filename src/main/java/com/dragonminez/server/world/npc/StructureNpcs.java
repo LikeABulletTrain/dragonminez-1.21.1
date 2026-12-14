@@ -15,7 +15,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +35,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -241,7 +241,7 @@ public final class StructureNpcs extends SimpleJsonResourceReloadListener {
 		Optional<UUID> tracked = tracking.getEntityUuid(key);
 		if (tracked.isPresent() && (level.getEntity(tracked.get()) != null || isPlacedNear(level, block, definition.id()))) return;
 
-		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(definition.entity()).orElse(null);
+		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(definition.entity());
 		if (type == null) {
 			LogUtil.warn(Env.SERVER, "StructureNpcs: unknown entity '{}' for '{}' in {}", definition.entity(), definition.id(), definition.structure());
 			return;
@@ -267,8 +267,8 @@ public final class StructureNpcs extends SimpleJsonResourceReloadListener {
 		}
 		if (!level.addFreshEntity(entity)) return;
 		tracking.markSpawned(key, entity.getUUID());
-		LogUtil.info(Env.SERVER, "StructureNpcs: {} '{}' in {} at {}, {}, {}", tracked.isPresent() ? "respawned" : "spawned", definition.id(), definition.structure(),
-				Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
+		LogUtil.info(Env.SERVER, "StructureNpcs: {} '{}' in {} at {}, {}, {}", tracked.isPresent() ? "respawned" : "spawned",
+				definition.id(), definition.structure(), Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
 	}
 
 	private static boolean isPlacedNear(ServerLevel level, BlockPos pos, String placementId) {

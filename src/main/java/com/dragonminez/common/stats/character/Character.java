@@ -1,5 +1,6 @@
 package com.dragonminez.common.stats.character;
 
+import lombok.*;
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.FormConfig;
@@ -19,6 +20,8 @@ import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.util.FusionAppearance;
 import com.dragonminez.common.util.FusionForms;
 import com.dragonminez.common.util.FusionTraits;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -26,6 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.NeoForge;
+
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,37 +38,52 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+@Setter
+@Getter
 public class Character {
 	private String race;
 	private String gender;
 	private String characterClass;
+
 	private String selectedMaster = "";
 	private String selectedFormGroup = "";
-	private String activeFormGroup = "";
+	@Setter(AccessLevel.NONE)
+    private String activeFormGroup = "";
 	private String selectedForm = "";
-	private String activeForm = "";
+	@Setter(AccessLevel.NONE)
+    private String activeForm = "";
 	private final FormMasteries formMasteries = new FormMasteries();
 	private UsedForms formsUsedBefore = new UsedForms();
 	private int activeFormItemDurationTicks = 0;
-	private String previousFormGroup = "";
+
+	private String compositionBaseFormGroup = "";
+    private String compositionBaseForm = "";
+    private String previousFormGroup = "";
 	private String previousForm = "";
 	private boolean hasPreviousFormRecord = false;
+
 	private String selectedStackFormGroup = "";
-	private String activeStackFormGroup = "";
+	@Setter(AccessLevel.NONE)
+    private String activeStackFormGroup = "";
 	private String selectedStackForm = "";
-	private String activeStackForm = "";
+	@Setter(AccessLevel.NONE)
+    private String activeStackForm = "";
 	private final FormMasteries stackFormMasteries = new FormMasteries();
 	private UsedForms stackFormsUsedBefore = new UsedForms();
 	private int activeStackFormItemDurationTicks = 0;
+
 	private String previousStackFormGroup = "";
 	private String previousStackForm = "";
 	private boolean hasPreviousStackFormRecord = false;
+
 	private boolean hasSaiyanTail = false;
 	private boolean renderHairBase = true;
 	private boolean aura3D = false;
 	private String aura3DType = FormConfig.AURA_3D_SMOOTH;
 	private float demonEyeGrowth = 1.0f;
+
 	private final Map<String, MasterLocation> interactedMasters = new HashMap<>();
+
 	private final Set<String> knownMinigames = new HashSet<>();
 	private final Map<String, Integer> minigameLearnRuns = new HashMap<>();
 	private final Set<String> learnedSongs = new HashSet<>();
@@ -112,11 +131,18 @@ public class Character {
 
 	public static final String GENDER_MALE = "male";
 	public static final String GENDER_FEMALE = "female";
+
 	public static final String CLASS_WARRIOR = "warrior";
 
 	public static final int TATTOO_CUSTOM = -1;
+
 	private int hairId;
 	private final EnumMap<HairStyleSlot, CustomHair> hairStyles = createEmptyHairStyles();
+    private final java.util.Map<String,CustomHair> formHair = new java.util.HashMap<>();
+    public CustomHair getFormHair(String id) { return formHair.get(getRaceName()+":"+id); }
+    public void setFormHair(String id,CustomHair hair) { setFormHairKey(getRaceName()+":"+id,hair); }
+    public void setFormHairKey(String key,CustomHair hair) { formHair.put(key,hair.copy()); }
+
 	private String activeHeadBone = "";
 	private int bodyType;
 	private int eyesType;
@@ -125,6 +151,9 @@ public class Character {
 	private int tattooType;
 	private final SkinPixels skinPixels = new SkinPixels();
 	private float boobScale = 1.0f;
+	private BodyShape bodyShape = new BodyShape();
+	public BodyShape getBodyShape() { return bodyShape; }
+	public void setBodyShape(BodyShape value) { bodyShape = value == null ? new BodyShape() : value.copy(); }
 	private String bodyColor;
 	private String bodyColor2;
 	private String bodyColor3;
@@ -132,6 +161,7 @@ public class Character {
 	private String eye1Color;
 	private String eye2Color;
 	private String auraColor;
+
 	private transient float[] rgbBodyColor;
 	private transient float[] rgbBodyColor2;
 	private transient float[] rgbBodyColor3;
@@ -139,13 +169,11 @@ public class Character {
 	private transient float[] rgbEye1Color;
 	private transient float[] rgbEye2Color;
 	private transient float[] rgbAuraColor;
+
 	private transient boolean oozaruCached = false;
 	private transient StatsData statsData;
-	private Boolean armored;
 
-	public void setStatsData(StatsData statsData) {
-		this.statsData = statsData;
-	}
+	private Boolean armored;
 
 	private static String safeString(String value) {
 		return value != null ? value : "";
@@ -156,6 +184,7 @@ public class Character {
 		this.gender = GENDER_MALE;
 		this.characterClass = CLASS_WARRIOR;
 		this.armored = false;
+
 		RaceCharacterConfig config = ConfigManager.getRaceCharacter("human");
 		if (config != null) {
 			this.hairId = config.getDefaultHairType();
@@ -204,32 +233,26 @@ public class Character {
 		this.bodyColor = hex;
 		this.rgbBodyColor = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setBodyColor2(String hex) {
 		this.bodyColor2 = hex;
 		this.rgbBodyColor2 = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setBodyColor3(String hex) {
 		this.bodyColor3 = hex;
 		this.rgbBodyColor3 = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setHairColor(String hex) {
 		this.hairColor = hex;
 		this.rgbHairColor = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setEye1Color(String hex) {
 		this.eye1Color = hex;
 		this.rgbEye1Color = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setEye2Color(String hex) {
 		this.eye2Color = hex;
 		this.rgbEye2Color = ColorUtils.hexToRgb(hex);
 	}
-
 	public void setAuraColor(String hex) {
 		this.auraColor = hex;
 		this.rgbAuraColor = ColorUtils.hexToRgb(hex);
@@ -239,27 +262,22 @@ public class Character {
 		if (rgbBodyColor == null) rgbBodyColor = ColorUtils.hexToRgb(bodyColor != null ? bodyColor : "#FFFFFF");
 		return rgbBodyColor;
 	}
-
 	public float[] getRgbBodyColor2() {
 		if (rgbBodyColor2 == null) rgbBodyColor2 = ColorUtils.hexToRgb(bodyColor2 != null ? bodyColor2 : "#FFFFFF");
 		return rgbBodyColor2;
 	}
-
 	public float[] getRgbBodyColor3() {
 		if (rgbBodyColor3 == null) rgbBodyColor3 = ColorUtils.hexToRgb(bodyColor3 != null ? bodyColor3 : "#FFFFFF");
 		return rgbBodyColor3;
 	}
-
 	public float[] getRgbHairColor() {
 		if (rgbHairColor == null) rgbHairColor = ColorUtils.hexToRgb(hairColor != null ? hairColor : "#FFFFFF");
 		return rgbHairColor;
 	}
-
 	public float[] getRgbEye1Color() {
 		if (rgbEye1Color == null) rgbEye1Color = ColorUtils.hexToRgb(eye1Color != null ? eye1Color : "#FFFFFF");
 		return rgbEye1Color;
 	}
-
 	public float[] getRgbEye2Color() {
 		if (rgbEye2Color == null) rgbEye2Color = ColorUtils.hexToRgb(eye2Color != null ? eye2Color : "#FFFFFF");
 		return rgbEye2Color;
@@ -272,22 +290,6 @@ public class Character {
 
 	public void setAura3DType(String type) {
 		this.aura3DType = FormConfig.sanitizeAura3DPreference(type);
-	}
-
-	public boolean isAura3D() {
-		return aura3D;
-	}
-
-	public void setAura3D(boolean aura3D) {
-		this.aura3D = aura3D;
-	}
-
-	public float getDemonEyeGrowth() {
-		return demonEyeGrowth;
-	}
-
-	public void setDemonEyeGrowth(float demonEyeGrowth) {
-		this.demonEyeGrowth = Math.max(1.0f, demonEyeGrowth);
 	}
 
 	public float[] getRgbAuraColor() {
@@ -311,6 +313,15 @@ public class Character {
 		return auraColor != null && !auraColor.isEmpty() ? auraColor : "#FFFFFF";
 	}
 
+    /** The form's outline remains authoritative during ki charging and surge bursts. */
+    public String getActiveOutlineColor() {
+        FormConfig.FormData stack = getActiveStackFormData();
+        if (stack != null && stack.getOutlineShader().isEnabled()) return stack.getOutlineShader().getPrimaryColor();
+        FormConfig.FormData form = getActiveFormData();
+        if (form != null && form.getOutlineShader().isEnabled()) return form.getOutlineShader().getPrimaryColor();
+        return getActiveAuraColor();
+    }
+
 	public float[] getActiveRgbAuraColor() {
 		return ColorUtils.hexToRgb(getActiveAuraColor());
 	}
@@ -318,8 +329,11 @@ public class Character {
 	public void updateOozaruCache() {
 		String raceName = this.getRaceName().toLowerCase();
 		String currentForm = this.getActiveForm();
+
 		String logicKey = getRenderLogicKey();
-		this.oozaruCached = logicKey.startsWith("oozaru") || (raceName.equals("saiyan") && (Objects.equals(currentForm, com.dragonminez.common.util.lists.SaiyanForms.OOZARU) || Objects.equals(currentForm, com.dragonminez.common.util.lists.SaiyanForms.GOLDEN_OOZARU)));
+
+		this.oozaruCached = logicKey.startsWith("oozaru") ||
+				(raceName.equals("saiyan") && (Objects.equals(currentForm, com.dragonminez.common.util.lists.SaiyanForms.OOZARU) || Objects.equals(currentForm, com.dragonminez.common.util.lists.SaiyanForms.GOLDEN_OOZARU)));
 	}
 
 	private static EnumMap<HairStyleSlot, CustomHair> createEmptyHairStyles() {
@@ -397,18 +411,26 @@ public class Character {
 	}
 
 	public void setRace(String race) {
+        if(statsData!=null)statsData.getRebirth().race(getRaceName(),race==null?"human":race.toLowerCase(java.util.Locale.ROOT),statsData.getStatus().isHasCreatedCharacter());
 		if (race != null) this.race = race.toLowerCase();
-		 else this.race = "human";
+		else this.race = "human";
 		if (!canHaveGender() && !gender.equals(GENDER_MALE)) this.gender = GENDER_MALE;
 		updateOozaruCache();
 	}
+
+    public String getSelectedFormGroup() { return com.dragonminez.api.forms.FormVariants.slot(statsData,selectedFormGroup,selectedForm).group(); }
+    public String getSelectedForm() { return com.dragonminez.api.forms.FormVariants.slot(statsData,selectedFormGroup,selectedForm).form(); }
+    public String getSelectedStackFormGroup() { return com.dragonminez.api.forms.FormVariants.slot(statsData,selectedStackFormGroup,selectedStackForm).group(); }
+    public String getSelectedStackForm() { return com.dragonminez.api.forms.FormVariants.slot(statsData,selectedStackFormGroup,selectedStackForm).form(); }
 
 	public void setSelectedFormGroup(String selectedFormGroup) {
 		this.selectedFormGroup = safeString(selectedFormGroup);
 	}
 
 	public void setSelectedForm(String selectedForm) {
-		this.selectedForm = safeString(selectedForm);
+        var slot = com.dragonminez.api.forms.FormVariants.slot(statsData, selectedFormGroup, safeString(selectedForm));
+        this.selectedFormGroup = slot.group();
+        this.selectedForm = slot.form();
 	}
 
 	public void setSelectedStackFormGroup(String selectedStackFormGroup) {
@@ -416,7 +438,9 @@ public class Character {
 	}
 
 	public void setSelectedStackForm(String selectedStackForm) {
-		this.selectedStackForm = safeString(selectedStackForm);
+        var slot = com.dragonminez.api.forms.FormVariants.slot(statsData, selectedStackFormGroup, safeString(selectedStackForm));
+        this.selectedStackFormGroup = slot.group();
+        this.selectedStackForm = slot.form();
 	}
 
 	public String getRaceName() {
@@ -444,46 +468,60 @@ public class Character {
 		if (raceConfig != null) {
 			return safeModelScaling(raceConfig.getDefaultModelScaling());
 		}
-		return new Float[] {0.9375F, 0.9375F, 0.9375F};
+		return new Float[]{0.9375f, 0.9375f, 0.9375f};
 	}
 
 	private static Float[] safeModelScaling(Float[] scaling) {
 		if (scaling == null || scaling.length < 3 || scaling[0] == null || scaling[1] == null || scaling[2] == null) {
-			return new Float[] {0.9375F, 0.9375F, 0.9375F};
+			return new Float[]{0.9375f, 0.9375f, 0.9375f};
 		}
 		return scaling;
 	}
 
 	public Float[] getResolvedModelScaling() {
-		if (isOozaruCached()) {
-			FormConfig.FormData form = getActiveFormData();
-			if (form != null) return getModelScalingFor(form, null);
-			FormConfig.FormData stack = getActiveStackFormData();
-			if (stack != null) return getModelScalingFor(null, stack);
-			return getModelScalingFor(null, null);
-		}
 		return getModelScalingFor(getActiveFormData(), getActiveStackFormData());
 	}
 
 	public Float[] getModelScalingFor(FormConfig.FormData form, FormConfig.FormData stack) {
 		Float[] scaling = resolveFormModelScaling(form, stack);
+		scaling = scaling.clone();
+		for (int axis = 0; axis < 3; axis++) scaling[axis] *= bodyShape.get(BodyShape.Part.HEIGHT);
 		if (demonEyeGrowth <= 1.0f) return scaling;
 		return new Float[]{scaling[0] * demonEyeGrowth, scaling[1] * demonEyeGrowth, scaling[2] * demonEyeGrowth};
 	}
 
 	private Float[] resolveFormModelScaling(FormConfig.FormData form, FormConfig.FormData stack) {
 		if (form == null && stack == null) return safeModelScaling(getModelScaling());
-		if (form != null && stack == null) return safeModelScaling(form.getModelScaling());
-		if (form == null && stack != null) return safeModelScaling(stack.getModelScaling());
-		Float[] formScale = safeModelScaling(form.getModelScaling());
-		Float[] stackScale = safeModelScaling(stack.getModelScaling());
-		return new Float[] {resolveAxis(formScale[0], stackScale[0]), resolveAxis(formScale[1], stackScale[1]), resolveAxis(formScale[2], stackScale[2])};
+		if (form != null && stack == null) return formScale(form);
+		if (form == null && stack != null) return formScale(stack);
+
+		Float[] formScale = formScale(form);
+		Float[] stackScale = formScale(stack);
+
+		return new Float[]{
+				resolveAxis(formScale[0], stackScale[0]),
+				resolveAxis(formScale[1], stackScale[1]),
+				resolveAxis(formScale[2], stackScale[2])
+		};
 	}
 
+    private static Float[] formScale(FormConfig.FormData form) {
+        Float[] base = safeModelScaling(form.getModelScaling());
+        return form.getSize() == null ? base : form.getSize().resolve(base);
+    }
+
+    public float eyeRatio(FormConfig.FormData form, FormConfig.FormData stack) {
+        if (stack != null && stack.getSize() != null && stack.getSize().getEyeRatio() != null) return stack.getSize().getEyeRatio();
+        if (form != null && form.getSize() != null && form.getSize().getEyeRatio() != null) return form.getSize().getEyeRatio();
+        return 1.7f / 1.9f;
+    }
+
 	private float resolveAxis(float formVal, float stackVal) {
-		if (formVal == 0.9375F && stackVal == 0.9375F) return 0.9375F;
-		if (formVal == 0.9375F) return stackVal;
-		if (stackVal == 0.9375F) return formVal;
+		if (formVal == 0.9375f && stackVal == 0.9375f) return 0.9375f;
+
+		if (formVal == 0.9375f) return stackVal;
+		if (stackVal == 0.9375f) return formVal;
+
 		return formVal * stackVal;
 	}
 
@@ -515,6 +553,7 @@ public class Character {
 		tag.putString("Class", safeString(characterClass));
 		tag.putInt("HairId", hairId);
 		for (HairStyleSlot slot : HairStyleSlot.values()) tag.put(slot.getNbtKey(), hairStyles.get(slot).save());
+        var formStyles=new CompoundTag();formHair.forEach((key,hair)->formStyles.put(key,hair.save()));tag.put("FormHair",formStyles);
 		tag.putString("ActiveHeadBone", activeHeadBone != null ? activeHeadBone : "");
 		tag.putInt("BodyType", bodyType);
 		tag.putInt("EyesType", eyesType);
@@ -523,14 +562,17 @@ public class Character {
 		tag.putInt("TattooType", tattooType);
 		tag.put(SkinPixels.NBT_KEY, skinPixels.save());
 		tag.putFloat("BoobScale", boobScale);
+		tag.put("BodyShape", bodyShape.save());
 		saveAppearance(tag);
-		tag.putString("SelectedMaster", safeString(selectedMaster));
+		tag.putString("SelectedMaster",  safeString(selectedMaster));
 		tag.putString("SelectedFormGroup", safeString(selectedFormGroup));
 		tag.putString("CurrentFormGroup", safeString(activeFormGroup));
 		tag.putString("SelectedForm", safeString(selectedForm));
 		tag.putString("CurrentForm", safeString(activeForm));
 		tag.putInt("ActiveFormItemDurationTicks", activeFormItemDurationTicks);
-		tag.putString("PreviousFormGroup", safeString(previousFormGroup));
+		tag.putString("CompositionBaseFormGroup", safeString(compositionBaseFormGroup));
+        tag.putString("CompositionBaseForm", safeString(compositionBaseForm));
+        tag.putString("PreviousFormGroup", safeString(previousFormGroup));
 		tag.putString("PreviousForm", safeString(previousForm));
 		tag.putBoolean("HasPreviousFormRecord", hasPreviousFormRecord);
 		tag.put("FormMasteries", formMasteries.save());
@@ -550,6 +592,7 @@ public class Character {
 		tag.putBoolean("Aura3D", aura3D);
 		tag.putString("Aura3DType", getAura3DType());
 		tag.putBoolean("isArmored", armored);
+
 		ListTag mastersList = new ListTag();
 		for (MasterLocation master : interactedMasters.values()) {
 			CompoundTag masterTag = new CompoundTag();
@@ -560,6 +603,7 @@ public class Character {
 			mastersList.add(masterTag);
 		}
 		tag.put("InteractedMasters", mastersList);
+
 		ListTag minigamesList = new ListTag();
 		for (String minigame : knownMinigames) minigamesList.add(net.minecraft.nbt.StringTag.valueOf(minigame));
 		tag.put("KnownMinigames", minigamesList);
@@ -573,6 +617,7 @@ public class Character {
 		tag.put("LearnedSongs", songsList);
 
 		tag.putFloat("DemonEyeGrowth", demonEyeGrowth);
+
 		return tag;
 	}
 
@@ -584,9 +629,11 @@ public class Character {
 			List<String> races = ConfigManager.getLoadedRaces();
 			this.race = oldRaceId >= 0 && oldRaceId < races.size() ? races.get(oldRaceId) : "human";
 		} else this.race = "human";
+
 		this.gender = tag.getString("Gender");
 		this.characterClass = tag.getString("Class");
 		this.hairId = tag.getInt("HairId");
+        formHair.clear();var formStyles=tag.getCompound("FormHair");for(String key:formStyles.getAllKeys())formHair.put(key,CustomHair.fromTag(formStyles.getCompound(key)));
 		for (HairStyleSlot slot : HairStyleSlot.values()) {
 			if (!tag.contains(slot.getNbtKey())) {
 				hairStyles.put(slot, new CustomHair());
@@ -603,6 +650,7 @@ public class Character {
 		this.mouthType = tag.getInt("MouthType");
 		this.tattooType = tag.getInt("TattooType");
 		if (tag.contains(SkinPixels.NBT_KEY, 10)) skinPixels.load(tag.getCompound(SkinPixels.NBT_KEY));
+		this.bodyShape = BodyShape.load(tag.getCompound("BodyShape"));
 		this.boobScale = tag.contains("BoobScale") ? tag.getFloat("BoobScale") : 1.0f;
 		setBodyColor(tag.getString("BodyColor"));
 		setBodyColor2(tag.getString("BodyColor2"));
@@ -617,7 +665,9 @@ public class Character {
 		this.selectedForm = tag.getString("SelectedForm");
 		this.activeForm = tag.getString("CurrentForm");
 		this.activeFormItemDurationTicks = tag.getInt("ActiveFormItemDurationTicks");
-		this.previousFormGroup = tag.getString("PreviousFormGroup");
+		this.compositionBaseFormGroup = tag.getString("CompositionBaseFormGroup");
+        this.compositionBaseForm = tag.getString("CompositionBaseForm");
+        this.previousFormGroup = tag.getString("PreviousFormGroup");
 		this.previousForm = tag.getString("PreviousForm");
 		this.hasPreviousFormRecord = tag.getBoolean("HasPreviousFormRecord");
 		if (tag.contains("FormMasteries")) formMasteries.load(tag.getCompound("FormMasteries"));
@@ -637,6 +687,7 @@ public class Character {
 		this.aura3D = tag.getBoolean("Aura3D");
 		setAura3DType(tag.getString("Aura3DType"));
 		this.armored = tag.getBoolean("isArmored");
+
 		this.interactedMasters.clear();
 		if (tag.contains("InteractedMasters")) {
 			ListTag mastersList = tag.getList("InteractedMasters", 10);
@@ -649,6 +700,7 @@ public class Character {
 				this.interactedMasters.put(id, new MasterLocation(id, name, dim, pos));
 			}
 		}
+
 		this.knownMinigames.clear();
 		if (tag.contains("KnownMinigames")) {
 			ListTag minigamesList = tag.getList("KnownMinigames", 8);
@@ -668,6 +720,7 @@ public class Character {
 		}
 
 		this.demonEyeGrowth = tag.contains("DemonEyeGrowth") ? Math.max(1.0f, tag.getFloat("DemonEyeGrowth")) : 1.0f;
+
 		updateOozaruCache();
 	}
 
@@ -675,11 +728,57 @@ public class Character {
 		return !activeFormGroup.isEmpty() && !activeForm.isEmpty();
 	}
 
+    @Getter(AccessLevel.NONE) @Setter(AccessLevel.NONE) private transient String pendingFormGroup;
+    @Getter(AccessLevel.NONE) @Setter(AccessLevel.NONE) private transient String pendingStackGroup;
+    public String slotGroup() { return activeFormGroup; }
+    public String slotForm() { return activeForm; }
+    public String stackGroup() { return activeStackFormGroup; }
+    public String stackForm() { return activeStackForm; }
+    public String getActiveFormGroup() { return com.dragonminez.api.forms.FormVariants.resolve(statsData,activeFormGroup,activeForm).group(); }
+    public String getActiveForm() { return com.dragonminez.api.forms.FormVariants.resolve(statsData,activeFormGroup,activeForm).form(); }
+    public String getActiveStackFormGroup() { return com.dragonminez.api.forms.FormVariants.resolve(statsData,activeStackFormGroup,activeStackForm).group(); }
+    public String getActiveStackForm() { return com.dragonminez.api.forms.FormVariants.resolve(statsData,activeStackFormGroup,activeStackForm).form(); }
+
+    /** Compatibility for scripts assigning group then form; commit the pair atomically. */
+    public void setActiveFormGroup(String group){pendingFormGroup=group==null?"":group;}
+    public void setActiveForm(String form){
+        String group=pendingFormGroup!=null?pendingFormGroup:activeFormGroup;
+        pendingFormGroup=null;setActiveForm(group,form);
+    }
+    public void setActiveStackFormGroup(String group){pendingStackGroup=group==null?"":group;}
+    public void setActiveStackForm(String form){
+        String group=pendingStackGroup!=null?pendingStackGroup:activeStackFormGroup;
+        pendingStackGroup=null;setActiveStackForm(group,form);
+    }
+
 	public void setActiveForm(String groupName, String formName) {
+        pendingFormGroup=null;
+        var slot=com.dragonminez.api.forms.FormVariants.slot(statsData,groupName,formName);groupName=slot.group();formName=slot.form();
+        if (!com.dragonminez.api.forms.FormAccess.allow(statsData,groupName,formName,false,false)) return;
+        setActiveFormUnchecked(groupName,formName);
+    }
+
+    public void forceSetActiveForm(String groupName,String formName) {
+        pendingFormGroup=null;
+        var slot=com.dragonminez.api.forms.FormVariants.slot(statsData,groupName,formName);groupName=slot.group();formName=slot.form();
+        com.dragonminez.api.forms.FormAccess.allow(statsData,groupName,formName,false,true);
+        setActiveFormUnchecked(groupName,formName);
+    }
+
+    private void setActiveFormUnchecked(String groupName,String formName) {
+        if (statsData != null) statsData.getRuntime().prime(statsData);
+        var previous = com.dragonminez.api.forms.FormVariants.resolve(statsData, activeFormGroup, activeForm);
+        if (statsData != null && (!java.util.Objects.equals(activeFormGroup, groupName)
+                || !java.util.Objects.equals(activeForm, formName))
+                && !com.dragonminez.api.forms.FormCompositionRuntime.usesCurrent(statsData, previous.group(), previous.form())) {
+            this.compositionBaseFormGroup = previous.group();
+            this.compositionBaseForm = previous.form();
+        }
 		this.activeFormGroup = groupName != null ? groupName : "";
 		this.activeForm = formName != null ? formName : "";
 		this.activeFormItemDurationTicks = 0;
 		updateOozaruCache();
+        if (statsData != null) statsData.getRuntime().changed(statsData);
 	}
 
 	public void recordPreviousForm() {
@@ -707,10 +806,14 @@ public class Character {
 	}
 
 	public void clearActiveForm() {
+        if (statsData != null) statsData.getRuntime().prime(statsData);
+        pendingFormGroup=null;
 		this.activeFormGroup = "";
 		this.activeForm = "";
 		this.activeFormItemDurationTicks = 0;
 		updateOozaruCache();
+        if (statsData != null) statsData.getRuntime().changed(statsData);
+
 	}
 
 	public void clearActiveForm(LivingEntity entity) {
@@ -725,8 +828,8 @@ public class Character {
 			if (playSound) {
 				entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), MainSounds.TRANSFORM_OFF.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
 			}
-			entity.refreshDimensions();
-		}
+            entity.refreshDimensions();
+        }
 		clearActiveForm();
 		if (hadForm && entity instanceof ServerPlayer serverPlayer && !serverPlayer.level().isClientSide) {
 			NeoForge.EVENT_BUS.post(new DMZEvent.FormChangeEvent(serverPlayer, oldGroup, oldForm, "", ""));
@@ -735,7 +838,7 @@ public class Character {
 
 	public FormConfig.FormData getActiveFormData() {
 		if (!hasActiveForm()) return null;
-		FormConfig.FormData raw = ConfigManager.getForm(getRaceName(), activeFormGroup, activeForm);
+		FormConfig.FormData raw = statsData==null?ConfigManager.getForm(getRaceName(),activeFormGroup,activeForm):com.dragonminez.api.forms.FormVariants.data(statsData,activeFormGroup,activeForm,false);
 		return isFused() ? FusionAppearance.present(this, activeFormGroup, raw) : raw;
 	}
 
@@ -764,10 +867,13 @@ public class Character {
 	public void gainMastery(String group, String form, double amount) {
 		amount = applyRacialMasteryMultiplier(amount);
 		addMasteryResolved(group, form, amount);
+
 		FormConfig.FormData formData = resolveFormData(group, form);
 		if (formData == null) return;
+
 		double shared = amount * formData.getShareMasteryMultiplier();
 		if (shared == 0.0) return;
+
 		for (String entry : formData.getShareMasteryWith()) {
 			if (entry == null) continue;
 			int dot = entry.indexOf('.');
@@ -785,14 +891,18 @@ public class Character {
 
 	private void addMasteryResolved(String group, String form, double amount) {
 		boolean isStack = ConfigManager.getStackFormGroup(group) != null;
-		FormConfig.FormData formData = isStack ? ConfigManager.getStackForm(group, form) : ConfigManager.getForm(getRaceName(), group, form);
+		FormConfig.FormData formData = isStack
+				? ConfigManager.getStackForm(group, form)
+				: ConfigManager.getForm(getRaceName(), group, form);
 		double maxMastery = formData != null ? formData.getMaxMastery() : 100.0;
 		(isStack ? getStackFormMasteries() : getFormMasteries()).addMastery(group, form, amount, maxMastery);
 	}
 
 	private FormConfig.FormData resolveFormData(String group, String form) {
 		boolean isStack = ConfigManager.getStackFormGroup(group) != null;
-		return isStack ? ConfigManager.getStackForm(group, form) : ConfigManager.getForm(getRaceName(), group, form);
+		return isStack
+				? ConfigManager.getStackForm(group, form)
+				: ConfigManager.getForm(getRaceName(), group, form);
 	}
 
 	public boolean hasActiveStackForm() {
@@ -800,17 +910,36 @@ public class Character {
 	}
 
 	public void setActiveStackForm(String groupName, String formName) {
+        pendingStackGroup=null;
+        var slot=com.dragonminez.api.forms.FormVariants.slot(statsData,groupName,formName);groupName=slot.group();formName=slot.form();
+        if (!com.dragonminez.api.forms.FormAccess.allow(statsData,groupName,formName,true,false)) return;
+        setActiveStackFormUnchecked(groupName,formName);
+    }
+
+    public void forceSetActiveStackForm(String groupName,String formName) {
+        pendingStackGroup=null;
+        var slot=com.dragonminez.api.forms.FormVariants.slot(statsData,groupName,formName);groupName=slot.group();formName=slot.form();
+        com.dragonminez.api.forms.FormAccess.allow(statsData,groupName,formName,true,true);
+        setActiveStackFormUnchecked(groupName,formName);
+    }
+
+    private void setActiveStackFormUnchecked(String groupName,String formName) {
+        if (statsData != null) statsData.getRuntime().prime(statsData);
 		this.activeStackFormGroup = groupName != null ? groupName : "";
 		this.activeStackForm = formName != null ? formName : "";
 		this.activeStackFormItemDurationTicks = 0;
 		updateOozaruCache();
+        if (statsData != null) statsData.getRuntime().changed(statsData);
 	}
 
 	public void clearActiveStackForm() {
+        if (statsData != null) statsData.getRuntime().prime(statsData);
+        pendingStackGroup=null;
 		this.activeStackFormGroup = "";
 		this.activeStackForm = "";
 		this.activeStackFormItemDurationTicks = 0;
 		updateOozaruCache();
+        if (statsData != null) statsData.getRuntime().changed(statsData);
 	}
 
 	public void clearActiveStackForm(LivingEntity entity) {
@@ -825,17 +954,17 @@ public class Character {
 			if (playSound) {
 				entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), MainSounds.TRANSFORM_OFF.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
 			}
-			entity.refreshDimensions();
-		}
+            entity.refreshDimensions();
+        }
 		clearActiveStackForm();
 		if (hadForm && entity instanceof ServerPlayer serverPlayer && !serverPlayer.level().isClientSide) {
 			NeoForge.EVENT_BUS.post(new DMZEvent.StackFormChangeEvent(serverPlayer, oldGroup, oldForm, "", ""));
-		}
+        }
 	}
 
 	public FormConfig.FormData getActiveStackFormData() {
 		if (!hasActiveStackForm()) return null;
-		FormConfig.FormData raw = ConfigManager.getStackForm(activeStackFormGroup, activeStackForm);
+		FormConfig.FormData raw = statsData==null?ConfigManager.getStackForm(activeStackFormGroup,activeStackForm):com.dragonminez.api.forms.FormVariants.data(statsData,activeStackFormGroup,activeStackForm,true);
 		return isFused() ? FusionAppearance.present(this, activeStackFormGroup, raw) : raw;
 	}
 
@@ -852,10 +981,6 @@ public class Character {
 			return bone;
 		}
 		return areExtraHeadBonesEnabled() ? bone : "";
-	}
-
-	public SkinPixels getSkinPixels() {
-		return skinPixels;
 	}
 
 	public void saveAppearance(CompoundTag tag) {
@@ -886,6 +1011,7 @@ public class Character {
 		this.characterClass = other.characterClass;
 		this.hairId = other.hairId;
 		for (HairStyleSlot slot : HairStyleSlot.values()) hairStyles.put(slot, other.hairStyles.get(slot).copy());
+        formHair.clear();other.formHair.forEach((key,hair)->formHair.put(key,hair.copy()));
 		this.activeHeadBone = other.activeHeadBone;
 		this.bodyType = other.bodyType;
 		this.eyesType = other.eyesType;
@@ -894,6 +1020,7 @@ public class Character {
 		this.tattooType = other.tattooType;
 		this.skinPixels.copyFrom(other.skinPixels);
 		this.boobScale = other.boobScale;
+		this.bodyShape = other.bodyShape.copy();
 		setBodyColor(other.bodyColor);
 		setBodyColor2(other.bodyColor2);
 		setBodyColor3(other.bodyColor3);
@@ -907,7 +1034,9 @@ public class Character {
 		this.selectedForm = safeString(other.selectedForm);
 		this.activeForm = safeString(other.activeForm);
 		this.activeFormItemDurationTicks = other.activeFormItemDurationTicks;
-		this.previousFormGroup = safeString(other.previousFormGroup);
+		this.compositionBaseFormGroup = safeString(other.compositionBaseFormGroup);
+        this.compositionBaseForm = safeString(other.compositionBaseForm);
+        this.previousFormGroup = safeString(other.previousFormGroup);
 		this.previousForm = safeString(other.previousForm);
 		this.hasPreviousFormRecord = other.hasPreviousFormRecord;
 		this.formMasteries.copyFrom(other.formMasteries);
@@ -935,395 +1064,5 @@ public class Character {
 		this.learnedSongs.addAll(other.learnedSongs);
 		this.demonEyeGrowth = other.demonEyeGrowth;
 		updateOozaruCache();
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setGender(final String gender) {
-		this.gender = gender;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setCharacterClass(final String characterClass) {
-		this.characterClass = characterClass;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setSelectedMaster(final String selectedMaster) {
-		this.selectedMaster = selectedMaster;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveFormGroup(final String activeFormGroup) {
-		this.activeFormGroup = activeFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveForm(final String activeForm) {
-		this.activeForm = activeForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setFormsUsedBefore(final UsedForms formsUsedBefore) {
-		this.formsUsedBefore = formsUsedBefore;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveFormItemDurationTicks(final int activeFormItemDurationTicks) {
-		this.activeFormItemDurationTicks = activeFormItemDurationTicks;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setPreviousFormGroup(final String previousFormGroup) {
-		this.previousFormGroup = previousFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setPreviousForm(final String previousForm) {
-		this.previousForm = previousForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setHasPreviousFormRecord(final boolean hasPreviousFormRecord) {
-		this.hasPreviousFormRecord = hasPreviousFormRecord;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveStackFormGroup(final String activeStackFormGroup) {
-		this.activeStackFormGroup = activeStackFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveStackForm(final String activeStackForm) {
-		this.activeStackForm = activeStackForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setStackFormsUsedBefore(final UsedForms stackFormsUsedBefore) {
-		this.stackFormsUsedBefore = stackFormsUsedBefore;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveStackFormItemDurationTicks(final int activeStackFormItemDurationTicks) {
-		this.activeStackFormItemDurationTicks = activeStackFormItemDurationTicks;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setPreviousStackFormGroup(final String previousStackFormGroup) {
-		this.previousStackFormGroup = previousStackFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setPreviousStackForm(final String previousStackForm) {
-		this.previousStackForm = previousStackForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setHasPreviousStackFormRecord(final boolean hasPreviousStackFormRecord) {
-		this.hasPreviousStackFormRecord = hasPreviousStackFormRecord;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setHasSaiyanTail(final boolean hasSaiyanTail) {
-		this.hasSaiyanTail = hasSaiyanTail;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRenderHairBase(final boolean renderHairBase) {
-		this.renderHairBase = renderHairBase;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setHairId(final int hairId) {
-		this.hairId = hairId;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setActiveHeadBone(final String activeHeadBone) {
-		this.activeHeadBone = activeHeadBone;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setEyesType(final int eyesType) {
-		this.eyesType = eyesType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setNoseType(final int noseType) {
-		this.noseType = noseType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setMouthType(final int mouthType) {
-		this.mouthType = mouthType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setTattooType(final int tattooType) {
-		this.tattooType = tattooType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setBoobScale(final float boobScale) {
-		this.boobScale = boobScale;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbBodyColor(final float[] rgbBodyColor) {
-		this.rgbBodyColor = rgbBodyColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbBodyColor2(final float[] rgbBodyColor2) {
-		this.rgbBodyColor2 = rgbBodyColor2;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbBodyColor3(final float[] rgbBodyColor3) {
-		this.rgbBodyColor3 = rgbBodyColor3;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbHairColor(final float[] rgbHairColor) {
-		this.rgbHairColor = rgbHairColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbEye1Color(final float[] rgbEye1Color) {
-		this.rgbEye1Color = rgbEye1Color;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbEye2Color(final float[] rgbEye2Color) {
-		this.rgbEye2Color = rgbEye2Color;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setRgbAuraColor(final float[] rgbAuraColor) {
-		this.rgbAuraColor = rgbAuraColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setOozaruCached(final boolean oozaruCached) {
-		this.oozaruCached = oozaruCached;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public void setArmored(final Boolean armored) {
-		this.armored = armored;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getRace() {
-		return this.race;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getGender() {
-		return this.gender;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getCharacterClass() {
-		return this.characterClass;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getSelectedMaster() {
-		return this.selectedMaster;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getSelectedFormGroup() {
-		return this.selectedFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getActiveFormGroup() {
-		return this.activeFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getSelectedForm() {
-		return this.selectedForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getActiveForm() {
-		return this.activeForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public UsedForms getFormsUsedBefore() {
-		return this.formsUsedBefore;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getActiveFormItemDurationTicks() {
-		return this.activeFormItemDurationTicks;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getPreviousFormGroup() {
-		return this.previousFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getPreviousForm() {
-		return this.previousForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isHasPreviousFormRecord() {
-		return this.hasPreviousFormRecord;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getSelectedStackFormGroup() {
-		return this.selectedStackFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getActiveStackFormGroup() {
-		return this.activeStackFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getSelectedStackForm() {
-		return this.selectedStackForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getActiveStackForm() {
-		return this.activeStackForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public UsedForms getStackFormsUsedBefore() {
-		return this.stackFormsUsedBefore;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getActiveStackFormItemDurationTicks() {
-		return this.activeStackFormItemDurationTicks;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getPreviousStackFormGroup() {
-		return this.previousStackFormGroup;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getPreviousStackForm() {
-		return this.previousStackForm;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isHasPreviousStackFormRecord() {
-		return this.hasPreviousStackFormRecord;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isHasSaiyanTail() {
-		return this.hasSaiyanTail;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isRenderHairBase() {
-		return this.renderHairBase;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Map<String, MasterLocation> getInteractedMasters() {
-		return this.interactedMasters;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Set<String> getKnownMinigames() {
-		return this.knownMinigames;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getHairId() {
-		return this.hairId;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getActiveHeadBone() {
-		return this.activeHeadBone;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getBodyType() {
-		return this.bodyType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getEyesType() {
-		return this.eyesType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getNoseType() {
-		return this.noseType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getMouthType() {
-		return this.mouthType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getTattooType() {
-		return this.tattooType;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public float getBoobScale() {
-		return this.boobScale;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getBodyColor() {
-		return this.bodyColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getBodyColor2() {
-		return this.bodyColor2;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getBodyColor3() {
-		return this.bodyColor3;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getHairColor() {
-		return this.hairColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getEye1Color() {
-		return this.eye1Color;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getEye2Color() {
-		return this.eye2Color;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getAuraColor() {
-		return this.auraColor;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isOozaruCached() {
-		return this.oozaruCached;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Boolean getArmored() {
-		return this.armored;
 	}
 }

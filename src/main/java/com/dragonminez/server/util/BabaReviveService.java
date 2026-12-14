@@ -318,9 +318,10 @@ public class BabaReviveService {
 		BlockPos respawnPos = player.getRespawnPosition();
 		if (respawnLevel != null && respawnPos != null
 				&& !respawnLevel.dimension().equals(OtherworldDimension.OTHERWORLD_KEY)) {
-			var transition = player.findRespawnPositionAndUseSpawnBlock(player.isRespawnForced(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
-			if (transition != null) {
-				Vec3 pos = transition.pos();
+			var transition = player.findRespawnPositionAndUseSpawnBlock(false, net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
+            Optional<Vec3> spot = transition.missingRespawnBlock() ? Optional.empty() : Optional.of(transition.pos());
+			if (spot.isPresent()) {
+				Vec3 pos = spot.get();
 				player.teleportTo(respawnLevel, pos.x, pos.y, pos.z, player.getRespawnAngle(), 0);
 				return;
 			}

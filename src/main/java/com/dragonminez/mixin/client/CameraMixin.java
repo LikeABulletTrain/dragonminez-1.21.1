@@ -125,7 +125,7 @@ public abstract class CameraMixin implements RollCamera {
 
 	@ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
 	private float dragonminez$vehicleZoom(float distance) {
-		return (float) (distance + OverShoulderCamera.vehicleCameraExtra(this.entity));
+		return (float)(distance * OverShoulderCamera.bodyScale(this.entity) + OverShoulderCamera.vehicleCameraExtra(this.entity));
 	}
 
 	@Redirect(
@@ -137,7 +137,7 @@ public abstract class CameraMixin implements RollCamera {
 			this.setRotation(OverShoulderCamera.getCameraYaw(), OverShoulderCamera.getCameraPitch());
 		}
 		Vec3 move = OverShoulderCamera.computeMove(camera, level, entity, thirdPersonReverse, x, y, z, partialTick, this.dragonminez$roll);
-		this.move((float) move.x, (float) move.y, (float) move.z);
+		this.move((float)move.x, (float)move.y, (float)move.z);
 	}
 
 	@Override

@@ -5,6 +5,7 @@ import com.dragonminez.client.events.ForgeClientEvents;
 import com.dragonminez.client.gui.hair.HairEditorScreen;
 import com.dragonminez.client.gui.character.pixel.PixelEditorScreen;
 import com.dragonminez.client.gui.character.tab.CharacterTab;
+import com.dragonminez.client.gui.character.tab.CharacterTabDefinition;
 import com.dragonminez.client.gui.character.tab.CharacterTabs;
 import com.dragonminez.client.gui.character.tab.TabContext;
 import com.dragonminez.client.util.SkinGathererProvider;
@@ -13,13 +14,13 @@ import com.dragonminez.client.gui.buttons.CustomTextureButton;
 import com.dragonminez.client.gui.buttons.TexturedTextButton;
 import com.dragonminez.client.gui.character.util.RegenScalingFormat;
 import com.dragonminez.client.gui.character.util.ScaledScreen;
-import com.dragonminez.client.render.shader.UtilityMenuBlur;
 import com.dragonminez.client.gui.hud.HudRender;
 import com.dragonminez.client.gui.tutorial.HudTutorialScreen;
 import com.dragonminez.client.gui.tutorial.TutorialManager;
 import com.dragonminez.client.gui.tutorial.TutorialRect;
 import com.dragonminez.client.gui.tutorial.TutorialStep;
 import com.dragonminez.client.render.effects.AuraModeState;
+import com.dragonminez.client.render.shader.UtilityMenuBlur;
 import com.dragonminez.client.render.effects.AuraRenderer;
 import com.dragonminez.client.render.hair.HairRenderContext;
 import com.dragonminez.client.render.layer.DMZSkinLayer;
@@ -46,15 +47,15 @@ import com.dragonminez.common.util.TransformationsHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 import net.minecraft.client.resources.language.I18n;
@@ -81,7 +82,6 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	private static final int LEFT_PANEL_X = 12;
 	private static final int LEFT_PANEL_WIDTH = 141;
-	private static final int AURA_MODEL_OFFSET = 55;
 	private static final int AURA_LABEL_Y = 134;
 	private static final int AURA_TYPE_ROW_Y = 152;
 	private static final int AURA_COLOR_ROW_Y = 160;
@@ -139,7 +139,6 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 	private boolean colorPickerVisible = false;
 	private String currentColorField = "";
 	private boolean isUpdatingFromCode = false;
-	private enum TabId { PRESET, HAIR, EYES, FACE, BODY, AURA_CLASS }
 
 	private enum PreviewRenderMode {
 		FULL_BODY, HAIR_ONLY, EYES_ONLY, NOSE_ONLY, MOUTH_ONLY, TATTOO_ONLY
@@ -171,31 +170,80 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 	}
 
 	private final class ScreenTabContext implements TabContext {
-		public Character character() { return character; }
-		public CharacterCustomizationScreen screen() { return CharacterCustomizationScreen.this; }
-		public boolean isRecustomization() { return previousScreen == null; }
-		public <T extends GuiEventListener & Renderable & NarratableEntry> T addWidget(T widget) { return addRenderableWidget(widget); }
-		public Font font() { return CharacterCustomizationScreen.this.font; }
-		public Style textStyle() { return Style.EMPTY.withFont(DMZ_FONT); }
-		public int panelX() { return LEFT_PANEL_X; }
-		public int panelY() { return getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2; }
-		public int panelWidth() { return LEFT_PANEL_WIDTH; }
-		public int panelHeight() { return LEFT_PANEL_HEIGHT; }
-		public int contentTop() { return panelY() + LEFT_PANEL_PADDING; }
-		public int uiWidth() { return getUiWidth(); }
-		public int uiHeight() { return getUiHeight(); }
-		public void markChanged() { syncCharacter(); }
-		public void refreshWidgets() { refreshScreenWidgets(); }
-	}
+		@Override
+		public Character character() {
+			return character;
+		}
 
-	private static TabId tabId(CharacterTab tab) {
-		if (tab == CharacterTab.PRESET) return TabId.PRESET;
-		if (tab == CharacterTab.HAIR) return TabId.HAIR;
-		if (tab == CharacterTab.EYES) return TabId.EYES;
-		if (tab == CharacterTab.FACE) return TabId.FACE;
-		if (tab == CharacterTab.BODY) return TabId.BODY;
-		if (tab == CharacterTab.AURA_CLASS) return TabId.AURA_CLASS;
-		return null;
+		@Override
+		public CharacterCustomizationScreen screen() {
+			return CharacterCustomizationScreen.this;
+		}
+
+		@Override
+		public boolean isRecustomization() {
+			return previousScreen == null;
+		}
+
+		@Override
+		public <T extends GuiEventListener & Renderable & NarratableEntry> T addWidget(T widget) {
+			return addRenderableWidget(widget);
+		}
+
+		@Override
+		public Font font() {
+			return CharacterCustomizationScreen.this.font;
+		}
+
+		@Override
+		public Style textStyle() {
+			return Style.EMPTY.withFont(DMZ_FONT);
+		}
+
+		@Override
+		public int panelX() {
+			return LEFT_PANEL_X;
+		}
+
+		@Override
+		public int panelY() {
+			return getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2;
+		}
+
+		@Override
+		public int panelWidth() {
+			return LEFT_PANEL_WIDTH;
+		}
+
+		@Override
+		public int panelHeight() {
+			return LEFT_PANEL_HEIGHT;
+		}
+
+		@Override
+		public int contentTop() {
+			return panelY() + LEFT_PANEL_PADDING;
+		}
+
+		@Override
+		public int uiWidth() {
+			return getUiWidth();
+		}
+
+		@Override
+		public int uiHeight() {
+			return getUiHeight();
+		}
+
+		@Override
+		public void markChanged() {
+			syncCharacter();
+		}
+
+		@Override
+		public void refreshWidgets() {
+			refreshScreenWidgets();
+		}
 	}
 
 	public CharacterCustomizationScreen(Screen previousScreen, Character character) {
@@ -209,10 +257,10 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 	protected void init() {
 		UtilityMenuBlur.stop();
 		super.init();
-		CharacterTab previousTab = activeTabs.isEmpty() ? null : activeTabs.get(currentTabIndex);
+		CharacterTab previousTab = activeTabs.isEmpty() ? null : currentTab();
 		activeTabs.clear();
 		activeTabs.add(CharacterTab.PRESET);
-		if (getMaxHairForCurrentState() > 0) activeTabs.add(CharacterTab.HAIR);
+		if (getMaxHairForCurrentState() > 0 || !com.dragonminez.api.forms.FormHair.editable(character.getRaceName()).isEmpty()) activeTabs.add(CharacterTab.HAIR);
 		activeTabs.add(CharacterTab.EYES);
 		activeTabs.add(CharacterTab.FACE);
 		activeTabs.add(CharacterTab.BODY);
@@ -249,7 +297,11 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		initTabWidgets();
 		initNavigationButtons();
 		initColorPickerSliders();
-		if (activeTabs.get(currentTabIndex) == CharacterTab.AURA_CLASS) TutorialManager.request(this, TutorialManager.CUSTOMIZATION_CLASS, tutorialSteps());
+		if (currentTab() == CharacterTab.AURA_CLASS) TutorialManager.request(this, TutorialManager.CUSTOMIZATION_CLASS, tutorialSteps());
+	}
+
+	private CharacterTab currentTab() {
+		return activeTabs.get(currentTabIndex);
 	}
 
 	private List<TutorialStep> tutorialSteps() {
@@ -275,7 +327,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	private void initTabWidgets() {
 		int top = getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2 + LEFT_PANEL_PADDING;
-		CharacterTab tab = activeTabs.get(currentTabIndex);
+		CharacterTab tab = currentTab();
 		if (tab == CharacterTab.PRESET) initPresetTab(top);
 		else if (tab == CharacterTab.HAIR) initHairTab(top);
 		else if (tab == CharacterTab.EYES) initEyesTab(top);
@@ -305,9 +357,9 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 			addRenderableWidget(new ColorSlider.Builder()
 					.position(LEFT_PANEL_X + 20, top + 160)
 					.size(100, 8)
-					.range(15, 25)
-					.value(Math.round(Math.max(0.75f, Math.min(1.25f, character.getBoobScale())) * 20f))
-					.message(txt("BoobScale"))
+					.range(0, 25)
+					.value(Math.round(Math.max(0.0f, Math.min(1.25f, character.getBoobScale())) * 20f))
+					.message(tr("text.dragonminez.charactercustomizationscreen.fef1744675"))
 					.onValueChange(v -> {
 						float newScale = v / 20f;
 						if (character.getBoobScale() == newScale) return;
@@ -317,6 +369,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 					.build());
 		}
 
+		initShapeButton(top + 190);
 		if (shouldRenderFormPreviewInPreset()) {
 			initPreviewTransformationArrows(top + 174);
 		}
@@ -327,7 +380,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		addRenderableWidget(createColorButton(LEFT_PANEL_X + 60, y - 18, "hairColor"));
 		boolean skinPixels = SkinGathererProvider.rendersPlayerSkin(character);
 		if (skinPixels) addRenderableWidget(createPixelEditIcon(LEFT_PANEL_X + LEFT_PANEL_WIDTH - 32, getUiHeight() - 40, PixelEditorScreen.Mode.HAIR));
-		if (HairManager.canUseHair(character)) {
+		if (HairManager.canUseHair(character) || !com.dragonminez.api.forms.FormHair.editable(character.getRaceName()).isEmpty()) {
 			addRenderableWidget(new TexturedTextButton.Builder()
 					.position(skinPixels ? LEFT_PANEL_X + 22 : LEFT_PANEL_X + 33, getUiHeight() - 40)
 					.size(74, 20)
@@ -337,7 +390,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 					.message(tr("gui.dragonminez.customization.edit"))
 					.onPress(btn -> {
 						if (this.minecraft != null) {
-							this.minecraft.setScreen(new HairEditorScreen(this, character));
+							this.minecraft.setScreen(com.dragonminez.client.gui.hair.FormHairScreen.open(this,character));
 						}
 					})
 					.build());
@@ -390,7 +443,41 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		if (SkinGathererProvider.rendersPlayerSkin(character)) addRenderableWidget(createPixelEditButton(LEFT_PANEL_X + 33, getUiHeight() - 40, PixelEditorScreen.Mode.EYES));
 	}
 
+    private void initShapeSlider(int y, com.dragonminez.common.stats.character.BodyShape.Part part) {
+        addRenderableWidget(new ColorSlider.Builder()
+            .position(LEFT_PANEL_X+20,y+8).size(100,8).range(50,150)
+            .value(Math.round(character.getBodyShape().get(part)*100))
+            .message(tr("gui.dragonminez.body_editor."+part.name().toLowerCase()))
+            .onValueChange(v -> { character.getBodyShape().set(part,v/100f); syncCharacter(); }).build());
+    }
+    private void initShapeButton(int y) {
+        int width=116,x=LEFT_PANEL_X+(LEFT_PANEL_WIDTH-width)/2;
+        int by=Math.min(y,getUiHeight()/2+LEFT_PANEL_HEIGHT/2-28);
+        addRenderableWidget(new net.minecraft.client.gui.components.Button(x,by,width,20,tr("gui.dragonminez.body_editor.title"),
+                button -> minecraft.setScreen(new BodyEditorScreen(this,character,this::syncCharacter)),supplier -> supplier.get()) {
+            @Override public void renderWidget(GuiGraphics graphics,int mx,int my,float partial) {
+                com.dragonminez.client.gui.hair.HairEditorUi.button(graphics,font,getMessage(),getX(),getY(),getWidth(),getHeight(),isHoveredOrFocused(),false,active);
+            }
+        });
+    }
+
+    void rotateBodyEditorPreview(double dx, double dy) {
+        playerRotation += (float)dx;
+        playerPitch = Mth.clamp(playerPitch + (float)dy, -60, 60);
+    }
+
+    void renderBodyEditorPreview(GuiGraphics graphics, float partial) {
+        renderPanorama(graphics, partial);
+        frameEase = 1;
+        beginUiScale(graphics);
+        renderPlayerModel(graphics, partial);
+        endUiScale(graphics);
+    }
+
 	private void initBodyTab(int top) {
+		initShapeSlider(top+145, com.dragonminez.common.stats.character.BodyShape.Part.HEIGHT);
+		initShapeSlider(top+168, com.dragonminez.common.stats.character.BodyShape.Part.HEAD);
+		initShapeButton(top + 190);
 		if (character.getTattooType() == Character.TATTOO_CUSTOM && SkinPixels.customTattooEnabled()) addRenderableWidget(createPixelEditButton(LEFT_PANEL_X + 33, getUiHeight() - 40, PixelEditorScreen.Mode.TATTOO));
 	}
 
@@ -514,8 +601,8 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	private void onTabChanged() {
 		hideColorPicker();
-		TabId newTab = tabId(activeTabs.get(currentTabIndex));
-		if (newTab != TabId.HAIR && !(newTab == TabId.PRESET && shouldRenderFormPreviewInPreset())) {
+		CharacterTab newTab = currentTab();
+		if (newTab != CharacterTab.HAIR && !(newTab == CharacterTab.PRESET && shouldRenderFormPreviewInPreset())) {
 			previewFormIndex = previewFormOptions.isEmpty() ? -1 : 0;
 		}
 		refreshScreenWidgets();
@@ -604,7 +691,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		addRenderableWidget(saturationSlider);
 		addRenderableWidget(valueSlider);
 
-		hexColorField = new EditBox(this.font, sliderX, sliderY + 36, sliderWidth, 12, txt("Hex"));
+		hexColorField = new EditBox(this.font, sliderX, sliderY + 36, sliderWidth, 12, tr("text.dragonminez.charactercustomizationscreen.69493e6f1a"));
 		hexColorField.setMaxLength(7);
 		hexColorField.setResponder(this::onHexFieldChange);
 		addRenderableWidget(hexColorField);
@@ -685,7 +772,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		int panelY = getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2;
 		int centerX = LEFT_PANEL_X + LEFT_PANEL_WIDTH / 2;
 		int top = panelY + LEFT_PANEL_PADDING;
-		CharacterTab activeTab = activeTabs.get(currentTabIndex);
+		CharacterTab tab = currentTab();
 
 		bodyTypeBar.clear();
 		hairBar.clear();
@@ -694,26 +781,31 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		mouthBar.clear();
 		tattooBar.clear();
 
-		TabId tab = tabId(activeTab);
-		if (tab == TabId.PRESET) renderPresetText(graphics, centerX, top);
-		else if (tab == TabId.HAIR) renderHairText(graphics, centerX, top);
-		else if (tab == TabId.EYES) renderEyesText(graphics, centerX, top);
-		else if (tab == TabId.FACE) renderFaceText(graphics, centerX, top);
-		else if (tab == TabId.BODY) renderBodyText(graphics, centerX, top);
-		else if (tab == TabId.AURA_CLASS) renderAuraClassText(graphics, centerX, top, mouseX, mouseY);
-		else if (!activeTab.isBuiltIn()) activeTab.getDefinition().render(graphics, tabContext, mouseX, mouseY);
+		if (tab == CharacterTab.PRESET) renderPresetText(graphics, centerX, top);
+		else if (tab == CharacterTab.HAIR) renderHairText(graphics, centerX, top);
+		else if (tab == CharacterTab.EYES) renderEyesText(graphics, centerX, top);
+		else if (tab == CharacterTab.FACE) renderFaceText(graphics, centerX, top);
+		else if (tab == CharacterTab.BODY) renderBodyText(graphics, centerX, top);
+		else if (tab == CharacterTab.AURA_CLASS) renderAuraClassText(graphics, centerX, top, mouseX, mouseY);
+		else if (!tab.isBuiltIn()) renderAddonTab(graphics, tab, centerX, top, mouseX, mouseY);
 
 		for (ScrollbarState bar : previewGridBars) bar.renderBar(graphics, mouseX, mouseY);
+	}
+
+	private void renderAddonTab(GuiGraphics graphics, CharacterTab tab, int centerX, int top, int mouseX, int mouseY) {
+		Component title = tab.getTitle();
+		if (!title.getString().isEmpty()) TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt("").append(title), centerX, top + 2, 0xFF9B9B);
+		tab.getDefinition().render(graphics, tabContext, mouseX, mouseY);
 	}
 
 	private void renderPresetText(GuiGraphics graphics, int centerX, int top) {
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("gui.dragonminez.customization.body_type"), centerX, top + 2, 0xFF9B9B);
 		renderPreviewGrid(graphics, bodyTypeBar, top + 40, character.getMinBodyType(), getCombinedBodyTypeCount(), getCurrentCombinedBodyTypeValue(), PreviewRenderMode.FULL_BODY, false, presetGridRows());
 		if (Character.GENDER_FEMALE.equalsIgnoreCase(character.getGender())) {
-			TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt(tr("gui.dragonminez.customization.chest_size").getString() + " x" + String.format("%.2f", character.getBoobScale())), centerX, top + 150, 0xFF9B9B);
+			TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("text.dragonminez.charactercustomizationscreen.24115e5dc1" , tr("gui.dragonminez.customization.chest_size").getString(), String.format("%.2f", character.getBoobScale())), centerX, top + 150, 0xFF9B9B);
 		}
 		if (shouldRenderFormPreviewInPreset()) {
-			TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt(getCurrentPreviewTransformationName()), centerX, top + 178, 0xFFFFFF);
+			TextUtil.drawCenteredStringWithBorder(graphics, this.font, getCurrentPreviewTransformationName(), centerX, top + 178, 0xFFFFFF);
 		}
 	}
 
@@ -722,7 +814,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		int maxHairIndex = Math.max(0, getMaxHairForCurrentState() - 1);
 		Set<Integer> selected = getSelectedHeadBoneValues();
 		renderPreviewGrid(graphics, hairBar, top + 30, 0, maxHairIndex, selected::contains, PreviewRenderMode.HAIR_ONLY, true, PREVIEW_GRID_VISIBLE_ROWS);
-		TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt(getCurrentPreviewTransformationName()), centerX, top + 178, 0xFFFFFF);
+		TextUtil.drawCenteredStringWithBorder(graphics, this.font, getCurrentPreviewTransformationName(), centerX, top + 178, 0xFFFFFF);
 	}
 
 	private void renderEyesText(GuiGraphics graphics, int centerX, int top) {
@@ -831,13 +923,13 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 		Component tpGainComp = txt("")
 				.append(Component.translatable("gui.dragonminez.character_stats.tp_multiplier").withStyle(ChatFormatting.AQUA))
-				.append(Component.literal(": ").withStyle(ChatFormatting.AQUA))
-				.append(Component.literal("x" + String.format(Locale.US, "%.2f", tpGain)).withStyle(ChatFormatting.YELLOW));
+				.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.AQUA))
+				.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.f819e4bc8e" , String.format(Locale.US, "%.2f", tpGain)).withStyle(ChatFormatting.YELLOW));
 
 		Component tpCostComp = txt("")
 				.append(Component.translatable("gui.dragonminez.character_stats.tpc_multiplier").withStyle(ChatFormatting.AQUA))
-				.append(Component.literal(": ").withStyle(ChatFormatting.AQUA))
-				.append(Component.literal("x" + String.format(Locale.US, "%.2f", tpCost)).withStyle(ChatFormatting.YELLOW));
+				.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.AQUA))
+				.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.f819e4bc8e" , String.format(Locale.US, "%.2f", tpCost)).withStyle(ChatFormatting.YELLOW));
 
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, tpGainComp, centerX, tpY, 0xFFFFFF);
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, tpCostComp, centerX, tpY + 12, 0xFFFFFF);
@@ -852,14 +944,14 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 				title = tr("gui.dragonminez.character_stats.str").withStyle(ChatFormatting.BOLD);
 				desc.add(tr("gui.dragonminez.character_stats.str.desc"));
 				extras.add(tr("gui.dragonminez.customization.stat.scaling").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.2f", scaling.getStrengthScaling())).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(String.format(Locale.US, "%.2f", scaling.getStrengthScaling())).withStyle(ChatFormatting.GREEN)));
 			} else if (mouseX >= centerX - 15 && mouseX <= centerX + 15) {
 				title = tr("gui.dragonminez.character_stats.skp").withStyle(ChatFormatting.BOLD);
 				desc.add(tr("gui.dragonminez.character_stats.skp.desc"));
 				extras.add(tr("gui.dragonminez.customization.stat.scaling").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.2f", scaling.getStrikePowerScaling())).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(String.format(Locale.US, "%.2f", scaling.getStrikePowerScaling())).withStyle(ChatFormatting.GREEN)));
 			} else if (mouseX >= centerX + 25 && mouseX <= centerX + 55) {
 				title = tr("gui.dragonminez.character_stats.res").withStyle(ChatFormatting.BOLD);
 				desc.add(tr("gui.dragonminez.character_stats.res.desc"));
@@ -867,15 +959,15 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 				String defScalingText = String.format(Locale.US, "%.2f", scaling.getDefenseScaling())
 						+ (defScalingMax != null ? String.format(Locale.US, " \u2192 %.2f", defScalingMax) : "");
 				extras.add(tr("gui.dragonminez.customization.stat.scaling.def").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(defScalingText).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(defScalingText).withStyle(ChatFormatting.GREEN)));
 				extras.add(tr("gui.dragonminez.customization.stat.scaling.stm").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.2f", scaling.getStaminaScaling())).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(String.format(Locale.US, "%.2f", scaling.getStaminaScaling())).withStyle(ChatFormatting.GREEN)));
 				extras.add(tr("gui.dragonminez.customization.stat.regen.stm").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.1f/s", classStats.getBaseSp5() * 0.2)).withStyle(ChatFormatting.YELLOW))
-						.append(Component.literal(RegenScalingFormat.stamina(classStats)).withStyle(ChatFormatting.DARK_GRAY)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", classStats.getBaseSp5() * 0.2)).getString()).withStyle(ChatFormatting.YELLOW))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(RegenScalingFormat.stamina(classStats)).withStyle(ChatFormatting.DARK_GRAY)));
 			}
 		}
 		else if (mouseY >= row2Y && mouseY <= row2Y + 22) {
@@ -886,32 +978,32 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 				String vitScalingText = String.format(Locale.US, "%.2f", scaling.getVitalityScaling())
 						+ (vitScalingMax != null ? String.format(Locale.US, " → %.2f", vitScalingMax) : "");
 				extras.add(tr("gui.dragonminez.customization.stat.scaling.hp").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(vitScalingText).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(vitScalingText).withStyle(ChatFormatting.GREEN)));
 				extras.add(tr("gui.dragonminez.customization.stat.regen.hp").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.1f/s", classStats.getBaseHp5() * 0.2)).withStyle(ChatFormatting.YELLOW))
-						.append(Component.literal(" (+" + String.format(Locale.US, "%.2f", classStats.getHp5VitScaling() * 0.2) + "/VIT)").withStyle(ChatFormatting.DARK_GRAY)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", classStats.getBaseHp5() * 0.2)).getString()).withStyle(ChatFormatting.YELLOW))
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.6eccfc6258" , String.format(Locale.US, "%.2f", classStats.getHp5VitScaling() * 0.2)).withStyle(ChatFormatting.DARK_GRAY)));
 				extras.add(tr("gui.dragonminez.customization.stat.regen.stm").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.1f/s", classStats.getBaseSp5() * 0.2)).withStyle(ChatFormatting.YELLOW))
-						.append(Component.literal(RegenScalingFormat.stamina(classStats)).withStyle(ChatFormatting.DARK_GRAY)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", classStats.getBaseSp5() * 0.2)).getString()).withStyle(ChatFormatting.YELLOW))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(RegenScalingFormat.stamina(classStats)).withStyle(ChatFormatting.DARK_GRAY)));
 			} else if (mouseX >= centerX - 15 && mouseX <= centerX + 15) {
 				title = tr("gui.dragonminez.character_stats.pwr").withStyle(ChatFormatting.BOLD);
 				desc.add(tr("gui.dragonminez.character_stats.pwr.desc"));
 				extras.add(tr("gui.dragonminez.customization.stat.scaling").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.2f", scaling.getKiPowerScaling())).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(String.format(Locale.US, "%.2f", scaling.getKiPowerScaling())).withStyle(ChatFormatting.GREEN)));
 			} else if (mouseX >= centerX + 25 && mouseX <= centerX + 55) {
 				title = tr("gui.dragonminez.character_stats.ene").withStyle(ChatFormatting.BOLD);
 				desc.add(tr("gui.dragonminez.character_stats.ene.desc"));
 				extras.add(tr("gui.dragonminez.customization.stat.scaling.ki").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.2f", scaling.getEnergyScaling())).withStyle(ChatFormatting.GREEN)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(String.format(Locale.US, "%.2f", scaling.getEnergyScaling())).withStyle(ChatFormatting.GREEN)));
 				extras.add(tr("gui.dragonminez.customization.stat.regen.ki").withStyle(ChatFormatting.GRAY)
-						.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-						.append(Component.literal(String.format(Locale.US, "%.1f/s", classStats.getBaseEp5() * 0.2)).withStyle(ChatFormatting.YELLOW))
-						.append(Component.literal(" (+" + String.format(Locale.US, "%.2f", classStats.getEp5EneScaling() * 0.2) + "/ENE)").withStyle(ChatFormatting.DARK_GRAY)));
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.45822f54a0").withStyle(ChatFormatting.GRAY))
+						.append(com.dragonminez.api.lang.ConfigTranslations.text(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", classStats.getBaseEp5() * 0.2)).getString()).withStyle(ChatFormatting.YELLOW))
+						.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.charactercustomizationscreen.4e0d0fdcbc" , String.format(Locale.US, "%.2f", classStats.getEp5EneScaling() * 0.2)).withStyle(ChatFormatting.DARK_GRAY)));
 			}
 		}
 
@@ -939,12 +1031,12 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		float targetScale = 95.0f;
 		float targetBaseY = getUiHeight() / 2 + 112;
 
-		TabId tab = tabId(activeTabs.get(currentTabIndex));
-		if (tab == TabId.HAIR || tab == TabId.EYES || tab == TabId.FACE || (!activeTabs.get(currentTabIndex).isBuiltIn() && activeTabs.get(currentTabIndex).getModelView() == CharacterTab.ModelView.HEAD)) {
+		CharacterTab tab = currentTab();
+		if (tab.getModelView() == CharacterTab.ModelView.HEAD) {
 			targetScale = 150.0f;
 			targetBaseY = getUiHeight() / 2 + 246;
 		}
-		if (tab == TabId.AURA_CLASS) baseX -= AURA_MODEL_OFFSET;
+		baseX += tab.getModelOffsetX();
 
 		if (!initializedAnimations) {
 			displayedScale = targetScale;
@@ -996,9 +1088,9 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 		DMZSkinLayer.PREVIEW_MODE = previewApplied;
 		try {
-			EntityPreviewRenderContext.renderEntityInInventory(graphics, baseX, currentBaseY, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+			InventoryScreen.renderEntityInInventory(graphics, baseX, currentBaseY, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
 
-			if (tab == TabId.AURA_CLASS) {
+			if (tab == CharacterTab.AURA_CLASS) {
 				RenderSystem.enableBlend();
 				RenderSystem.defaultBlendFunc();
 				AuraRenderer.renderGuiAura(player, graphics.pose(), guiProjection, baseX, currentBaseY, adjustedScale, partialTick);
@@ -1054,8 +1146,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		int previewZoneRight = getUiWidth() - 16;
 		int centerX = previewZoneLeft + (previewZoneRight - previewZoneLeft) / 2;
 		int centerY = getUiHeight() / 2 + 112;
-		TabId tab = tabId(activeTabs.get(currentTabIndex));
-		if (tab == TabId.HAIR || tab == TabId.EYES || tab == TabId.FACE || (!activeTabs.get(currentTabIndex).isBuiltIn() && activeTabs.get(currentTabIndex).getModelView() == CharacterTab.ModelView.HEAD)) {
+		if (currentTab().getModelView() == CharacterTab.ModelView.HEAD) {
 			centerY = getUiHeight() / 2 + 246;
 		}
 
@@ -1096,9 +1187,9 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double delta = scrollY;
 		double uiMouseX = toUiX(mouseX);
 		double uiMouseY = toUiY(mouseY);
-		double delta = scrollY;
 
 		for (ScrollbarState bar : previewGridBars) {
 			if (!bar.canScroll() || !bar.contains(uiMouseX, uiMouseY)) continue;
@@ -1145,7 +1236,6 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	@Override
 	public void onClose() {
-		cancelAddonTabs();
 		clearLocalPlayerTransformState();
 		previewFormIndex = -1;
 		previewFormOptions.clear();
@@ -1168,18 +1258,23 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		for (CharacterTab tab : opened) tab.getDefinition().onCancel();
 	}
 
+	private void confirmAddonTabs() {
+		List<CharacterTab> opened = new ArrayList<>(openedAddonTabs);
+		openedAddonTabs.clear();
+		for (CharacterTab tab : opened) {
+			CharacterTabDefinition definition = tab.getDefinition();
+			if (activeTabs.contains(tab)) definition.onConfirm(character);
+			else definition.onCancel();
+		}
+	}
+
 	private void finish() {
 		if (this.minecraft != null) {
 			clearAllTransformSelections(character);
-			List<CharacterTab> opened = new ArrayList<>(openedAddonTabs);
-			openedAddonTabs.clear();
-			for (CharacterTab tab : opened) {
-				if (activeTabs.contains(tab)) tab.getDefinition().onConfirm(character);
-				else tab.getDefinition().onCancel();
-			}
 			clearLocalPlayerTransformState();
 			previewFormIndex = -1;
 			previewFormOptions.clear();
+			confirmAddonTabs();
 			if (this.previousScreen == null) {
 				ForgeClientEvents.markCharacterCreatedLocally();
 				NetworkHandler.sendToServer(new UpdateCharacterC2S(character));
@@ -1686,7 +1781,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		previewFormIndex = -1;
 		previewFormOptions.add(new PreviewFormOption("", ""));
 
-		List<TransformationsHelper.OrderedFormEntry> orderedForms = TransformationsHelper.getOrderedFormsForRace(character.getRace(), PREVIEW_FORM_TYPE_ORDER);
+		List<TransformationsHelper.OrderedFormEntry> orderedForms = TransformationsHelper.orderedForms(com.dragonminez.client.text.FormNameText.viewer(),character.getRace(),PREVIEW_FORM_TYPE_ORDER);
 		for (TransformationsHelper.OrderedFormEntry entry : orderedForms) {
 			if (entry == null || entry.getFormData() == null) continue;
 			previewFormOptions.add(new PreviewFormOption(entry.getGroupName(), entry.getFormData().getName()));
@@ -1765,17 +1860,15 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 
 	private boolean handlePreviewGridClick(double uiMouseX, double uiMouseY) {
 		int top = getUiHeight() / 2 - LEFT_PANEL_HEIGHT / 2 + LEFT_PANEL_PADDING;
-		TabId tab = tabId(activeTabs.get(currentTabIndex));
+		CharacterTab tab = currentTab();
 
-		return switch (tab) {
-			case PRESET -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 40, character.getMinBodyType(), getCombinedBodyTypeCount(), presetGridRows(), bodyTypeBar, this::setBodyTypeFromPreview);
-			case HAIR -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, Math.max(0, getMaxHairForCurrentState() - 1), PREVIEW_GRID_VISIBLE_ROWS, hairBar, this::setHairFromPreview);
-			case EYES -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, maxEyesTypes(), PREVIEW_GRID_VISIBLE_ROWS, eyesBar, this::setEyesFromPreview);
-			case FACE -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 20, 0, Math.max(1, TextureCounter.getMaxNoseTypes(getEffectiveModelBase())), 1, noseBar, this::setNoseFromPreview)
-					|| handlePreviewGridSelection(uiMouseX, uiMouseY, top + 94, 0, Math.max(1, TextureCounter.getMaxMouthTypes(getEffectiveModelBase())), 2, mouthBar, this::setMouthFromPreview);
-			case BODY -> handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, tattooGridMax(), PREVIEW_GRID_VISIBLE_ROWS, tattooBar, this::setTattooFromPreview);
-			default -> false;
-		};
+		if (tab == CharacterTab.PRESET) return handlePreviewGridSelection(uiMouseX, uiMouseY, top + 40, character.getMinBodyType(), getCombinedBodyTypeCount(), presetGridRows(), bodyTypeBar, this::setBodyTypeFromPreview);
+		if (tab == CharacterTab.HAIR) return handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, Math.max(0, getMaxHairForCurrentState() - 1), PREVIEW_GRID_VISIBLE_ROWS, hairBar, this::setHairFromPreview);
+		if (tab == CharacterTab.EYES) return handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, maxEyesTypes(), PREVIEW_GRID_VISIBLE_ROWS, eyesBar, this::setEyesFromPreview);
+		if (tab == CharacterTab.FACE) return handlePreviewGridSelection(uiMouseX, uiMouseY, top + 20, 0, Math.max(1, TextureCounter.getMaxNoseTypes(getEffectiveModelBase())), 1, noseBar, this::setNoseFromPreview)
+				|| handlePreviewGridSelection(uiMouseX, uiMouseY, top + 94, 0, Math.max(1, TextureCounter.getMaxMouthTypes(getEffectiveModelBase())), 2, mouthBar, this::setMouthFromPreview);
+		if (tab == CharacterTab.BODY) return handlePreviewGridSelection(uiMouseX, uiMouseY, top + 30, 0, tattooGridMax(), PREVIEW_GRID_VISIBLE_ROWS, tattooBar, this::setTattooFromPreview);
+		return false;
 	}
 
 	private void changePreviewTransformation(int delta) {
@@ -1789,31 +1882,16 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		previewFormIndex = nextIndex;
 	}
 
-	private String getCurrentPreviewTransformationName() {
+	private Component getCurrentPreviewTransformationName() {
 		if (previewFormIndex < 0 || previewFormIndex >= previewFormOptions.size()) {
-			return tr("forms.dragonminez.base").getString();
+			return tr("forms.dragonminez.base");
 		}
 		PreviewFormOption option = previewFormOptions.get(previewFormIndex);
 		String rawName = option.formName != null ? option.formName : "";
-		if (rawName.isEmpty()) return tr("forms.dragonminez.base").getString();
+		if (rawName.isEmpty()) return tr("forms.dragonminez.base");
 		String raceName = character.getRace() != null ? character.getRace().toLowerCase(Locale.ROOT) : "human";
 		String translationKey = "race.dragonminez." + raceName + ".form." + option.groupName + "." + rawName;
-		if (I18n.exists(translationKey)) {
-			return tr(translationKey).getString();
-		}
-		return formatPreviewFormName(rawName);
-	}
-
-	private String formatPreviewFormName(String rawName) {
-		String[] parts = rawName.replace('-', ' ').replace('_', ' ').split("\\s+");
-		StringBuilder builder = new StringBuilder();
-		for (String part : parts) {
-			if (part == null || part.isEmpty()) continue;
-			if (!builder.isEmpty()) builder.append(' ');
-			builder.append(java.lang.Character.toUpperCase(part.charAt(0)));
-			if (part.length() > 1) builder.append(part.substring(1).toLowerCase(Locale.ROOT));
-		}
-		return builder.isEmpty() ? rawName : builder.toString();
+		return Component.translatable(translationKey);
 	}
 
 	private boolean handlePreviewGridSelection(double uiMouseX, double uiMouseY, int startY, int minValue, int maxValue, int visibleRows, ScrollbarState bar, IntConsumer onSelect) {
@@ -1881,6 +1959,51 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		int height = visibleRows * PREVIEW_CARD_HEIGHT + (visibleRows - 1) * PREVIEW_CARD_GAP;
 		return uiMouseX >= startX && uiMouseX <= startX + width && uiMouseY >= startY && uiMouseY <= startY + height;
 	}
+
+    private final java.util.Map<ResourceLocation,com.google.gson.JsonArray> previewModels=new java.util.HashMap<>();
+    /** Fit actual rest geometry so miniature framing is independent of player height. */
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private float[] previewBounds(LivingEntity player,boolean portrait) {
+        float lowX=Float.POSITIVE_INFINITY,highX=Float.NEGATIVE_INFINITY,lowY=Float.POSITIVE_INFINITY,highY=Float.NEGATIVE_INFINITY;
+        try {
+            var race=ConfigManager.getRaceCharacter(character.getRaceName());
+            var model=new com.dragonminez.client.model.DMZPlayerModel(character.getRaceName(),race==null?"":race.getCustomModel());
+            ResourceLocation path=model.getModelResource((net.minecraft.client.player.AbstractClientPlayer)player);
+            var bones=previewModels.get(path);
+            if(bones==null) {
+                try(var reader=Minecraft.getInstance().getResourceManager().openAsReader(path)) {
+                    bones=com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones");
+                    previewModels.put(path,bones);
+                }
+            }
+            var shape=character.getBodyShape();
+            var resolved=character.getResolvedModelScaling();
+            for(var element:bones) {
+                var bone=element.getAsJsonObject();String name=bone.get("name").getAsString();
+                if(portrait?!name.equals("head"):!java.util.Set.of("head","body","right_arm","left_arm","right_leg","left_leg").contains(name))continue;
+                if(!bone.has("cubes"))continue;
+                var pivot=bone.getAsJsonArray("pivot");
+                float px=pivot==null?0:pivot.get(0).getAsFloat(),py=pivot==null?0:pivot.get(1).getAsFloat();
+                float sx=1,sy=1,dx=0,dy=0;
+                float legs=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.LEGS),torso=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.TORSO_HEIGHT),width=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.TORSO_WIDTH);
+                switch(name) {
+                    case "head" -> {sx=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.HEAD)*shape.get(com.dragonminez.common.stats.character.BodyShape.Part.HEAD_WIDTH);sy=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.HEAD)*shape.get(com.dragonminez.common.stats.character.BodyShape.Part.HEAD_HEIGHT);dy=12*(torso-1)+12*(legs-1);}
+                    case "body" -> {sx=width;sy=torso;dy=12*(torso-1)+12*(legs-1);}
+                    case "right_arm","left_arm" -> {sx=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.ARM_WIDTH);sy=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.ARMS);dx=(name.equals("left_arm")?5:-5)*(width-1);dy=12*(torso-1)+12*(legs-1);}
+                    case "right_leg","left_leg" -> {sx=shape.get(com.dragonminez.common.stats.character.BodyShape.Part.LEG_WIDTH);sy=legs;dy=12*(legs-1);}
+                }
+                for(var item:bone.getAsJsonArray("cubes")) {
+                    var cube=item.getAsJsonObject();var origin=cube.getAsJsonArray("origin");var size=cube.getAsJsonArray("size");
+                    float x=(px+(origin.get(0).getAsFloat()-px)*sx+dx)/16*resolved[0];
+                    float y=(py+(origin.get(1).getAsFloat()-py)*sy+dy)/16*resolved[1];
+                    lowX=Math.min(lowX,x);highX=Math.max(highX,x+size.get(0).getAsFloat()*sx/16*resolved[0]);
+                    lowY=Math.min(lowY,y);highY=Math.max(highY,y+size.get(1).getAsFloat()*sy/16*resolved[1]);
+                }
+            }
+        } catch(java.io.IOException|RuntimeException ignored) { }
+        if(!Float.isFinite(lowY)||highY<=lowY||highX<=lowX)return portrait?new float[]{.6f,.6f,1.65f}:new float[]{1,2,1};
+        return new float[]{Math.max(.05f,highX-lowX),Math.max(.05f,highY-lowY),(highY+lowY)*.5f};
+    }
 
 	private void renderPreviewModelVariant(GuiGraphics graphics, int cardX, int cardY, int x, int y, int scale, boolean headZoom, PreviewRenderMode mode, int value) {
 		LivingEntity player = Minecraft.getInstance().player;
@@ -1982,7 +2105,7 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		player.yBodyRot = previewYaw;
 		player.yBodyRotO = previewYaw;
 		player.setYRot(previewYaw);
-		float previewPitch = headZoom ? 18.0f : 8.0f;
+		float previewPitch = 0;
 		player.setXRot(previewPitch);
 		player.xRotO = previewPitch;
 		player.yHeadRot = previewYaw;
@@ -1995,27 +2118,9 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		player.walkDist = 0.0F;
 		player.walkDistO = 0.0F;
 
-		int previewScale = switch (mode) {
-			case HAIR_ONLY -> Math.max(26, scale - 6);
-			case EYES_ONLY, NOSE_ONLY, MOUTH_ONLY -> scale + 16;
-			default -> scale;
-		};
-		if (mode == PreviewRenderMode.EYES_ONLY || mode == PreviewRenderMode.NOSE_ONLY || mode == PreviewRenderMode.MOUTH_ONLY)
-			previewScale = getNormalizedPreviewScale(player, previewScale);
-		else previewScale = getAdjustedModelScale(player, previewScale);
-
-		int previewY = 0;
-		switch (mode) {
-			case HAIR_ONLY -> {
-				if (ConfigManager.getRaceCharacter(character.getRace()) != null) {
-					if (Arrays.stream(ConfigManager.getRaceCharacter(character.getRace()).getHeadBones()).toList().contains("hair")) {
-						previewY = y + 36;
-					} else previewY = y + 28;
-				} else previewY = y + 36;
-			}
-			case EYES_ONLY, NOSE_ONLY, MOUTH_ONLY -> previewY = y + 58;
-			default -> previewY = y + 8;
-		}
+        float[] frame=previewBounds(player,headZoom);
+        int previewScale=Math.max(1,(int)Math.floor(Math.min((PREVIEW_CARD_WIDTH-8)/frame[0],(PREVIEW_CARD_HEIGHT-10)/frame[1])));
+        int previewY=Math.round(cardY+PREVIEW_CARD_HEIGHT*.5f+frame[2]*previewScale);
 
 		try {
 		graphics.enableScissor(
@@ -2029,10 +2134,11 @@ public class CharacterCustomizationScreen extends ScaledScreen {
 		graphics.pose().translate(0.0D, 0.0D, 320.0D);
 		DMZSkinLayer.PREVIEW_MODE = previewApplied;
 		try (HairRenderContext.Scope hairScope = HairRenderContext.menuPreview()) {
-			EntityPreviewRenderContext.renderEntityInInventory(graphics, x, previewY, previewScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+			InventoryScreen.renderEntityInInventory(graphics, x, previewY, previewScale, new org.joml.Vector3f(), pose, cameraOrientation, player);
 		} finally {
 			DMZSkinLayer.PREVIEW_MODE = false;
 			graphics.pose().popPose();
+			graphics.flush();
 			graphics.disableScissor();
 		}
 		} finally {

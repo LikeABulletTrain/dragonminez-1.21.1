@@ -38,6 +38,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -164,6 +165,7 @@ public class ConfigMenuScreen extends BaseMenuScreen {
 				v -> userConfig.setAura3DStyle(auraStyleAt(v.intValue())));
 		toggle(Category.VISUALS, "config.aura3DEntities", userConfig.getAura3DEntities(), userConfig::setAura3DEntities);
 		toggle(Category.VISUALS, "config.transformationOutlines", userConfig.getTransformationOutlines(), userConfig::setTransformationOutlines);
+		toggle(Category.VISUALS, "config.capePhysics", userConfig.getCapePhysics(), userConfig::setCapePhysics);
 		toggle(Category.VISUALS, "config.impactFramesEnabled", userConfig.isImpactFramesEnabled(), userConfig::setImpactFramesEnabled);
 		toggle(Category.VISUALS, "config.firstPersonAnimated", userConfig.getFirstPersonAnimated(), userConfig::setFirstPersonAnimated);
 		toggle(Category.VISUALS, "config.taiyokenInvertPalette", userConfig.getTaiyokenInvertPalette(), userConfig::setTaiyokenInvertPalette);
@@ -201,6 +203,7 @@ public class ConfigMenuScreen extends BaseMenuScreen {
 	@Override
 	public void tick() {
 		super.tick();
+
 
 		if (heldKey != null) {
 			holdTicks++;
@@ -520,10 +523,10 @@ public class ConfigMenuScreen extends BaseMenuScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double delta = scrollY;
 		double uiMouseX = toUiX(mouseX);
 		double uiMouseY = toUiY(mouseY);
 		int panelY = getPanelY();
-		double delta = scrollY;
 
 		boolean overPanels = uiMouseX >= getLeftPanelX() && uiMouseX <= getRightPanelX() + 141;
 		if (overPanels && uiMouseY >= panelY && uiMouseY <= panelY + 213) {

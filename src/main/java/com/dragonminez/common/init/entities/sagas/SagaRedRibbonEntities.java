@@ -67,7 +67,7 @@ public class SagaRedRibbonEntities {
         }
 
     }
-
+    
     public static class TaoPaiPaiEntity extends DBSagasEntity {
 
         private static final int DODONPA_COLOR = 0xFFE661;

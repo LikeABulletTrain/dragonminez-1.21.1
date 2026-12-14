@@ -1,14 +1,14 @@
 package com.dragonminez.client.events;
 
 import com.dragonminez.Reference;
+import com.dragonminez.client.dragonball.DragonBallPackResources;
 import com.dragonminez.client.lang.LiveTranslationManager;
 import com.dragonminez.client.lang.LiveTranslationPackResources;
-import com.dragonminez.client.gui.character.tab.CharacterTabs;
-import com.dragonminez.client.dragonball.DragonBallPackResources;
 import com.dragonminez.client.animation.CombatAnimationResolver;
 import com.dragonminez.client.animation.EvasionAnimations;
 import com.dragonminez.client.animation.KiAnimations;
 import com.dragonminez.client.gui.UtilityMenuScreen;
+import com.dragonminez.client.gui.character.tab.CharacterTabs;
 import com.dragonminez.client.gui.hud.*;
 import com.dragonminez.client.gui.tooltip.*;
 import com.dragonminez.client.init.blocks.renderer.DragonBallBlockRenderer;
@@ -90,15 +90,15 @@ import java.util.List;
 
 @EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ModClientEvents {
+
 	@SubscribeEvent
-	public static void registerGuiLayers(RegisterGuiLayersEvent e) {
-		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "ki_sense_hud"), KiSenseOverlay.HUD_KI_SENSE);
-		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "party_marker_hud"), PartyMarkerOverlay.HUD_PARTY_MARKER);
+	public static void registerGuiOverlays(RegisterGuiLayersEvent e) {
+		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "ki_sense_hud"), com.dragonminez.client.gui.hud.KiSenseOverlay.HUD_KI_SENSE);
+		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "party_marker_hud"), com.dragonminez.client.gui.hud.PartyMarkerOverlay.HUD_PARTY_MARKER);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "xenoversehud"), XenoverseHUD.HUD_XENOVERSE);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "alternativehud"), AlternativeHUD.HUD_ALTERNATIVE);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "technique_charge_hud"), TechniqueChargeOverlay.HUD_TECHNIQUE_CHARGE);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "scouterhud"), ScouterHUD.HUD_SCOUTER);
-		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "tracked_quest_hud"), TrackedQuestHUD.HUD_TRACKED_QUEST);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "tournament_countdown"), com.dragonminez.client.gui.tournament.TournamentOverlay.OVERLAY);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "techniquehud"), TechniqueHotbarHUD.HUD_TECHNIQUES);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "beam_clash_hud"), BeamClashOverlay.HUD_BEAM_CLASH);
@@ -113,7 +113,6 @@ public class ModClientEvents {
 		com.dragonminez.client.gui.hud.NotificationFeeds.registerDefaults();
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "boss_contribution_hud"), com.dragonminez.client.gui.hud.WorldBossContributionHUD.HUD_BOSS_CONTRIBUTION);
 		e.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "worldboss_revive_hud"), com.dragonminez.client.gui.hud.WorldBossReviveOverlay.HUD_WORLDBOSS_REVIVE);
-		e.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "lock_on_hud"), LockOnEvent.HUD_LOCK_ON);
 	}
 	@SubscribeEvent
 	public static void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
@@ -129,6 +128,7 @@ public class ModClientEvents {
 				SkinGathererProvider.clearShadedLayers();
 				DBSagaModel.clearCache();
 				ArmorTextureResolver.clearCache();
+                com.dragonminez.client.util.ClothingTextures.clearCache();
 				CombatAnimationResolver.reload(resourceManager);
 				EvasionAnimations.reload(resourceManager);
 				KiAnimations.reload(resourceManager);
@@ -145,8 +145,10 @@ public class ModClientEvents {
 	@SubscribeEvent
 	public static void onAddPackFinders(AddPackFindersEvent event) {
 		if (event.getPackType() == PackType.CLIENT_RESOURCES) {
+			LiveTranslationManager.requestLanguage(Minecraft.getInstance().options.languageCode);
+
 			event.addRepositorySource((packConsumer) -> {
-				PackLocationInfo translationsInfo = new PackLocationInfo("dmz_live_translations", Component.literal("DMZ Live Translations"), PackSource.BUILT_IN, java.util.Optional.empty());
+				PackLocationInfo translationsInfo = new PackLocationInfo("dmz_live_translations", net.minecraft.network.chat.Component.translatable("text.dragonminez.modclientevents.9ccf2ece31"), PackSource.BUILT_IN, java.util.Optional.empty());
 				Pack.ResourcesSupplier translationsSupplier = new Pack.ResourcesSupplier() {
 					@Override public net.minecraft.server.packs.PackResources openPrimary(PackLocationInfo location) { return new LiveTranslationPackResources(location); }
 					@Override public net.minecraft.server.packs.PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) { return openPrimary(location); }
@@ -155,7 +157,7 @@ public class ModClientEvents {
 						new PackSelectionConfig(true, Pack.Position.TOP, false));
 				if (translationsPack != null) packConsumer.accept(translationsPack);
 
-				PackLocationInfo dragonballInfo = new PackLocationInfo("dmz_dragonballs_runtime", Component.literal("DMZ Dragonballs Runtime Resources"), PackSource.BUILT_IN, java.util.Optional.empty());
+				PackLocationInfo dragonballInfo = new PackLocationInfo("dmz_dragonballs_runtime", net.minecraft.network.chat.Component.translatable("text.dragonminez.modclientevents.99249d002f"), PackSource.BUILT_IN, java.util.Optional.empty());
 				Pack.ResourcesSupplier dragonballSupplier = new Pack.ResourcesSupplier() {
 					@Override public net.minecraft.server.packs.PackResources openPrimary(PackLocationInfo location) { return new DragonBallPackResources(location); }
 					@Override public net.minecraft.server.packs.PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) { return openPrimary(location); }
@@ -172,7 +174,7 @@ public class ModClientEvents {
 		event.register(MainMenus.KIKONO_STATION_MENU.get(), KikonoStationScreen::new);
 		event.register(MainMenus.FUEL_GENERATOR_MENU.get(), FuelGeneratorScreen::new);
 		event.register(MainMenus.GRAVITY_DEVICE_MENU.get(), GravityDeviceScreen::new);
-		event.register(MainMenus.PATTERN_STATION_MENU.get(), PatternStationScreen::new);
+        event.register(MainMenus.PATTERN_STATION_MENU.get(), PatternStationScreen::new);
 	}
 
 
@@ -183,6 +185,7 @@ public class ModClientEvents {
 
 			BetaWhitelist.reload();
 			SkinCacheManager.init();
+			com.dragonminez.client.util.CustomNpcTextures.initialize();
 			DBSagasEntity.setRenderExtentsProvider(GiantRenderBounds::extentsFor);
 			CharacterTabs.postRegistrationEvent();
 
@@ -198,6 +201,8 @@ public class ModClientEvents {
 			ItemBlockRenderTypes.setRenderLayer(MainBlocks.NAMEK_SACRED_LOG.get(), RenderType.cutout());
 			ItemBlockRenderTypes.setRenderLayer(MainBlocks.NAMEK_STRIPPED_SACRED_LOG.get(), RenderType.cutout());
 			ItemBlockRenderTypes.setRenderLayer(MainBlocks.INVISIBLE_LADDER_BLOCK.get(), RenderType.translucent());
+
+			//MENÚS
 
 			// Fluids
 			ItemBlockRenderTypes.setRenderLayer(MainFluids.SOURCE_NAMEK.get(), RenderType.translucent());
@@ -256,6 +261,8 @@ public class ModClientEvents {
 
         // Quest NPC — single renderer for all data-driven quest NPCs | usa un renderer genérico para los NPCs de misiones, después usa gráficos.json para asignar modelos/texturas específicos a cada npcId
         event.registerEntityRenderer(MainEntities.QUEST_NPC.get(), QuestNPCRenderer::new);
+        event.registerEntityRenderer(MainEntities.ENERGY_PROJECTION.get(), com.dragonminez.client.init.entities.renderer.ProjectionRenderer::new);
+        event.registerEntityRenderer(MainEntities.CUSTOM_NPC.get(), com.dragonminez.client.init.entities.renderer.CustomNpcRenderer::new);
 
         for (var sagaEntity : MainEntities.getSagaEntities()) {
             event.registerEntityRenderer((EntityType) sagaEntity.get(), context -> new DBSagasRenderer(context));

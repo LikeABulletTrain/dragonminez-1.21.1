@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest;
 
+import lombok.*;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.common.diagnostics.JsonLoadReport;
@@ -9,30 +10,54 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import lombok.Setter;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public final class QuestUpgrader {
-	public static final String DEFAULTS_VERSION = "2.2.1";
+
+	public static final String DEFAULTS_VERSION = "2.2.2";
+
 	static final String VERSION_KEY = "defaultsVersion";
+
 	private static final String PREVIOUS_QUESTS_ROOT = "/data/dragonminez/previousQuests/";
 	private static final String OLD_BACKUP_DIR = "oldBackup";
+	private static final java.util.Map<Path, JsonObject> DEFAULTS = new java.util.HashMap<>();
+    public static void clearDefaults() { DEFAULTS.clear(); }
+    public static JsonObject defaultFor(Path file) {
+        var value=DEFAULTS.get(file.toAbsolutePath().normalize());
+        return value==null?null:value.deepCopy();
+    }
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final List<String> RETIRED_SAGA_DEFAULTS = List.of("quests/saga_saiyan/02_survive_wilderness_training.json", "quests/saga_saiyan/03_kill_the_saibamans.json", "quests/saga_saiyan/04_hold_against_nappa.json", "quests/saga_saiyan/05_face_vegeta.json", "quests/saga_saiyan/06_defeat_oozaru_vegeta.json", "quests/saga_saiyan/07_prepare_for_namek.json", "quests/saga_saiyan/08_head_to_namek.json");
-	private static final List<String> RETIRED_SIDEQUEST_DEFAULTS = List.of("sidequests/combat/dragon_ball_hunter.json", "sidequests/combat/namek_elder_blessing.json", "sidequests/story/chi_chi_gohan_worry.json");
+
+	private static final List<String> RETIRED_SAGA_DEFAULTS = List.of(
+			"quests/saga_saiyan/02_survive_wilderness_training.json",
+			"quests/saga_saiyan/03_kill_the_saibamans.json",
+			"quests/saga_saiyan/04_hold_against_nappa.json",
+			"quests/saga_saiyan/05_face_vegeta.json",
+			"quests/saga_saiyan/06_defeat_oozaru_vegeta.json",
+			"quests/saga_saiyan/07_prepare_for_namek.json",
+			"quests/saga_saiyan/08_head_to_namek.json"
+	);
+
+	private static final List<String> RETIRED_SIDEQUEST_DEFAULTS = List.of(
+			"sidequests/combat/dragon_ball_hunter.json",
+			"sidequests/combat/namek_elder_blessing.json",
+			"sidequests/story/chi_chi_gohan_worry.json"
+	);
+
+	@Setter
 	private static boolean autoUpdateEnabled = true;
 
-	private QuestUpgrader() {
-	}
+	private QuestUpgrader() {}
 
 	public static void retireObsoleteDefaults(Path dmzBase, boolean sagaDefaults, boolean sideQuestDefaults) {
 		if (sagaDefaults) retire(dmzBase, RETIRED_SAGA_DEFAULTS);
@@ -43,8 +68,12 @@ public final class QuestUpgrader {
 		for (String relative : relativePaths) {
 			Path file = dmzBase.resolve(relative);
 			if (!Files.isRegularFile(file)) continue;
+
+            JsonObject retired=readJson(file);
+            if(retired==null||QuestParser.parseQuest(retired)==null){LogUtil.warn(Env.COMMON,"Malformed retired quest '{}' left untouched",file);continue;}
 			String stamp = readStamp(file);
 			if (stamp != null && compareVersions(stamp, DEFAULTS_VERSION) > 0) continue;
+
 			String from = stamp == null ? "unversioned" : stamp;
 			try {
 				Path target = freeBackupTarget(dmzBase, file);
@@ -52,11 +81,12 @@ public final class QuestUpgrader {
 				Files.move(file, target);
 				String backupRelative = relativeKey(dmzBase, target);
 				QuestUpdateReport.retired(relative, backupRelative, from);
-				LogUtil.warn(Env.COMMON, "Retired obsolete default quest file \'{}\' ({}): moved to \'{}\'", relative, from, backupRelative);
+				LogUtil.warn(Env.COMMON, "Retired obsolete default quest file '{}' ({}): moved to '{}'", relative, from, backupRelative);
 				JsonLoadReport.update("quests", relative, "obsolete default from an older version (" + from + "), moved to " + backupRelative);
 			} catch (Exception e) {
-				LogUtil.error(Env.COMMON, "Failed to retire obsolete default quest file \'{}\': {}", relative, e.toString());
-				JsonLoadReport.error("quests", relative, "obsolete default could not be moved to " + OLD_BACKUP_DIR + " (" + JsonLoadReport.rootCause(e) + "); delete it by hand, it collides with the current defaults");
+				LogUtil.error(Env.COMMON, "Failed to retire obsolete default quest file '{}': {}", relative, e.toString());
+				JsonLoadReport.error("quests", relative, "obsolete default could not be moved to " + OLD_BACKUP_DIR
+						+ " (" + JsonLoadReport.rootCause(e) + "); delete it by hand, it collides with the current defaults");
 			}
 		}
 	}
@@ -81,68 +111,52 @@ public final class QuestUpgrader {
 		return stamp.isBlank() ? null : stamp;
 	}
 
-	public static void upgradeOrWrite(Path dmzBase, Path file, JsonObject newDefault) {
-		newDefault.addProperty(VERSION_KEY, DEFAULTS_VERSION);
+	public static void registerDefault(Path file,JsonObject definition){
+        var copy=definition.deepCopy();copy.addProperty(VERSION_KEY,DEFAULTS_VERSION);
+        DEFAULTS.put(file.toAbsolutePath().normalize(),copy);
+    }
+    public static void upgradeOrWrite(Path dmzBase, Path file, JsonObject newDefault) {
+        registerDefault(file,newDefault);
+        newDefault.addProperty(VERSION_KEY,DEFAULTS_VERSION);
 		try {
 			String relative = relativeKey(dmzBase, file);
 			if (!Files.exists(file)) {
 				writeJson(file, newDefault);
 				return;
 			}
-			if (isBlank(file)) {
-				writeJson(file, newDefault);
-				QuestUpdateReport.forFile(relative, "empty file", DEFAULTS_VERSION).notes.add("the file was empty and was regenerated from the defaults");
-				LogUtil.warn(Env.COMMON, "Quest file \'{}\' was empty; regenerated it from the defaults", relative);
-				JsonLoadReport.update("quests", relative, "the file was empty, regenerated from the defaults");
-				return;
-			}
+
+            if (isBlank(file)) {
+                LogUtil.warn(Env.COMMON,"Quest file '{}' is empty; original left untouched",relative);
+                return;
+            }
+
 			if (!autoUpdateEnabled) return;
+
+			String original=Files.readString(file,StandardCharsets.UTF_8);
 			JsonObject userObj = readJson(file);
 			if (userObj == null) return;
-			String userVersion = userObj.has(VERSION_KEY) && userObj.get(VERSION_KEY).isJsonPrimitive() ? userObj.get(VERSION_KEY).getAsString() : null;
+            QuestRegistry.validateContent(file,contentKind(file),userObj);
+
+			String userVersion = userObj.has(VERSION_KEY) && userObj.get(VERSION_KEY).isJsonPrimitive()
+					? userObj.get(VERSION_KEY).getAsString() : null;
 			if (userVersion != null && !userVersion.isBlank() && compareVersions(userVersion, DEFAULTS_VERSION) >= 0) return;
+
 			JsonObject baseline = loadBaseline(relative);
-			QuestUpdateReport.FileReport report = QuestUpdateReport.forFile(relative, userVersion == null || userVersion.isBlank() ? "unversioned" : userVersion, DEFAULTS_VERSION);
+			QuestUpdateReport.FileReport report = QuestUpdateReport.forFile(relative,
+					userVersion == null || userVersion.isBlank() ? "unversioned" : userVersion, DEFAULTS_VERSION);
+
 			JsonObject merged = deepCopy(newDefault);
 			mergeInto(userObj, baseline, merged, "", report);
-			if (migrateSnowyBiomeTag(relative, merged)) {
-				report.appliedCount++;
-			}
 			merged.addProperty(VERSION_KEY, DEFAULTS_VERSION);
-			if (report.hasChanges()) {
-				backup(dmzBase, file);
-				LogUtil.info(Env.COMMON, "Upgraded quest file \'{}\' ({} → {}): {} update(s), {} conflict(s), {} deletion(s) kept", relative, report.fromVersion, report.toVersion, report.appliedCount, report.conflicts.size(), report.keptDeletions.size());
-			}
-			writeJson(file, merged);
+
+            if(!Files.readString(file,StandardCharsets.UTF_8).equals(original))
+                throw new IOException("Quest changed during upgrade; original preserved: "+file);
+            com.dragonminez.common.config.schema.ContentMigration.update(file,contentKind(file),merged);
+            LogUtil.info(Env.COMMON,"Queued quest default upgrade '{}'; disk replacement waits for registry validation",file);
+
 		} catch (Exception e) {
-			LogUtil.error(Env.COMMON, "Failed to upgrade quest file \'{}\': {}", file.getFileName(), e.toString());
+			LogUtil.error(Env.COMMON, "Failed to upgrade quest file '{}': {}", file.getFileName(), e.toString());
 		}
-	}
-
-	private static boolean migrateSnowyBiomeTag(String relative, JsonObject quest) {
-		if (!"quests/saga_classic/14_sergeant_metallic.json".equals(relative)
-				&& !"quests/saga_gt/37_eis_shenron.json".equals(relative)) {
-			return false;
-		}
-
-		JsonElement requirements = quest.get("requirements");
-		if (requirements == null || !requirements.isJsonObject()) return false;
-		JsonElement conditions = requirements.getAsJsonObject().get("conditions");
-		if (conditions == null || !conditions.isJsonArray()) return false;
-
-		boolean changed = false;
-		for (JsonElement condition : conditions.getAsJsonArray()) {
-			if (!condition.isJsonObject()) continue;
-			JsonObject object = condition.getAsJsonObject();
-			JsonElement type = object.get("type");
-			JsonElement biome = object.get("biome");
-			if (type != null && type.isJsonPrimitive() && "BIOME".equalsIgnoreCase(type.getAsString())
-					&& biome != null && biome.isJsonPrimitive() && "#neoforge:is_snowy".equals(biome.getAsString())) {
-				object.addProperty("biome", "#c:is_snowy");
-				changed = true;
-			}
-		}
-		return changed;
 	}
 
 	static int compareVersions(String a, String b) {
@@ -186,8 +200,8 @@ public final class QuestUpgrader {
 			boolean numericB = partsB[i].matches("\\d+");
 			int result;
 			if (numericA && numericB) result = Integer.compare(leadingInt(partsA[i]), leadingInt(partsB[i]));
-			 else if (numericA != numericB) result = numericA ? -1 : 1;
-			 else result = partsA[i].toLowerCase(Locale.ROOT).compareTo(partsB[i].toLowerCase(Locale.ROOT));
+			else if (numericA != numericB) result = numericA ? -1 : 1;
+			else result = partsA[i].toLowerCase(Locale.ROOT).compareTo(partsB[i].toLowerCase(Locale.ROOT));
 			if (result != 0) return result;
 		}
 		return Integer.compare(partsA.length, partsB.length);
@@ -208,12 +222,14 @@ public final class QuestUpgrader {
 		return end == 0 ? 0 : Integer.parseInt(part.substring(0, end));
 	}
 
-	private static void mergeInto(JsonObject user, JsonObject baseline, JsonObject target, String path, QuestUpdateReport.FileReport report) {
+	private static void mergeInto(JsonObject user, JsonObject baseline, JsonObject target,
+								  String path, QuestUpdateReport.FileReport report) {
 		for (String key : new ArrayList<>(target.keySet())) {
 			if (VERSION_KEY.equals(key)) continue;
 			String childPath = path.isEmpty() ? key : path + "." + key;
 			JsonElement baseVal = child(baseline, key);
 			JsonElement newVal = target.get(key);
+
 			if (!user.has(key)) {
 				if (baseVal == null) continue;
 				if (baseVal.isJsonNull()) {
@@ -224,6 +240,7 @@ public final class QuestUpgrader {
 				report.keptDeletions.add(childPath);
 				continue;
 			}
+
 			JsonElement userVal = user.get(key);
 			if (userVal.isJsonObject() && newVal.isJsonObject()) {
 				JsonObject baseObj = baseVal != null && baseVal.isJsonObject() ? baseVal.getAsJsonObject() : null;
@@ -235,6 +252,7 @@ public final class QuestUpgrader {
 				resolveScalar(target, key, childPath, userVal, baseVal, newVal, report);
 			}
 		}
+
 		for (String key : user.keySet()) {
 			if (target.has(key) || VERSION_KEY.equals(key)) continue;
 			JsonElement userVal = user.get(key);
@@ -251,8 +269,11 @@ public final class QuestUpgrader {
 		}
 	}
 
-	private static void resolveScalar(JsonObject target, String key, String path, JsonElement userVal, JsonElement baseVal, JsonElement newVal, QuestUpdateReport.FileReport report) {
+	private static void resolveScalar(JsonObject target, String key, String path,
+									  JsonElement userVal, JsonElement baseVal, JsonElement newVal,
+									  QuestUpdateReport.FileReport report) {
 		if (equal(userVal, newVal)) return;
+
 		if (baseVal != null) {
 			if (equal(userVal, baseVal)) {
 				report.appliedCount++;
@@ -260,14 +281,17 @@ public final class QuestUpgrader {
 			}
 			target.add(key, userVal);
 			if (!equal(newVal, baseVal)) {
-				report.conflicts.add(new QuestUpdateReport.Conflict(path, asText(userVal), asText(baseVal), asText(newVal)));
+				report.conflicts.add(new QuestUpdateReport.Conflict(
+						path, asText(userVal), asText(baseVal), asText(newVal)));
 			}
 			return;
 		}
+
 		target.add(key, userVal);
 	}
 
-	private static JsonArray mergeArray(JsonArray userArr, JsonArray baseArr, JsonArray newArr, String path, QuestUpdateReport.FileReport report) {
+	private static JsonArray mergeArray(JsonArray userArr, JsonArray baseArr, JsonArray newArr,
+										String path, QuestUpdateReport.FileReport report) {
 		if (equal(userArr, newArr)) return newArr;
 		if (baseArr == null) return userArr;
 		if (equal(userArr, baseArr)) {
@@ -275,13 +299,17 @@ public final class QuestUpgrader {
 			return newArr;
 		}
 		if (equal(newArr, baseArr)) return userArr;
+
 		if (isAligned(userArr, baseArr, newArr)) {
 			for (int i = 0; i < newArr.size(); i++) {
-				mergeInto(userArr.get(i).getAsJsonObject(), baseArr.get(i).getAsJsonObject(), newArr.get(i).getAsJsonObject(), path + "[" + i + "]", report);
+				mergeInto(userArr.get(i).getAsJsonObject(), baseArr.get(i).getAsJsonObject(),
+						newArr.get(i).getAsJsonObject(), path + "[" + i + "]", report);
 			}
 			return newArr;
 		}
-		report.conflicts.add(new QuestUpdateReport.Conflict(path + "[]", "user-edited list", "old default list", "new default list"));
+
+		report.conflicts.add(new QuestUpdateReport.Conflict(
+				path + "[]", "user-edited list", "old default list", "new default list"));
 		return userArr;
 	}
 
@@ -313,11 +341,8 @@ public final class QuestUpgrader {
 			var pa = a.getAsJsonPrimitive();
 			var pb = b.getAsJsonPrimitive();
 			if (pa.isNumber() && pb.isNumber()) {
-				try {
-					return pa.getAsBigDecimal().compareTo(pb.getAsBigDecimal()) == 0;
-				} catch (NumberFormatException e) {
-					return pa.getAsString().equals(pb.getAsString());
-				}
+				try { return pa.getAsBigDecimal().compareTo(pb.getAsBigDecimal()) == 0; }
+				catch (NumberFormatException e) { return pa.getAsString().equals(pb.getAsString()); }
 			}
 		}
 		return a.equals(b);
@@ -340,32 +365,28 @@ public final class QuestUpgrader {
 		try (InputStream in = QuestUpgrader.class.getResourceAsStream(resource)) {
 			if (in == null) return null;
 			JsonElement parsed = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-			return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+			return parsed != null && parsed.isJsonObject() ? com.dragonminez.common.config.schema.ContentSchema.decode(contentKind(Path.of(relativeKey)),parsed.getAsJsonObject()) : null;
 		} catch (Exception e) {
 			return null;
 		}
 	}
 
-	private static void backup(Path dmzBase, Path file) {
-		try {
-			Path backup = dmzBase.resolve(OLD_BACKUP_DIR).resolve(dmzBase.relativize(file));
-			Files.createDirectories(backup.getParent());
-			Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-		} catch (Exception e) {
-			LogUtil.error(Env.COMMON, "Failed to back up quest file \'{}\': {}", file.getFileName(), e.getMessage());
-		}
-	}
 
 	private static boolean isBlank(Path file) throws IOException {
 		return Files.size(file) == 0 || Files.readString(file, StandardCharsets.UTF_8).isBlank();
 	}
 
+    private static com.dragonminez.common.config.schema.ContentSchema.Kind contentKind(Path file){
+        return ("/"+file.toString().replace('\\','/')).contains("/sagas/")?
+            com.dragonminez.common.config.schema.ContentSchema.Kind.SAGA:com.dragonminez.common.config.schema.ContentSchema.Kind.QUEST;
+    }
+
 	private static JsonObject readJson(Path file) {
 		try {
 			JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-			return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+			return parsed != null && parsed.isJsonObject() ? com.dragonminez.common.config.schema.ContentSchema.decode(contentKind(file),parsed.getAsJsonObject()) : null;
 		} catch (Exception e) {
-			LogUtil.warn(Env.COMMON, "Could not read quest file \'{}\' for upgrade: {}", file.getFileName(), e.getMessage());
+			LogUtil.warn(Env.COMMON, "Could not read quest file '{}' for upgrade: {}", file.getFileName(), e.getMessage());
 			return null;
 		}
 	}
@@ -376,19 +397,12 @@ public final class QuestUpgrader {
 		Path temp = Files.createTempFile(dir, file.getFileName().toString() + ".", ".tmp");
 		try {
 			try (Writer w = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-				GSON.toJson(obj, w);
+				GSON.toJson(com.dragonminez.common.config.schema.ContentSchema.encode(contentKind(file),obj), w);
 			}
-			try {
-				Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-			} catch (AtomicMoveNotSupportedException e) {
-				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-			}
+            // Only used for missing defaults. CREATE_NEW semantics preserve concurrent user files.
+            Files.copy(temp,file);
 		} finally {
 			Files.deleteIfExists(temp);
 		}
-	}
-
-	public static void setAutoUpdateEnabled(final boolean autoUpdateEnabled) {
-		QuestUpgrader.autoUpdateEnabled = autoUpdateEnabled;
 	}
 }

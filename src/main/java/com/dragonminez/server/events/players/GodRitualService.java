@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -26,15 +27,18 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
@@ -389,6 +393,7 @@ public final class GodRitualService {
 			cancel(server, ritual, cfg, "message.dragonminez.godritual.interrupted");
 			return;
 		}
+        String completionId = cfg.getCompletionId();
 		finish(server, ritual);
 
 		var character = data.getCharacter();
@@ -397,7 +402,7 @@ public final class GodRitualService {
 		}
 		float[] resourceSnapshot = data.snapshotMultiplierResources();
 		character.clearPreviousFormRecord();
-		character.setActiveForm(cfg.getGroupName(), form.getName());
+		character.forceSetActiveForm(cfg.getGroupName(), form.getName());
 		data.restoreMultiplierGains(recipient, resourceSnapshot);
 		data.getStatus().setGodRitualTicks(cfg.getDurationTicks());
 		data.getResources().setActionCharge(0);
@@ -417,6 +422,7 @@ public final class GodRitualService {
 		recipient.level().playSound(null, recipient.getX(), recipient.getY(), recipient.getZ(), MainSounds.TRANSFORM_ON.get(), SoundSource.PLAYERS, 1.0f, 0.9f);
 		recipient.sendSystemMessage(Component.translatable("message.dragonminez.godritual.transformed"), true);
 		broadcastDonors(server, ritual, Component.translatable("message.dragonminez.godritual.completed", recipient.getDisplayName()));
+        com.dragonminez.api.content.ContentCompletionApi.complete(recipient, completionId, "ritual");
 		sync(recipient);
 
 		FormConfig.FormData reference = data.getGodRitualReferenceForm();

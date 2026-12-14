@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.quest.QuestReward;
@@ -10,9 +11,11 @@ import com.dragonminez.common.stats.extras.FormMasteries;
 import com.dragonminez.common.util.TransformationsHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+
 import java.util.HashSet;
 import java.util.Set;
 
+@Getter
 public class TransformationReward extends QuestReward {
 	private final String formGroup;
 	private final String formName;
@@ -37,6 +40,7 @@ public class TransformationReward extends QuestReward {
 			if (mastery > current) {
 				masteries.setMastery(formGroup, formName, mastery, Double.MAX_VALUE);
 			}
+
 			grantRequisiteChain(character, character.getRaceName(), formGroup, formName, new HashSet<>());
 		});
 	}
@@ -61,6 +65,7 @@ public class TransformationReward extends QuestReward {
 			if (reqMasteries.getMastery(reqGroup, reqForm) < need) {
 				reqMasteries.setMastery(reqGroup, reqForm, need, Double.MAX_VALUE);
 			}
+
 			grantRequisiteChain(character, raceName, reqGroup, reqForm, visited);
 		}
 	}
@@ -72,30 +77,28 @@ public class TransformationReward extends QuestReward {
 		String skillName = stack ? formType.toLowerCase() : TransformationsHelper.getSkillNameForType(formType);
 		if (skillName == null || skillName.isEmpty()) return;
 		FormConfig.FormData formData = config.getForm(formName);
-		int targetLevel = formData != null && formData.getUnlockOnSkillLevel() != null ? formData.getUnlockOnSkillLevel() : 0;
+		int targetLevel = formData != null && formData.getUnlockOnSkillLevel() != null
+				? formData.getUnlockOnSkillLevel() : 0;
+
 		if (!data.getBaseSkills().hasSkill(skillName) || data.getBaseSkills().getSkillLevel(skillName) < targetLevel) {
 			data.grantSkillLevel(skillName, targetLevel);
 		}
 	}
 
-	@Override
-	public Component getDescription() {
-		return Component.translatable("gui.dragonminez.quests.rewards.transformation", Component.literal(formName.replace('_', ' ')));
-	}
+    public Component displayName(String race) {
+        return com.dragonminez.api.forms.FormHair.name(race, formGroup + "." + formName);
+    }
 
-	public String getFormGroup() {
-		return this.formGroup;
-	}
+    @Override
+    public Component getDescription() {
+        return getDescription(1.0, null);
+    }
 
-	public String getFormName() {
-		return this.formName;
-	}
-
-	public double getMastery() {
-		return this.mastery;
-	}
-
-	public boolean isStack() {
-		return this.stack;
-	}
+    @Override
+    public Component getDescription(double multiplier, com.dragonminez.common.stats.StatsData data) {
+        Component name = data != null || stack || com.dragonminez.common.util.FusionForms.isQualified(formGroup)
+                ? displayName(data == null ? "" : data.getCharacter().getRaceName())
+                : com.dragonminez.api.lang.ConfigTranslations.text(formGroup + "." + formName);
+        return Component.translatable("gui.dragonminez.quests.rewards.transformation", name);
+    }
 }

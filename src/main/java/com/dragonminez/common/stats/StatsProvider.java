@@ -52,7 +52,9 @@ public class StatsProvider implements ICapabilityProvider, INBTSerializable<Comp
 		if (cap != StatsCapability.INSTANCE) {
 			return LazyOptional.empty();
 		}
-		return getOrCreate(player).getCapability(cap, null);
+		@SuppressWarnings("unchecked")
+		LazyOptional<T> result = (LazyOptional<T>) LazyOptional.of(() -> getOrCreate(player).data);
+		return result;
     }
 
     void invalidate() {

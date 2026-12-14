@@ -22,7 +22,15 @@ public class DMZCloudsRenderer {
 	private CloudStatus prevCloudsType;
 	private boolean generateClouds = true;
 
-	public void render(PoseStack poseStack, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 customColor, float cloudHeight, float cloudTicks) {
+	public void render(PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 customColor) {
+		this.render(poseStack, projectionMatrix, partialTick, camX, camY, camZ, customColor, Minecraft.getInstance().level.effects().getCloudHeight());
+	}
+
+	public void render(PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 customColor, float cloudHeight) {
+		this.render(poseStack, projectionMatrix, partialTick, camX, camY, camZ, customColor, cloudHeight, (float) Minecraft.getInstance().level.getGameTime() + partialTick);
+	}
+
+	public void render(PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 customColor, float cloudHeight, float cloudTicks) {
 		Minecraft mc = Minecraft.getInstance();
 
 		if (Float.isNaN(cloudHeight)) {
@@ -40,7 +48,6 @@ public class DMZCloudsRenderer {
 		);
 		RenderSystem.depthMask(true);
 
-		// World-fixed cloud plane: relative Y so clouds sit at cloudHeight, not at player Y.
 		double time = (double) (cloudTicks * 0.03F);
 		double viewX = (camX + time) / 12.0D;
 		double viewY = (double) (cloudHeight - (float) camY + 0.33F);
@@ -82,13 +89,10 @@ public class DMZCloudsRenderer {
 			VertexBuffer.unbind();
 		}
 
-		// Clouds format is POSITION_TEX_COLOR_NORMAL; use the dedicated clouds shader when available.
-		RenderSystem.setShader(GameRenderer::getRendertypeCloudsShader);
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, CLOUDS_LOCATION);
 
 		poseStack.pushPose();
-		// Required in 1.21: without this, clouds are camera-locked instead of world-fixed at cloud Y.
-		poseStack.mulPose(modelViewMatrix);
 		poseStack.scale(12.0F, 1.0F, 12.0F);
 		poseStack.translate(-offsetX, offsetY, -offsetZ);
 
@@ -130,7 +134,7 @@ public class DMZCloudsRenderer {
 		float shadowG = g * 0.6F;
 		float shadowB = b * 0.6F;
 
-		RenderSystem.setShader(GameRenderer::getRendertypeCloudsShader);
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 		BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
 
 		float floorY = (float) Math.floor(y / 4.0D) * 4.0F;

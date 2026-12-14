@@ -1,5 +1,6 @@
 package com.dragonminez.server.world.raid;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -49,10 +50,14 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,7 +68,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = Reference.MOD_ID)
 public final class RaidSiteManager {
 
 	public static final String SITE_TAG = "dmz_raid_site";
@@ -131,6 +136,7 @@ public final class RaidSiteManager {
 
 	@SubscribeEvent
 	public static void onLevelTick(LevelTickEvent.Post event) {
+		if (event.getLevel().isClientSide) return;
 		if (!(event.getLevel() instanceof ServerLevel level)) return;
 		if (level.getGameTime() % SCAN_INTERVAL != 0L) return;
 
@@ -428,7 +434,7 @@ public final class RaidSiteManager {
 		private final Map<Long, Entry> entries = new HashMap<>();
 
 		static Data get(ServerLevel level) {
-			return level.getDataStorage().computeIfAbsent(new Factory<>(Data::new, (tag, provider) -> Data.load(tag)), FILE_NAME);
+			return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(Data::new, (tag, registries) -> Data.load(tag)), FILE_NAME);
 		}
 
 		Entry entry(long key) {
@@ -458,7 +464,7 @@ public final class RaidSiteManager {
 		}
 
 		@Override
-		public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
+		public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 			ListTag list = new ListTag();
 			for (Map.Entry<Long, Entry> mapEntry : this.entries.entrySet()) {
 				Entry entry = mapEntry.getValue();

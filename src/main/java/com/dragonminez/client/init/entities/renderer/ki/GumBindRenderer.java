@@ -1,5 +1,6 @@
 package com.dragonminez.client.init.entities.renderer.ki;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.init.entities.ki.GumBindEntity;
 import com.dragonminez.common.network.C2S.GumStruggleC2S;
@@ -17,13 +18,15 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
@@ -90,25 +93,31 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 
 	@Override
 	public void preRender(PoseStack poseStack, GumBindEntity gum, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer,
-						  boolean isReRender, float partialTick, int packedLight, int packedOverlay, int packedColor) {
+						  boolean isReRender, float partialTick, int packedLight, int packedOverlay, int renderColor) {
+        float red = net.minecraft.util.FastColor.ARGB32.red(renderColor) / 255.0F;
+        float green = net.minecraft.util.FastColor.ARGB32.green(renderColor) / 255.0F;
+        float blue = net.minecraft.util.FastColor.ARGB32.blue(renderColor) / 255.0F;
+        float alpha = net.minecraft.util.FastColor.ARGB32.alpha(renderColor) / 255.0F;
 		Minecraft mc = Minecraft.getInstance();
 		boolean firstPersonVictim = mc.player != null && gum.victimId() == mc.player.getId() && mc.options.getCameraType().isFirstPerson();
 		model.getBone(TOP_COIL).ifPresent(bone -> bone.setHidden(firstPersonVictim));
-		super.preRender(poseStack, gum, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+		super.preRender(poseStack, gum, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 	}
 
 	@Override
 	public void renderRecursively(PoseStack poseStack, GumBindEntity gum, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource,
 								  VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay,
-								  int packedColor) {
+								  int renderColor) {
+        float red = net.minecraft.util.FastColor.ARGB32.red(renderColor) / 255.0F;
+        float green = net.minecraft.util.FastColor.ARGB32.green(renderColor) / 255.0F;
+        float blue = net.minecraft.util.FastColor.ARGB32.blue(renderColor) / 255.0F;
+        float alpha = net.minecraft.util.FastColor.ARGB32.alpha(renderColor) / 255.0F;
 		if (bone.getName().endsWith("_gloss")) {
-			int alpha = FastColor.ARGB32.alpha(packedColor);
-			int red = (int) (FastColor.ARGB32.red(packedColor) + (255 - FastColor.ARGB32.red(packedColor)) * GLOSS_LIFT);
-			int green = (int) (FastColor.ARGB32.green(packedColor) + (255 - FastColor.ARGB32.green(packedColor)) * GLOSS_LIFT);
-			int blue = (int) (FastColor.ARGB32.blue(packedColor) + (255 - FastColor.ARGB32.blue(packedColor)) * GLOSS_LIFT);
-			packedColor = FastColor.ARGB32.color(alpha, red, green, blue);
+			red += (1.0F - red) * GLOSS_LIFT;
+			green += (1.0F - green) * GLOSS_LIFT;
+			blue += (1.0F - blue) * GLOSS_LIFT;
 		}
-		super.renderRecursively(poseStack, gum, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+		super.renderRecursively(poseStack, gum, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 	}
 
 	@Override
@@ -140,7 +149,7 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 		float b = (color & 0xFF) / 255.0F;
 		VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
 		PoseStack.Pose last = poseStack.last();
-		tube(consumer, last, from, to, STRAND_HALF_WIDTH * (1.0D - 0.5D * pull), r, g, b, packedLight);
+		tube(consumer, last.pose(), last.normal(), from, to, STRAND_HALF_WIDTH * (1.0D - 0.5D * pull), r, g, b, packedLight);
 	}
 
 	private static Vec3 hand(LivingEntity caster, float partialTick) {
@@ -148,7 +157,7 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 				caster.getBbHeight() / 1.8F);
 	}
 
-	private static void tube(VertexConsumer consumer, PoseStack.Pose pose, Vec3 from, Vec3 to, double half,
+	private static void tube(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, Vec3 from, Vec3 to, double half,
 							 float r, float g, float b, int light) {
 		Vec3 dir = to.subtract(from);
 		if (dir.lengthSqr() < 1.0E-6D) return;
@@ -162,17 +171,17 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 			Vec3 c1 = corners[(side + 1) % 4];
 			Vec3 n = c0.add(c1).normalize();
 			float shade = side == 0 ? 1.0F : side == 2 ? 0.7F : 0.85F;
-			vertex(consumer, pose, from.add(c0), STRAND_U0, STRAND_V0, r * shade, g * shade, b * shade, light, n);
-			vertex(consumer, pose, from.add(c1), STRAND_U1, STRAND_V0, r * shade, g * shade, b * shade, light, n);
-			vertex(consumer, pose, to.add(c1), STRAND_U1, STRAND_V1, r * shade, g * shade, b * shade, light, n);
-			vertex(consumer, pose, to.add(c0), STRAND_U0, STRAND_V1, r * shade, g * shade, b * shade, light, n);
+			vertex(consumer, pose, normal, from.add(c0), STRAND_U0, STRAND_V0, r * shade, g * shade, b * shade, light, n);
+			vertex(consumer, pose, normal, from.add(c1), STRAND_U1, STRAND_V0, r * shade, g * shade, b * shade, light, n);
+			vertex(consumer, pose, normal, to.add(c1), STRAND_U1, STRAND_V1, r * shade, g * shade, b * shade, light, n);
+			vertex(consumer, pose, normal, to.add(c0), STRAND_U0, STRAND_V1, r * shade, g * shade, b * shade, light, n);
 		}
 	}
 
-	private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 pos, float u, float v,
+	private static void vertex(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, Vec3 pos, float u, float v,
 							   float r, float g, float b, int light, Vec3 n) {
-		consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).setColor(r, g, b, 1.0F).setUv(u, v)
-				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
+		com.dragonminez.client.render.util.RenderNormals.set(consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).setColor(r, g, b, 1.0F).setUv(u, v)
+				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normal, (float) n.x, (float) n.y, (float) n.z);
 	}
 
 	public static class BallRenderer extends EntityRenderer<GumBindEntity.Ball> {
@@ -210,7 +219,7 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 
 			if (ball.getOwner() instanceof LivingEntity caster) {
 				PoseStack.Pose last = poseStack.last();
-				tube(consumer, last, hand(caster, partialTick).subtract(origin), center, STRAND_HALF_WIDTH * 0.8D,
+				tube(consumer, last.pose(), last.normal(), hand(caster, partialTick).subtract(origin), center, STRAND_HALF_WIDTH * 0.8D,
 						r, g, b, packedLight);
 			}
 
@@ -224,36 +233,36 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 			poseStack.scale(1.0F - wobble * 0.5F, 1.0F + wobble * 0.5F, STRETCH + wobble);
 			poseStack.mulPose(Axis.ZP.rotation(age * 0.4F));
 			PoseStack.Pose last = poseStack.last();
-			box(consumer, last, RADIUS, RADIUS * CORE, RADIUS * CORE, r, g, b, packedLight);
-			box(consumer, last, RADIUS * CORE, RADIUS, RADIUS * CORE, r, g, b, packedLight);
-			box(consumer, last, RADIUS * CORE, RADIUS * CORE, RADIUS, r, g, b, packedLight);
+			box(consumer, last.pose(), last.normal(), RADIUS, RADIUS * CORE, RADIUS * CORE, r, g, b, packedLight);
+			box(consumer, last.pose(), last.normal(), RADIUS * CORE, RADIUS, RADIUS * CORE, r, g, b, packedLight);
+			box(consumer, last.pose(), last.normal(), RADIUS * CORE, RADIUS * CORE, RADIUS, r, g, b, packedLight);
 			poseStack.popPose();
 			super.render(ball, entityYaw, partialTick, poseStack, bufferSource, packedLight);
 		}
 
-		private static void box(VertexConsumer consumer, PoseStack.Pose pose, float hx, float hy, float hz,
+		private static void box(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, float hx, float hy, float hz,
 								float r, float g, float b, int light) {
-			quad(consumer, pose, -hx, hy, -hz, -hx, hy, hz, hx, hy, hz, hx, hy, -hz, 0, 1, 0, TOP_U0, 0.0F, 1.0F, PATCH_V1, r, g, b, light);
-			quad(consumer, pose, -hx, -hy, hz, -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz, 0, -1, 0, SHADE_U0, 0.0F, TOP_U0, PATCH_V1, r, g, b, light);
-			quad(consumer, pose, hx, hy, -hz, hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz, 0, 0, -1, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
-			quad(consumer, pose, -hx, hy, hz, -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, 0, 0, 1, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
-			quad(consumer, pose, -hx, hy, -hz, -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -1, 0, 0, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
-			quad(consumer, pose, hx, hy, hz, hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, 1, 0, 0, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
+			quad(consumer, pose, normal, -hx, hy, -hz, -hx, hy, hz, hx, hy, hz, hx, hy, -hz, 0, 1, 0, TOP_U0, 0.0F, 1.0F, PATCH_V1, r, g, b, light);
+			quad(consumer, pose, normal, -hx, -hy, hz, -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz, 0, -1, 0, SHADE_U0, 0.0F, TOP_U0, PATCH_V1, r, g, b, light);
+			quad(consumer, pose, normal, hx, hy, -hz, hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz, 0, 0, -1, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
+			quad(consumer, pose, normal, -hx, hy, hz, -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, 0, 0, 1, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
+			quad(consumer, pose, normal, -hx, hy, -hz, -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -1, 0, 0, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
+			quad(consumer, pose, normal, hx, hy, hz, hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, 1, 0, 0, SIDE_U0, SIDE_V0, SIDE_U1, SIDE_V1, r, g, b, light);
 		}
 
-		private static void quad(VertexConsumer consumer, PoseStack.Pose pose,
+		private static void quad(VertexConsumer consumer, Matrix4f pose, Matrix3f normal,
 								 float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, float x4, float y4, float z4,
 								 float nx, float ny, float nz, float u0, float v0, float u1, float v1, float r, float g, float b, int light) {
-			corner(consumer, pose, x1, y1, z1, u0, v0, nx, ny, nz, r, g, b, light);
-			corner(consumer, pose, x2, y2, z2, u0, v1, nx, ny, nz, r, g, b, light);
-			corner(consumer, pose, x3, y3, z3, u1, v1, nx, ny, nz, r, g, b, light);
-			corner(consumer, pose, x4, y4, z4, u1, v0, nx, ny, nz, r, g, b, light);
+			corner(consumer, pose, normal, x1, y1, z1, u0, v0, nx, ny, nz, r, g, b, light);
+			corner(consumer, pose, normal, x2, y2, z2, u0, v1, nx, ny, nz, r, g, b, light);
+			corner(consumer, pose, normal, x3, y3, z3, u1, v1, nx, ny, nz, r, g, b, light);
+			corner(consumer, pose, normal, x4, y4, z4, u1, v0, nx, ny, nz, r, g, b, light);
 		}
 
-		private static void corner(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z, float u, float v,
+		private static void corner(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, float x, float y, float z, float u, float v,
 								   float nx, float ny, float nz, float r, float g, float b, int light) {
-			consumer.addVertex(pose, x, y, z).setColor(r, g, b, 1.0F).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-					.setNormal(pose, nx, ny, nz);
+			com.dragonminez.client.render.util.RenderNormals.set(consumer.addVertex(pose, x, y, z).setColor(r, g, b, 1.0F).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+					, normal, nx, ny, nz);
 		}
 
 		@Override
@@ -287,6 +296,7 @@ public class GumBindRenderer extends GeoEntityRenderer<GumBindEntity> {
 
 		@SubscribeEvent
 		public static void onClientTick(ClientTickEvent.Post event) {
+
 			Minecraft mc = Minecraft.getInstance();
 			int presses = 0;
 			while (mc.options.keyShift.consumeClick()) presses++;

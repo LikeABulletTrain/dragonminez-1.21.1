@@ -21,6 +21,7 @@ import com.dragonminez.client.util.SkinGathererProvider;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.config.RaceCharacterConfig;
+import com.dragonminez.common.init.MainEffects;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
@@ -128,92 +129,7 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
 
         return StatsProvider.get(StatsCapability.INSTANCE, player).map(data -> {
             Character character = data.getCharacter();
-            String race = character.getRaceName().toLowerCase();
-            String gender = character.getGender().toLowerCase();
-            String currentForm = character.getActiveForm();
-            int bodyType = character.getBodyType();
-            String playerModelName = player.getSkin().model().id();
-
-            RaceCharacterConfig raceConfig = ConfigManager.getRaceCharacter(race);
-            var activeStackFormData = character.getActiveStackFormData();
-            var activeFormData = character.getActiveFormData();
-            String activeCustomModel;
-            if (activeStackFormData != null && Boolean.TRUE.equals(activeStackFormData.hasCustomModel()) && !activeStackFormData.getCustomModel().isEmpty()) {
-                activeCustomModel = activeStackFormData.getCustomModel().toLowerCase();
-            } else if (activeFormData != null && activeFormData.hasCustomModel() && !activeFormData.getCustomModel().isEmpty()) {
-                activeCustomModel = activeFormData.getCustomModel().toLowerCase();
-            } else {
-                activeCustomModel = "";
-            }
-            String raceCustomModel = (raceConfig != null && raceConfig.hasCustomModel()) ? raceConfig.getCustomModel().toLowerCase() : "";
-            String fallbackCustomModel = this.customModel != null ? this.customModel.toLowerCase() : "";
-            String formKey = currentForm != null ? currentForm.toLowerCase() : "";
-            String stateKey = String.join("|",
-                    race,
-                    gender,
-                    formKey,
-                    Integer.toString(bodyType),
-                    playerModelName,
-                    activeCustomModel,
-                    raceCustomModel,
-                    fallbackCustomModel,
-                    Boolean.toString(raceConfig != null && raceConfig.getHasGender())
-            );
-
-            ResourceLocation current = MODEL_RESOLUTION_CACHE.computeIfAbsent(stateKey, ignored -> {
-                boolean isMale = gender.equals(Character.GENDER_MALE);
-                boolean isSlimSkin = playerModelName.contains("slim");
-                boolean isBaseForm = currentForm == null || currentForm.isEmpty() || currentForm.equalsIgnoreCase("base");
-
-                if (race.equals("saiyan") && (Objects.equals(currentForm, SaiyanForms.OOZARU) || Objects.equals(currentForm, SaiyanForms.GOLDEN_OOZARU))) {
-                    return OOZARU;
-                }
-
-                String modelKey = "";
-                if (!activeCustomModel.isEmpty()) {
-                    modelKey = activeCustomModel;
-                } else if (!raceCustomModel.isEmpty()) {
-                    modelKey = raceCustomModel;
-                } else if (!fallbackCustomModel.isEmpty()) {
-                    modelKey = fallbackCustomModel;
-                }
-
-                if (!modelKey.isEmpty()) {
-                    String customRaceGender = (raceConfig != null && raceConfig.getHasGender()) ? gender : "";
-                    if (modelKey.equals("finalbase")) {
-                        switch (race) {
-                            case "human", "saiyan":
-                                if (!isMale) return MAJIN_SLIM;
-                                if (bodyType == 0) return isSlimSkin ? BASE_SLIM : BASE_DEFAULT;
-                                return BASE_DEFAULT;
-                            case "majin": return isMale ? BASE_DEFAULT : MAJIN_SLIM;
-                            case "namekian": return BASE_DEFAULT;
-                            case "frostdemon": return FROST_DEMON;
-                            case "bioandroid": return BIO_ANDROID_PERFECT;
-                        }
-                    }
-                return resolveCustomModel(modelKey, isSlimSkin, bodyType == 0 && isSlimSkin, isMale, bodyType, customRaceGender);
-                }
-
-                if (race.equals("bioandroid")) return isBaseForm ? BIO_ANDROID : BIO_ANDROID_PERFECT;
-                if (race.equals("frostdemon")) return FROST_DEMON;
-                if (race.equals("namekian")) return BASE_DEFAULT;
-
-                if (race.equals("majin")) {
-                    if (bodyType == 2) return isMale ? BASE_DEFAULT : MAJIN_SLIM;
-                    if (!isMale) return MAJIN_SLIM;
-                    return MAJIN_FAT;
-                }
-
-                if (race.equals("human") || race.equals("saiyan")) {
-                    if (!isMale) return MAJIN_SLIM;
-                    if (bodyType == 0) return isSlimSkin ? BASE_SLIM : BASE_DEFAULT;
-                    return BASE_DEFAULT;
-                }
-
-                if (!isMale) return MAJIN_SLIM;
-                return isSlimSkin ? BASE_SLIM : BASE_DEFAULT;
-            });
+            ResourceLocation current = resolveModel(player, data, character.getActiveForm(), customModelOf(character.getActiveFormData(), character.getActiveStackFormData()));
             return ModelMorph.select(player, data, current, look -> resolveModel(player, data, look.form(), customModelOf(look.formData(), look.stackData())));
         }).orElse(BASE_DEFAULT);
     }
@@ -252,8 +168,8 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
         int bodyType = partnerModel && character.getBodyType() == 0 && !SkinGathererProvider.isHumanoidKey(ownSkinKey) ? 1 : character.getBodyType();
         String fallbackCustomModel = this.customModel != null ? this.customModel.toLowerCase() : "";
         String formKey = currentForm != null ? currentForm.toLowerCase() : "";
-        boolean isSlimSkin = playerModelName.contains("slim");
-        boolean slimBody = bodyType == 0 ? isSlimSkin : raceConfig != null && raceConfig.isSlimBodyType(bodyType);
+        boolean isSlimSkin = character.getBodyShape().frame() < 0 ? playerModelName.contains("slim") : character.getBodyShape().frame() == 1;
+        boolean slimBody = character.getBodyShape().frame() >= 0 ? isSlimSkin : bodyType == 0 ? isSlimSkin : raceConfig != null && raceConfig.isSlimBodyType(bodyType);
         String stateKey = String.join("|",
                 race,
                 gender,
@@ -421,13 +337,12 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
     @Override
     public void setCustomAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         super.setCustomAnimations(animatable, instanceId, animationState);
-        boolean transfAnimPlaying = animatable instanceof IPlayerAnimatable pa && pa.dragonminez$getCurrentPlayingAnimation().startsWith("transf.");
         boolean actuallyTransforming = StatsProvider.get(StatsCapability.INSTANCE, animatable)
                 .map(data -> data.getStatus().isActionCharging()).orElse(false);
         String playingAnim = animatable instanceof IPlayerAnimatable playing ? playing.dragonminez$getCurrentPlayingAnimation() : "";
         String kiAnim = animatable instanceof IPlayerAnimatable playing ? playing.dragonminez$getCurrentKiAnimation() : "";
         boolean ownsHead = clipOwnsHead(playingAnim) || clipOwnsHead(kiAnim);
-        boolean skipHead = (transfAnimPlaying && actuallyTransforming) || ownsHead;
+        boolean skipHead = actuallyTransforming || ownsHead;
 
         float partialTick = animationState.getPartialTick();
         float bodyYaw = Mth.lerp(partialTick, animatable.yBodyRotO, animatable.yBodyRot);
@@ -452,8 +367,12 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
             float rootRotX = (root != null) ? root.getRotX() : 0.0F;
             float rootRotY = (root != null) ? root.getRotY() : 0.0F;
 
-            head.setRotX(Mth.clamp(lookPitchRad - waistRotX - rootRotX, -Mth.HALF_PI, Mth.HALF_PI));
-            head.setRotY(lookYawRad - waistRotY - rootRotY);
+            boolean searchFlight = animatable instanceof AbstractClientPlayer player && !player.isPassenger()
+                    && com.dragonminez.client.events.FlySkillEvent.getInstance().isFlyingFast(player);
+            // Flight renderer already rotates the entire model into the travel frame.
+            // Keep the head aligned with that local frame instead of compensating world pitch.
+            head.setRotX(searchFlight ? -waistRotX - rootRotX : Mth.clamp(lookPitchRad - waistRotX - rootRotX, -Mth.HALF_PI, Mth.HALF_PI));
+            head.setRotY(searchFlight ? -waistRotY - rootRotY : lookYawRad - waistRotY - rootRotY);
         }
 
         if (animatable instanceof IPlayerAnimatable playerAnim && playerAnim.dragonminez$isShootingKi()) {
@@ -527,7 +446,7 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
             Character c = data.getCharacter();
             String gender = c.getGender() != null ? c.getGender().toLowerCase() : "";
             boolean isFemale = gender.equals(Character.GENDER_FEMALE) || c.getBodyType() == 1;
-            return isFemale ? Mth.clamp(c.getBoobScale(), 0.75f, 1.25f) : 1.0f;
+            return isFemale ? Mth.clamp(c.getBoobScale(), 0.0f, 1.25f) : 1.0f;
         }).orElse(1.0f);
 
         float[] axis = computeBoobAxisScale(factor);
@@ -537,11 +456,12 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
     }
 
     public static float[] computeBoobAxisScale(float factor) {
-        float delta = factor - 1.0f;
+        if (factor <= 0) return new float[]{0, 0, 0};
+        float delta = Math.max(.75f, factor) - 1.0f;
         return new float[]{
                 1.0f + delta * 0.15f,
                 1.0f + delta * 0.3f,
-                1.0f + delta * 1.4f
+                factor < .75f ? factor / .75f * .65f : 1.0f + delta * 1.4f
         };
     }
 
@@ -555,12 +475,11 @@ public class DMZPlayerModel<T extends AbstractClientPlayer & GeoAnimatable> exte
     public void applyMolangQueries(AnimationState<T> animationState, double animTime) {
         super.applyMolangQueries(animationState, animTime);
         T animatable = animationState.getAnimatable();
-        boolean headAnimPlaying = animatable instanceof IPlayerAnimatable pa && (pa.dragonminez$getCurrentPlayingAnimation().startsWith("transf.")
-                || pa.dragonminez$getCurrentPlayingAnimation().startsWith("ki."));
-        boolean actuallyBusy = StatsProvider.get(StatsCapability.INSTANCE, animatable)
-                .map(data -> data.getStatus().isActionCharging() || data.getStatus().isChargingKi()).orElse(false)
-                || (animatable instanceof IPlayerAnimatable pa2 && pa2.dragonminez$isShootingKi());
-        boolean skipHead = headAnimPlaying && actuallyBusy;
+        String playing = animatable instanceof IPlayerAnimatable pa ? pa.dragonminez$getCurrentPlayingAnimation() : "";
+        String ki = animatable instanceof IPlayerAnimatable pa ? pa.dragonminez$getCurrentKiAnimation() : "";
+        boolean skipHead = clipOwnsHead(playing) || clipOwnsHead(ki)
+                || StatsProvider.get(StatsCapability.INSTANCE, animatable)
+                .map(data -> data.getStatus().isActionCharging()).orElse(false);
 
         // In GUI screens the O-fields (yBodyRotO, xRotO) are stale world values — the screen
         // only sets the current-tick fields. Using pt=1.0 makes lerp return the current value

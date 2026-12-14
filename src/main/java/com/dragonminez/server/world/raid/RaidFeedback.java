@@ -14,6 +14,8 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,10 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.FireworkExplosion;
-import net.minecraft.world.item.component.Fireworks;
-import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.world.item.FireworkRocketItem;
 
 import java.util.List;
 import java.util.Set;
@@ -127,14 +126,16 @@ public final class RaidFeedback {
 
 	private static ItemStack rocket(int shapeIndex) {
 		ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
-		FireworkExplosion.Shape shape = switch (shapeIndex) {
-			case 1 -> FireworkExplosion.Shape.LARGE_BALL;
-			case 2 -> FireworkExplosion.Shape.STAR;
-			default -> FireworkExplosion.Shape.SMALL_BALL;
-		};
-		stack.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(new FireworkExplosion(shape,
-				IntList.of(DyeColor.YELLOW.getFireworkColor(), DyeColor.RED.getFireworkColor(), DyeColor.PURPLE.getFireworkColor()),
-				IntList.of(), true, false))));
-		return stack;
-	}
+
+        var shape = switch (shapeIndex) {
+            case 1 -> net.minecraft.world.item.component.FireworkExplosion.Shape.LARGE_BALL;
+            case 2 -> net.minecraft.world.item.component.FireworkExplosion.Shape.STAR;
+            default -> net.minecraft.world.item.component.FireworkExplosion.Shape.SMALL_BALL;
+        };
+        var colors = new it.unimi.dsi.fastutil.ints.IntArrayList(new int[] {
+                DyeColor.YELLOW.getFireworkColor(), DyeColor.RED.getFireworkColor(), DyeColor.PURPLE.getFireworkColor()});
+        var explosion = new net.minecraft.world.item.component.FireworkExplosion(shape, colors, it.unimi.dsi.fastutil.ints.IntList.of(), true, false);
+        stack.set(net.minecraft.core.component.DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(1, java.util.List.of(explosion)));
+        return stack;
+    }
 }

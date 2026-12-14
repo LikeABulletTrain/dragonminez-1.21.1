@@ -2,13 +2,13 @@ package com.dragonminez.server.world.raid;
 
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
+
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,9 +36,7 @@ public final class RaidEntityResolver {
 		ResourceLocation tagLocation = ResourceLocation.tryParse(entityId.substring(1));
 		if (tagLocation == null) return false;
 
-		return BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, tagLocation))
-				.map(tag -> tag.stream().anyMatch(holder -> holder.value() == type))
-				.orElse(false);
+		return BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, tagLocation)).map(tag -> tag.contains(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type))).orElse(false);
 	}
 
 	private static EntityType<?> resolveDirect(String entityId) {
@@ -62,12 +60,12 @@ public final class RaidEntityResolver {
 			return null;
 		}
 
-		var tag = BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, location));
-		if (tag.isEmpty()) return null;
+		var tags = BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, location));
+        if (tags.isEmpty()) return null;
 
 		List<EntityType<?>> members = new ArrayList<>();
-		for (Holder<EntityType<?>> holder : tag.get()) {
-			members.add(holder.value());
+		for (var type : tags.get()) {
+			members.add(type.value());
 		}
 
 		if (members.isEmpty()) {

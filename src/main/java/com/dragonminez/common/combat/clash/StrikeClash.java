@@ -1,5 +1,6 @@
 package com.dragonminez.common.combat.clash;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
@@ -31,10 +32,14 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.ArrayList;
@@ -69,7 +74,7 @@ public final class StrikeClash implements BeamClashManager.ExternalClash {
 	private static final String POSE_ANIM = "skp.strike_clash";
 
 	@SuppressWarnings("unchecked")
-	private static final DeferredHolder<SoundEvent, ? extends SoundEvent>[] PUNCH_SOUNDS = new DeferredHolder[]{
+	private static final DeferredHolder<SoundEvent, SoundEvent>[] PUNCH_SOUNDS = new DeferredHolder[]{
 			MainSounds.GOLPE1, MainSounds.GOLPE2, MainSounds.GOLPE3,
 			MainSounds.GOLPE4, MainSounds.GOLPE5, MainSounds.GOLPE6
 	};

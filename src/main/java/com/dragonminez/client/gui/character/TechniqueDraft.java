@@ -1,5 +1,6 @@
 package com.dragonminez.client.gui.character;
 
+import lombok.*;
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.network.C2S.CreateTechniqueC2S;
@@ -8,34 +9,37 @@ import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.techniques.KiAttackData;
 import com.dragonminez.common.stats.techniques.TechniqueData;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+
 import java.util.Locale;
 
 @OnlyIn(Dist.CLIENT)
+@Getter
 public class TechniqueDraft {
+	public enum ColorTarget { INTERIOR, EXTERIOR, OUTLINE }
 
-	public enum ColorTarget {
-		INTERIOR, EXTERIOR, OUTLINE;
-	}
-
+	@Setter
 	private String name;
 	private KiAttackData.KiType type = KiAttackData.KiType.SMALL_BALL;
+	private String animation = "";
 	private KiAttackData.Utility utility = KiAttackData.Utility.DAMAGE;
 	private float damage = KiAttackData.getDefaultDamageForType(KiAttackData.KiType.SMALL_BALL);
 	private float size = KiAttackData.getDefaultSizeForType(KiAttackData.KiType.SMALL_BALL);
-	private float speed = 1.0F;
+	private float speed = 1.0f;
 	private int armorPen = 0;
 	private int cast = 20;
 	private int cooldown = 20;
 	private float kiCost = 25;
 	private float tpCost = 120;
-	private int colorInterior = 16777215;
-	private int colorExterior = 44783;
-	private int colorOutline = 16777215;
+	private int colorInterior = 0xFFFFFF;
+	private int colorExterior = 0x00AEEF;
+	private int colorOutline = 0xFFFFFF;
 	private KiAttackData.SecondaryEffectType secondaryType = KiAttackData.SecondaryEffectType.NONE;
 	private KiAttackData.AffectedStat affectedStat = KiAttackData.AffectedStat.STR;
 	private int secondaryIntensity = KiAttackData.MIN_SECONDARY_INTENSITY;
@@ -56,11 +60,12 @@ public class TechniqueDraft {
 		if (auraColor == null || auraColor.isEmpty()) return;
 		int aura = ColorUtils.hexToInt(auraColor);
 		colorInterior = aura;
-		colorExterior = ColorUtils.darkenColor(aura, 0.75F);
+		colorExterior = ColorUtils.darkenColor(aura, 0.75f);
 	}
 
 	public void setType(KiAttackData.KiType newType) {
 		type = newType;
+        animation = "";
 		utility = KiAttackData.Utility.DAMAGE;
 		damage = KiAttackData.getDefaultDamageForType(type);
 		size = KiAttackData.getDefaultSizeForType(type);
@@ -73,6 +78,27 @@ public class TechniqueDraft {
 		KiAttackData.KiType[] values = KiAttackData.KiType.values();
 		setType(values[Math.floorMod(type.ordinal() + direction, values.length)]);
 	}
+
+    public java.util.List<KiAttackData> poses() {
+        var unique=new java.util.LinkedHashMap<String,KiAttackData>();
+        com.dragonminez.common.stats.techniques.PredefinedTechniques.REGISTRY.values().stream()
+                .filter(ki -> ki.getKiType() == type && ki.getAnimation() != null && !ki.getAnimation().isEmpty())
+                .sorted(java.util.Comparator.comparing(KiAttackData::getId))
+                .forEach(ki -> unique.putIfAbsent(ki.getAnimation(),ki));
+        return java.util.List.copyOf(unique.values());
+    }
+
+    public void cyclePose() {
+        var choices = poses();
+        int index = -1;
+        for (int i = 0; i < choices.size(); i++) if (choices.get(i).getAnimation().equals(animation)) index = i;
+        animation = index + 1 < choices.size() ? choices.get(index + 1).getAnimation() : "";
+    }
+
+    public Component poseLabel() {
+        for (var choice : poses()) if (choice.getAnimation().equals(animation)) return Component.translatable(choice.getName());
+        return Component.translatable("gui.dragonminez.skills.creator.default_pose");
+    }
 
 	public boolean allowsUtility() {
 		return KiAttackData.allowsHealUtility(type);
@@ -89,21 +115,21 @@ public class TechniqueDraft {
 	}
 
 	public void adjustDamage(boolean increase, boolean coarse) {
-		float step = coarse ? 0.25F : 0.05F;
+		float step = coarse ? 0.25f : 0.05f;
 		damage = Mth.clamp(damage + (increase ? step : -step), KiAttackData.getMinDamageForType(type), KiAttackData.getMaxDamageForType(type));
 		recompute();
 	}
 
 	public void adjustSize(boolean increase, boolean coarse) {
 		if (!KiAttackData.usesCustomSize(type)) return;
-		float step = coarse ? 5.0F : 0.5F;
+		float step = coarse ? 5.0f : 0.5f;
 		size = Mth.clamp(size + (increase ? step : -step), KiAttackData.getMinSizeForType(type), KiAttackData.getMaxSizeForType(type));
 		recompute();
 	}
 
 	public void adjustSpeed(boolean increase, boolean coarse) {
 		if (!KiAttackData.usesCustomSpeed(type)) return;
-		float step = coarse ? 0.5F : 0.1F;
+		float step = coarse ? 0.5f : 0.1f;
 		speed = Mth.clamp(speed + (increase ? step : -step), KiAttackData.getMinSpeedForType(type), KiAttackData.getMaxSpeedForType(type));
 		recompute();
 	}
@@ -128,7 +154,9 @@ public class TechniqueDraft {
 	}
 
 	public void cycleSecondaryType() {
-		KiAttackData.SecondaryEffectType valid = utility == KiAttackData.Utility.HEAL ? KiAttackData.SecondaryEffectType.BUFF : KiAttackData.SecondaryEffectType.DEBUFF;
+		KiAttackData.SecondaryEffectType valid = utility == KiAttackData.Utility.HEAL
+				? KiAttackData.SecondaryEffectType.BUFF
+				: KiAttackData.SecondaryEffectType.DEBUFF;
 		secondaryType = secondaryType == KiAttackData.SecondaryEffectType.NONE ? valid : KiAttackData.SecondaryEffectType.NONE;
 		recompute();
 	}
@@ -152,7 +180,7 @@ public class TechniqueDraft {
 	}
 
 	public void setColor(ColorTarget target, int color) {
-		int rgb = color & 16777215;
+		int rgb = color & 0xFFFFFF;
 		switch (target) {
 			case INTERIOR -> colorInterior = rgb;
 			case EXTERIOR -> colorExterior = rgb;
@@ -162,26 +190,32 @@ public class TechniqueDraft {
 
 	public void recompute() {
 		if (secondaryType != KiAttackData.SecondaryEffectType.NONE) {
-			boolean valid = (secondaryType == KiAttackData.SecondaryEffectType.BUFF && utility == KiAttackData.Utility.HEAL) || (secondaryType == KiAttackData.SecondaryEffectType.DEBUFF && utility == KiAttackData.Utility.DAMAGE);
+			boolean valid = (secondaryType == KiAttackData.SecondaryEffectType.BUFF && utility == KiAttackData.Utility.HEAL)
+					|| (secondaryType == KiAttackData.SecondaryEffectType.DEBUFF && utility == KiAttackData.Utility.DAMAGE);
 			if (!valid) secondaryType = KiAttackData.SecondaryEffectType.NONE;
 		}
+
 		float[] normalized = KiAttackData.normalizeStatsForType(type, damage, size, speed, armorPen);
 		damage = normalized[0];
 		size = normalized[1];
 		speed = normalized[2];
 		armorPen = Math.round(normalized[3]);
+
 		KiAttackData preview = buildTechnique();
 		preview.calculateDerivedValues();
+
 		tpCost = Math.max(0, Math.round(preview.getTpCost()));
 		cast = preview.getActualCastTime();
 		cooldown = preview.getCooldown();
+
 		StatsData stats = localStats();
-		kiCost = stats == null ? 0.0F : (float) preview.getCalculatedCost(stats);
+		kiCost = stats == null ? 0f : (float) preview.getCalculatedCost(stats);
 	}
 
 	public KiAttackData buildTechnique() {
 		KiAttackData ki = new KiAttackData();
 		ki.setKiType(type);
+        ki.setAnimation(animation);
 		ki.setUtility(getEffectiveUtility());
 		ki.setDamageMultiplier(damage);
 		ki.setSize(size);
@@ -236,88 +270,29 @@ public class TechniqueDraft {
 
 	public CreateTechniqueC2S toPacket() {
 		float[] normalized = KiAttackData.normalizeStatsForType(type, damage, size, speed, armorPen);
-		return new CreateTechniqueC2S(resolveName(), type.name(), getEffectiveUtility().name(), normalized[0], normalized[2], normalized[1], Math.round(normalized[3]), cast, cooldown, colorInterior, colorExterior, colorOutline, secondaryType.name(), secondaryType == KiAttackData.SecondaryEffectType.NONE ? "" : affectedStat.name(), secondaryIntensity, secondaryDuration);
+		return new CreateTechniqueC2S(
+				resolveName(),
+				type.name(),
+				getEffectiveUtility().name(),
+				normalized[0],
+				normalized[2],
+				normalized[1],
+				Math.round(normalized[3]),
+				cast,
+				cooldown,
+				colorInterior,
+				colorExterior,
+				colorOutline,
+				secondaryType.name(),
+				secondaryType == KiAttackData.SecondaryEffectType.NONE ? "" : affectedStat.name(),
+				secondaryIntensity,
+				secondaryDuration, animation
+		);
 	}
 
 	static StatsData localStats() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return null;
 		return StatsProvider.get(StatsCapability.INSTANCE, mc.player).resolve().orElse(null);
-	}
-
-	public String getName() {
-		return this.name;
-	}
-
-	public KiAttackData.KiType getType() {
-		return this.type;
-	}
-
-	public KiAttackData.Utility getUtility() {
-		return this.utility;
-	}
-
-	public float getDamage() {
-		return this.damage;
-	}
-
-	public float getSize() {
-		return this.size;
-	}
-
-	public float getSpeed() {
-		return this.speed;
-	}
-
-	public int getArmorPen() {
-		return this.armorPen;
-	}
-
-	public int getCast() {
-		return this.cast;
-	}
-
-	public int getCooldown() {
-		return this.cooldown;
-	}
-
-	public float getKiCost() {
-		return this.kiCost;
-	}
-
-	public float getTpCost() {
-		return this.tpCost;
-	}
-
-	public int getColorInterior() {
-		return this.colorInterior;
-	}
-
-	public int getColorExterior() {
-		return this.colorExterior;
-	}
-
-	public int getColorOutline() {
-		return this.colorOutline;
-	}
-
-	public KiAttackData.SecondaryEffectType getSecondaryType() {
-		return this.secondaryType;
-	}
-
-	public KiAttackData.AffectedStat getAffectedStat() {
-		return this.affectedStat;
-	}
-
-	public int getSecondaryIntensity() {
-		return this.secondaryIntensity;
-	}
-
-	public int getSecondaryDuration() {
-		return this.secondaryDuration;
-	}
-
-	public void setName(final String name) {
-		this.name = name;
 	}
 }

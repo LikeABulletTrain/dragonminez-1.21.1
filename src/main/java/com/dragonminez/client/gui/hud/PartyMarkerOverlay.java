@@ -10,13 +10,13 @@ import com.dragonminez.common.stats.StatsProvider;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.gui.LayeredDraw;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,7 +52,10 @@ public class PartyMarkerOverlay {
 	private static final Map<UUID, MarkerView> VIEWS = new HashMap<>();
 
 	public static final LayeredDraw.Layer HUD_PARTY_MARKER = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	private static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {
@@ -183,7 +186,7 @@ public class PartyMarkerOverlay {
 				float distanceY = FRAME_TOP * scale * unit - 2.0f * unit - lineHeight + rise;
 				float nameY = distanceY - lineHeight - 1.0f * unit;
 				HudRender.dmzText(guiGraphics, member.name(), 0.0f, nameY, textScale, 0.5f, down ? DOWN_COLOR : NAME_COLOR, focus);
-				HudRender.dmzText(guiGraphics, Math.round(view.distance) + "m", 0.0f, distanceY, textScale, 0.5f, DISTANCE_COLOR, focus);
+				HudRender.dmzText(guiGraphics, net.minecraft.network.chat.Component.translatable("text.dragonminez.distance.metres",Math.round(view.distance)).getString(), 0.0f, distanceY, textScale, 0.5f, DISTANCE_COLOR, focus);
 			}
 		} finally {
 			HudRender.setAlphaScale(1.0f);

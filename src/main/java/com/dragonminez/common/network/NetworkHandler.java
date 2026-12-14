@@ -12,10 +12,9 @@ import com.dragonminez.compat.network.simple.SimpleChannel;
 
 public class NetworkHandler {
 
-	public static final String PROTOCOL_VERSION = "1.0";
 	public static SimpleChannel INSTANCE;
 	private static int packetId = 0;
-	private static final int NETWORK_REVISION = 1;
+	private static final int NETWORK_REVISION = 25;
 
 	private static int id() {
 		return packetId++;
@@ -303,7 +302,7 @@ public class NetworkHandler {
 		net.messageBuilder(CombatAttackRequestC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
 				.decoder(CombatAttackRequestC2S::new)
 				.encoder(CombatAttackRequestC2S::encode)
-				.consumerMainThread(CombatAttackRequestC2S::handle)
+				.consumerNetworkThread(CombatAttackRequestC2S::handle)
 				.add();
 
 		net.messageBuilder(DamageCurioC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
@@ -372,9 +371,6 @@ public class NetworkHandler {
 				.consumerMainThread(EvasionCastC2S::handle)
 				.add();
 
-		/*
-		  SERVER -> CLIENT
-		 */
 		net.messageBuilder(StatsSyncS2C.class, id(), NetworkDirection.PLAY_TO_CLIENT)
 				.decoder(StatsSyncS2C::decode)
 				.encoder(StatsSyncS2C::encode)
@@ -829,7 +825,7 @@ public class NetworkHandler {
 		net.messageBuilder(MeleeAttackStartC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
 				.decoder(MeleeAttackStartC2S::new)
 				.encoder(MeleeAttackStartC2S::encode)
-				.consumerMainThread(MeleeAttackStartC2S::handle)
+				.consumerNetworkThread(MeleeAttackStartC2S::handle)
 				.add();
 
 		net.messageBuilder(ReserveFirstHotbarSlotC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
@@ -927,6 +923,35 @@ public class NetworkHandler {
 				.encoder(StrikeCinematicS2C::encode)
 				.consumerMainThread(StrikeCinematicS2C::handle)
 				.add();
+
+        // Append feature packets after all 147 original port IDs.
+		net.messageBuilder(SetMovementLimitC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(SetMovementLimitC2S::new).encoder(SetMovementLimitC2S::encode)
+                .consumerMainThread(SetMovementLimitC2S::handle).add();
+
+		net.messageBuilder(OpenCustomNpcS2C.class,id(),NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(OpenCustomNpcS2C::new).encoder(OpenCustomNpcS2C::encode).consumerMainThread(OpenCustomNpcS2C::handle).add();
+
+		net.messageBuilder(CustomNpcShopC2S.class,id(),NetworkDirection.PLAY_TO_SERVER)
+                .decoder(CustomNpcShopC2S::new).encoder(CustomNpcShopC2S::encode).consumerMainThread(CustomNpcShopC2S::handle).add();
+
+		net.messageBuilder(RuleNoticeS2C.class,id(),NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(RuleNoticeS2C::new).encoder(RuleNoticeS2C::encode).consumerMainThread(RuleNoticeS2C::handle).add();
+
+		net.messageBuilder(KiAimC2S.class,id(),NetworkDirection.PLAY_TO_SERVER)
+                .decoder(KiAimC2S::new).encoder(KiAimC2S::encode).consumerMainThread(KiAimC2S::handle).add();
+
+		net.messageBuilder(ProjectileMotionS2C.class,id(),NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(ProjectileMotionS2C::new).encoder(ProjectileMotionS2C::encode).consumerMainThread(ProjectileMotionS2C::handle).add();
+
+		net.messageBuilder(StopPodC2S.class, id(), NetworkDirection.PLAY_TO_SERVER)
+				.decoder(StopPodC2S::new)
+				.encoder(StopPodC2S::encode)
+				.consumerMainThread(StopPodC2S::handle)
+				.add();
+
+		net.messageBuilder(OpenCreationS2C.class,id(),NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(OpenCreationS2C::new).encoder(OpenCreationS2C::encode).consumerMainThread(OpenCreationS2C::handle).add();
 	}
 
 	public static <MSG> void sendToServer(MSG message) {
@@ -934,7 +959,7 @@ public class NetworkHandler {
 	}
 
 	public static <MSG> void sendToPlayer(MSG message, ServerPlayer player) {
-		INSTANCE.sendToPlayer(message, player);
+		sendToSelf(message, player);
 		StatsDeltaSync.onSent(player, message, false);
 	}
 
@@ -953,7 +978,7 @@ public class NetworkHandler {
 					: message instanceof StatsDeltaS2C delta ? delta.forTrackers() : null;
 			if (trackerCopy != null) {
 				sendToSelf(message, player);
-				INSTANCE.sendToTrackingEntity(trackerCopy, player);
+				sendToTrackingEntity(trackerCopy, player);
 			} else {
 				INSTANCE.sendToTrackingEntityAndSelf(message, player);
 			}

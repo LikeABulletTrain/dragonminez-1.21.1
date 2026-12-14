@@ -12,7 +12,6 @@ import com.dragonminez.server.world.structure.helper.MainStructureTypes;
 import com.dragonminez.server.world.structure.placement.IncrementalStructure;
 import com.dragonminez.server.world.structure.placement.StructureSpawnPlanner;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -77,7 +76,7 @@ public final class BossStructures {
 	private BossStructures() {}
 
 	public static class TreeOfMightStructure extends Structure implements IncrementalStructure {
-		public static final MapCodec<TreeOfMightStructure> CODEC = simpleCodec(TreeOfMightStructure::new);
+		public static final com.mojang.serialization.MapCodec<TreeOfMightStructure> CODEC = simpleCodec(TreeOfMightStructure::new);
 
 		public TreeOfMightStructure(StructureSettings settings) {
 			super(settings);
@@ -1445,7 +1444,7 @@ public final class BossStructures {
 	}
 
 	public static class GeteStarStructure extends Structure implements IncrementalStructure {
-		public static final MapCodec<GeteStarStructure> CODEC = simpleCodec(GeteStarStructure::new);
+		public static final com.mojang.serialization.MapCodec<GeteStarStructure> CODEC = simpleCodec(GeteStarStructure::new);
 
 		private static final int DRAIN_SCAN_UP = 36;
 		private static final int DRAIN_SCAN_DOWN = 24;
@@ -2281,7 +2280,7 @@ public final class BossStructures {
 	}
 
 	public static class SaiyanCraterStructure extends Structure {
-		public static final MapCodec<SaiyanCraterStructure> CODEC = simpleCodec(SaiyanCraterStructure::new);
+		public static final com.mojang.serialization.MapCodec<SaiyanCraterStructure> CODEC = simpleCodec(SaiyanCraterStructure::new);
 
 		public static final int RADIUS = 10;
 		private static final int DEPTH = 5;
@@ -2512,7 +2511,7 @@ public final class BossStructures {
 	}
 
 	public static class NamekRuinsStructure extends Structure {
-		public static final MapCodec<NamekRuinsStructure> CODEC = simpleCodec(NamekRuinsStructure::new);
+		public static final com.mojang.serialization.MapCodec<NamekRuinsStructure> CODEC = simpleCodec(NamekRuinsStructure::new);
 
 		private static final List<ResourceLocation> AJISSA_HOUSES = List.of(
 				template("village_ajissa/houses/residence/ajissa_house_big"),
@@ -2823,7 +2822,7 @@ public final class BossStructures {
 	}
 
 	public static class GomahCampStructure extends Structure {
-		public static final MapCodec<GomahCampStructure> CODEC = simpleCodec(GomahCampStructure::new);
+		public static final com.mojang.serialization.MapCodec<GomahCampStructure> CODEC = simpleCodec(GomahCampStructure::new);
 
 		private static final int[][] FLOOR_BANDS = {
 				{DemonRealmGeneration.CRUST_A_BOTTOM - 1, DemonRealmGeneration.FIRST_BASE - 16},
@@ -3100,7 +3099,7 @@ public final class BossStructures {
 	}
 
 	public static class GomahCradleStructure extends Structure {
-		public static final MapCodec<GomahCradleStructure> CODEC = simpleCodec(GomahCradleStructure::new);
+		public static final com.mojang.serialization.MapCodec<GomahCradleStructure> CODEC = simpleCodec(GomahCradleStructure::new);
 
 		public GomahCradleStructure(StructureSettings settings) {
 			super(settings);

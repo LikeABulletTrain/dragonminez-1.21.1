@@ -100,10 +100,12 @@ public abstract class BaseMenuScreen extends ScaledScreen {
 	public void tick() {
 		super.tick();
 		this.tooltipScrollY = Mth.lerp(0.5f, this.tooltipScrollY, this.targetTooltipScrollY);
-		float partialTick = getMinecraft().getTimer().getGameTimeDeltaPartialTick(false);
-		if (panelSwitchState == PanelSwitchState.ENTERING && getPanelSwitchProgress(partialTick) >= 1.0f) panelSwitchState = PanelSwitchState.NONE;
+		if (panelSwitchState == PanelSwitchState.ENTERING && getPanelSwitchProgress(getMinecraft().getTimer().getGameTimeDeltaPartialTick(true)) >= 1.0f) {
+			panelSwitchState = PanelSwitchState.NONE;
+			fadingMenu = false;
+		}
 
-		if (panelSwitchState == PanelSwitchState.EXITING && getPanelSwitchProgress(partialTick) >= 1.0f && this.minecraft != null) {
+		if (panelSwitchState == PanelSwitchState.EXITING && getPanelSwitchProgress(getMinecraft().getTimer().getGameTimeDeltaPartialTick(true)) >= 1.0f && this.minecraft != null) {
 			if (closingMenu) {
 				this.minecraft.setScreen(null);
 				return;
@@ -113,7 +115,6 @@ public abstract class BaseMenuScreen extends ScaledScreen {
 			GLOBAL_SWITCHING = true;
 			this.minecraft.setScreen(pendingSwitchScreen);
 		}
-
 	}
 
 	protected void initNavigationButtons() {
@@ -335,6 +336,7 @@ public abstract class BaseMenuScreen extends ScaledScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double delta = scrollY;
 		if (panelSwitchState == PanelSwitchState.EXITING) return true;
 
 		if (Screen.hasAltDown()) {

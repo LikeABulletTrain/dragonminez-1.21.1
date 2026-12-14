@@ -29,7 +29,7 @@ public class TextUtil {
     }
 
     public static int width(Font font, String text, Style style) {
-        return font.width(Component.literal(text).withStyle(style));
+        return font.width(com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(style));
     }
 
     public static List<String> wrap(Font font, String text, int maxWidth, Style style) {
@@ -38,7 +38,7 @@ public class TextUtil {
             out.add("");
             return out;
         }
-        for (FormattedCharSequence seq : font.split(Component.literal(text).withStyle(style), maxWidth)) {
+        for (FormattedCharSequence seq : font.split(com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(style), maxWidth)) {
             StringBuilder sb = new StringBuilder();
             seq.accept((index, st, codePoint) -> {
                 sb.appendCodePoint(codePoint);
@@ -61,7 +61,7 @@ public class TextUtil {
 
     public static List<FormattedCharSequence> sequences(List<String> lines, Style style) {
         List<FormattedCharSequence> out = new ArrayList<>(lines.size());
-        for (String line : lines) out.add(Component.literal(line).setStyle(style).getVisualOrderText());
+        for (String line : lines) out.add(com.dragonminez.api.lang.ConfigTranslations.text(line).setStyle(style).getVisualOrderText());
         return out;
     }
 
@@ -102,17 +102,13 @@ public class TextUtil {
     }
 
     public static FormattedCharSequence overrideColor(FormattedCharSequence sequence, int color) {
-        return sink -> sequence.accept((index, style, codePoint) ->
-                sink.accept(index, style.withColor(net.minecraft.network.chat.TextColor.fromRgb(color)), codePoint)
-        );
+        return com.dragonminez.client.text.FormNameText.unstyled(sink -> sequence.accept((index, style, codePoint) ->
+                sink.accept(index, com.dragonminez.client.text.FormNameText.unmark(style).withColor(net.minecraft.network.chat.TextColor.fromRgb(color)), codePoint)
+        ));
     }
 
     public static void drawStringWithBorder(GuiGraphics graphics, Font font, String text, int x, int y, int textColor, int borderColor) {
-        graphics.drawString(font, text, x + 1, y, borderColor, false);
-        graphics.drawString(font, text, x - 1, y, borderColor, false);
-        graphics.drawString(font, text, x, y + 1, borderColor, false);
-        graphics.drawString(font, text, x, y - 1, borderColor, false);
-        graphics.drawString(font, text, x, y, textColor, false);
+        drawStringWithBorder(graphics,font,net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.of(text)),x,y,textColor,borderColor);
     }
 
     public static void drawStringWithBorder(GuiGraphics graphics, Font font, Component text, int x, int y, int textColor, int borderColor) {
@@ -121,6 +117,36 @@ public class TextUtil {
     }
 
     public static void drawStringWithBorder(GuiGraphics graphics, Font font, FormattedCharSequence text, int x, int y, int textColor, int borderColor) {
+        if (com.dragonminez.client.text.FormNameText.modScreen() && !(text instanceof com.dragonminez.client.text.FormNameText.Unstyled)) {
+            var marked = com.dragonminez.client.text.FormNamePalette.annotate(text);
+            if (marked != null) text = marked;
+        }
+        record Glyph(int index, net.minecraft.network.chat.Style style, int codepoint) {}
+        java.util.List<Glyph> glyphs = new java.util.ArrayList<>();
+        boolean[] named = {false};
+        text.accept((index, style, codepoint) -> {
+            glyphs.add(new Glyph(index, style, codepoint));
+            named[0] |= com.dragonminez.client.text.FormNameText.color(style) != null;
+            return true;
+        });
+        if (com.dragonminez.client.text.FormNameText.allowed() && named[0] && !(text instanceof com.dragonminez.client.text.FormNameText.Unstyled)) {
+            int cursor = x;
+            for (int start = 0; start < glyphs.size();) {
+                boolean form = com.dragonminez.client.text.FormNameText.color(glyphs.get(start).style()) != null;
+                int end = start + 1;
+                while (end < glyphs.size() && (com.dragonminez.client.text.FormNameText.color(glyphs.get(end).style()) != null) == form) end++;
+                var run = glyphs.subList(start,end);
+                FormattedCharSequence sequence = sink -> {
+                    for (var glyph : run) if (!sink.accept(glyph.index(),glyph.style(),glyph.codepoint())) return false;
+                    return true;
+                };
+                if (form) graphics.drawString(font,sequence,cursor,y,textColor,false);
+                else drawStringWithBorder(graphics,font,sequence,cursor,y,textColor,borderColor);
+                cursor += font.width(sequence);
+                start = end;
+            }
+            return;
+        }
         FormattedCharSequence borderSeq = overrideColor(text, borderColor);
         graphics.drawString(font, borderSeq, x + 1, y, borderColor, false);
         graphics.drawString(font, borderSeq, x - 1, y, borderColor, false);
@@ -186,7 +212,7 @@ public class TextUtil {
                 String raw = c.getString();
                 if (raw.contains("\n")) {
                     for (String part : raw.split("\n")) {
-                        for (FormattedCharSequence wrapped : font.split(Component.literal(part).setStyle(c.getStyle()), allowedMaxWidth)) {
+                        for (FormattedCharSequence wrapped : font.split(com.dragonminez.api.lang.ConfigTranslations.text(part).setStyle(c.getStyle()), allowedMaxWidth)) {
                             components.add(new CenteredTextComponent(wrapped));
                         }
                     }
@@ -207,7 +233,7 @@ public class TextUtil {
                 String raw = c.getString();
                 if (raw.contains("\n")) {
                     for (String part : raw.split("\n")) {
-                        for (FormattedCharSequence wrapped : font.split(Component.literal(part).setStyle(c.getStyle()), allowedMaxWidth)) {
+                        for (FormattedCharSequence wrapped : font.split(com.dragonminez.api.lang.ConfigTranslations.text(part).setStyle(c.getStyle()), allowedMaxWidth)) {
                             components.add(new CenteredTextComponent(wrapped));
                         }
                     }

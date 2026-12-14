@@ -48,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class FittedTemplatePiece extends TemplateStructurePiece {
@@ -197,7 +197,8 @@ public class FittedTemplatePiece extends TemplateStructurePiece {
 			BlockPos blockPos = StructureTemplate.transform(info.blockPos, Mirror.NONE, this.rotation, BlockPos.ZERO).offset(this.templatePosition);
 			if (SectionPos.blockToSectionCoord(blockPos.getX()) != chunk.x || SectionPos.blockToSectionCoord(blockPos.getZ()) != chunk.z) continue;
 			EntityType<?> type = EntityType.by(info.nbt).orElse(null);
-			if (type == null || !isRestorableNpc(level, type) || !entitiesLoadedAround(level, blockPos)) continue;
+			if (type == null || !isRestorableNpc(level, type)) continue;
+			if (!entitiesLoadedAround(level, blockPos)) continue;
 			String key = this.templateName + "@" + this.templatePosition.asLong() + "#" + i;
 			String npcId = info.nbt.getString("QuestNpcId");
 			AABB area = new AABB(blockPos).inflate(NPC_SEARCH_RADIUS, NPC_SEARCH_HEIGHT, NPC_SEARCH_RADIUS);
@@ -252,7 +253,9 @@ public class FittedTemplatePiece extends TemplateStructurePiece {
 		float yaw = entity.rotate(this.rotation);
 		entity.moveTo(pos.x, pos.y, pos.z, yaw, entity.getXRot());
 		entity.getPersistentData().putString(ENTITY_KEY_TAG, key);
-		if (entity instanceof Mob mob) mob.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(pos)), MobSpawnType.STRUCTURE, null);
+		if (entity instanceof Mob mob) {
+			mob.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(pos)), MobSpawnType.STRUCTURE, null);
+		}
 		level.addFreshEntityWithPassengers(entity);
 		return true;
 	}

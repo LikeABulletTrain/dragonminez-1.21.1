@@ -1,15 +1,20 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+@Getter
 public class OpenDialogueNodeS2C {
+
 	private final String npcId;
 	private final int entityId;
 	private final String nodeId;
@@ -17,7 +22,8 @@ public class OpenDialogueNodeS2C {
 	private final List<String> choiceTexts;
 	private final List<Integer> choiceIndices;
 
-	public OpenDialogueNodeS2C(String npcId, int entityId, String nodeId, String line, List<String> choiceTexts, List<Integer> choiceIndices) {
+	public OpenDialogueNodeS2C(String npcId, int entityId, String nodeId, String line,
+							   List<String> choiceTexts, List<Integer> choiceIndices) {
 		this.npcId = npcId == null ? "" : npcId;
 		this.entityId = entityId;
 		this.nodeId = nodeId == null ? "" : nodeId;
@@ -62,31 +68,8 @@ public class OpenDialogueNodeS2C {
 	}
 
 	public static void handle(OpenDialogueNodeS2C msg, Supplier<NetworkEvent.Context> ctx) {
-		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleDialogueNodePacket(msg)));
+		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+				() -> () -> ClientPacketHandler.handleDialogueNodePacket(msg)));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public String getNpcId() {
-		return this.npcId;
-	}
-
-	public int getEntityId() {
-		return this.entityId;
-	}
-
-	public String getNodeId() {
-		return this.nodeId;
-	}
-
-	public String getLine() {
-		return this.line;
-	}
-
-	public List<String> getChoiceTexts() {
-		return this.choiceTexts;
-	}
-
-	public List<Integer> getChoiceIndices() {
-		return this.choiceIndices;
 	}
 }

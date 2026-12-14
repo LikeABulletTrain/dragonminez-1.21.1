@@ -5,7 +5,6 @@ import com.dragonminez.client.gui.hud.NotificationHUD;
 import com.dragonminez.common.network.TournamentPackets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +12,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.LayeredDraw;
 
 @OnlyIn(Dist.CLIENT)
 public final class TournamentOverlay {
@@ -120,10 +121,12 @@ public final class TournamentOverlay {
 		mc.player.playSound(sound, 1.0F, pitch);
 	}
 
-	public static final LayeredDraw.Layer OVERLAY = (graphics, deltaTracker) ->
-			render(graphics, deltaTracker.getGameTimeDeltaPartialTick(false), graphics.guiWidth(), graphics.guiHeight());
+	public static final LayeredDraw.Layer OVERLAY = TournamentOverlay::render;
 
-	private static void render(GuiGraphics graphics, float partialTick, int width, int height) {
+	private static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
 		if (phase == null || !fighter || phase == TournamentPackets.PhaseS2C.Phase.NEXT_ROUND) return;
 
 		Minecraft mc = Minecraft.getInstance();
@@ -140,7 +143,7 @@ public final class TournamentOverlay {
 
 		int seconds = Math.max(1, secondsLeft());
 		switch (phase) {
-			case COUNTDOWN -> drawTitle(graphics, Component.literal(Integer.toString(seconds)), centreX, baseY, 5.0F, GOLD);
+			case COUNTDOWN -> drawTitle(graphics, com.dragonminez.api.lang.ConfigTranslations.text(Integer.toString(seconds)), centreX, baseY, 5.0F, GOLD);
 			case PREVIEW -> drawTitle(graphics, Component.translatable("tournament.dragonminez.title.preview", seconds),
 					centreX, baseY, 2.0F, GOLD);
 			default -> {

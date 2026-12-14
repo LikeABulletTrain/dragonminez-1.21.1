@@ -39,7 +39,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,6 +50,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -98,7 +99,7 @@ public class TriggerCommand {
 	};
 
 	private static final SuggestionProvider<CommandSourceStack> MOB_SUGGESTIONS = (ctx, builder) ->
-			SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.stream()
+			SharedSuggestionProvider.suggestResource(BuiltInRegistries.ENTITY_TYPE.stream().toList().stream()
 					.filter(TriggerCommand::isLivingType)
 					.map(BuiltInRegistries.ENTITY_TYPE::getKey), builder);
 
@@ -225,7 +226,7 @@ public class TriggerCommand {
 		var character = data.getCharacter();
 		float[] resourceSnapshot = data.snapshotMultiplierResources();
 		character.recordPreviousForm();
-		character.setActiveForm(group, form.getName());
+		character.forceSetActiveForm(group, form.getName());
 		data.restoreMultiplierGains(target, resourceSnapshot);
 		TransformationItemCostHelper.clearFormDurationSecondsRemaining(target);
 		TriggerFormMarker.markForm(target, group, form.getName());
@@ -292,7 +293,7 @@ public class TriggerCommand {
 		var character = data.getCharacter();
 		float[] resourceSnapshot = data.snapshotMultiplierResources();
 		character.recordPreviousStackForm();
-		character.setActiveStackForm(group, form.getName());
+		character.forceSetActiveStackForm(group, form.getName());
 		data.restoreMultiplierGains(target, resourceSnapshot);
 		TransformationItemCostHelper.clearStackFormDurationSecondsRemaining(target);
 		TriggerFormMarker.markStack(target, group, form.getName());
@@ -360,7 +361,7 @@ public class TriggerCommand {
 			return 0;
 		}
 
-		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(mobId).orElse(null);
+		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.containsKey(mobId) ? BuiltInRegistries.ENTITY_TYPE.get(mobId) : null;
 		double maxHealth = baseMaxHealth(type);
 		if (maxHealth <= 0.0) {
 			source.sendFailure(Component.translatable("command.dragonminez.trigger.racial.majin.invalid_mob", mobId.toString()));
@@ -500,15 +501,15 @@ public class TriggerCommand {
 		Component formName = character.hasActiveForm()
 				? Component.translatable(FusionForms.formTranslationKey(character.getRaceName(), character.getActiveFormGroup(), character.getActiveForm()))
 				: null;
-		if (!character.hasActiveStackForm()) return formName != null ? formName : Component.literal("base");
+		if (!character.hasActiveStackForm()) return formName != null ? formName : net.minecraft.network.chat.Component.translatable("text.dragonminez.triggercommand.cae662172f");
 
 		String stackGroup = character.getActiveStackFormGroup();
 		Component stackName = Component.empty()
 				.append(Component.translatable("race.dragonminez.stack.group." + stackGroup))
-				.append(Component.literal(" "))
+				.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.triggercommand.36a9e7f1c9"))
 				.append(Component.translatable("race.dragonminez.stack.form." + stackGroup + "." + character.getActiveStackForm()));
 		if (formName == null) return stackName;
-		return Component.empty().append(formName).append(Component.literal(" x ")).append(stackName);
+		return Component.empty().append(formName).append(net.minecraft.network.chat.Component.translatable("text.dragonminez.triggercommand.fc191eafd9")).append(stackName);
 	}
 
 	private static void finish(ServerPlayer target) {

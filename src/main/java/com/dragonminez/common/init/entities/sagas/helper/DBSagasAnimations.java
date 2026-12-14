@@ -1,10 +1,10 @@
 package com.dragonminez.common.init.entities.sagas.helper;
 
-import software.bernie.geckolib.animation.RawAnimation;
 import com.dragonminez.server.events.players.combat.StrikeCombos.BeamSwordSlashCombo;
 import com.dragonminez.server.events.players.combat.StrikeCombos.MysticBallCombo;
 import com.dragonminez.server.events.players.combat.StrikeCombos.PerfectRushCombo;
 import com.dragonminez.server.events.players.combat.StrikeCombos.SpiritBreakerCombo;
+import software.bernie.geckolib.animation.RawAnimation;
 
 public class DBSagasAnimations {
 

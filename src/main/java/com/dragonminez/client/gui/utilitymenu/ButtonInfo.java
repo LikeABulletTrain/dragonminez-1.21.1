@@ -1,10 +1,13 @@
 package com.dragonminez.client.gui.utilitymenu;
 
+import lombok.*;
 import net.minecraft.network.chat.Component;
+@Getter
 
 public class ButtonInfo {
 	protected Component line1 = Component.empty();
 	protected Component line2 = Component.empty();
+@Setter
 	protected int color = 16777215;
 	protected boolean isSelected = false;
 
@@ -25,25 +28,5 @@ public class ButtonInfo {
 
 	public boolean hasContent() {
 		return !line1.getString().isEmpty() || !line2.getString().isEmpty();
-	}
-
-	public Component getLine1() {
-		return this.line1;
-	}
-
-	public Component getLine2() {
-		return this.line2;
-	}
-
-	public int getColor() {
-		return this.color;
-	}
-
-	public boolean isSelected() {
-		return this.isSelected;
-	}
-
-	public void setColor(final int color) {
-		this.color = color;
 	}
 }

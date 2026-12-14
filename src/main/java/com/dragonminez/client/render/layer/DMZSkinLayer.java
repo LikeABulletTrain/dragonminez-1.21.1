@@ -104,7 +104,7 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		if (SkinPaintContext.picking()) {
 			ResourceLocation pick = SkinPaintContext.pickTexture();
 			if (pick != null) renderLayerWholeModel(model, poseStack, bufferSource, animatable, ModRenderTypes.skinPaintPick(pick), 1.0f, 1.0f, 1.0f, 1.0f, partialTick, packedLight, packedOverlay, 1.0f, false);
-			if (renderType != null) bufferSource.getBuffer(renderType);
+			bufferSource.getBuffer(renderType);
 			return;
 		}
 
@@ -134,10 +134,12 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		float headAlpha = player.isSpectator() ? SPECTATOR_HEAD_ALPHA : 1.0f;
 		TransformationMaskBufferSource maskBuffer = bufferSource instanceof TransformationMaskBufferSource mask ? mask : null;
 
+		boolean hideTop = com.dragonminez.client.util.ClothingTextures.hidesTop(player);
 		List<BodyLayerFadeTracker.FadingLayer> fadingLayers = new ArrayList<>();
 		SkinGathererProvider.BodyLayerSink geoConsumer = new SkinGathererProvider.BodyLayerSink() {
 			@Override
 			public void base(ResourceLocation texture, float[] color) {
+                texture = com.dragonminez.client.util.ClothingTextures.resolve(texture,hideTop);
 				RenderType baseType = alpha < 1.0f ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture);
 				renderLayerWholeModel(model, poseStack, bufferSource, animatable, baseType, color[0], color[1], color[2], 1.0f, partialTick, packedLight, packedOverlay, alpha, true);
 			}
@@ -155,6 +157,7 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 
 			@Override
 			public void overlayTranslucent(ResourceLocation texture, float[] color) {
+                texture = com.dragonminez.client.util.ClothingTextures.resolve(texture,hideTop);
 				renderLayerWholeModel(model, poseStack, bufferSource, animatable, ModRenderTypes.skinOverlayTranslucent(texture), color[0], color[1], color[2], 1.0f, partialTick, packedLight, packedOverlay, alpha, true);
 			}
 
@@ -165,6 +168,8 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 
 			@Override
 			public void saiyanTail(float[] color) {
+                if(!com.dragonminez.api.forms.FormVisuals.flag(stats,"tail",true))return;
+                color=com.dragonminez.api.forms.FormVisuals.color(stats,"tail",color);
 				if (!tailMesh.hasCapture(animatable)) {
 					SkinGathererProvider.BodyLayerSink.super.saiyanTail(color);
 					return;
@@ -179,6 +184,7 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		SkinGathererProvider.BodyLayerSink overlayConsumer = new SkinGathererProvider.BodyLayerSink() {
 			@Override
 			public void base(ResourceLocation texture, float[] color) {
+                texture = com.dragonminez.client.util.ClothingTextures.resolve(texture,hideTop);
 				RenderType overlayType = alpha < 1.0f ? ModRenderTypes.skinOverlayTranslucent(texture) : ModRenderTypes.skinOverlayCutout(texture);
 				renderLayerWholeModel(model, poseStack, bufferSource, animatable, overlayType, color[0], color[1], color[2], 1.0f, partialTick, packedLight, packedOverlay, alpha, true);
 			}
@@ -190,11 +196,17 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		};
 
 		SkinGathererProvider.INSTANCE.gatherBodyLayers(player, stats, partialTick, geoConsumer);
+        var customFur=com.dragonminez.api.forms.FormVisuals.resolve(stats).get("fur");
+        if(customFur!=null && customFur.isJsonPrimitive() && !customFur.getAsBoolean())ssj4=null;
 		if (ssj4 != null) {
 			ResourceLocation furTex = getSafeTexture(SkinGathererProvider.getCachedTexture("textures/entity/races/humansaiyan/" + ssj4.key() + "_layer1.png"));
-			fadingLayers.add(new BodyLayerFadeTracker.FadingLayer(SSJ4_FUR_LAYER, furTex, ssj4.color(), ssj4.target()));
+			if(customFur!=null && customFur.isJsonObject() && customFur.getAsJsonObject().has("texture")) {
+                var customTexture=com.dragonminez.client.util.FormTextures.resolve(customFur.getAsJsonObject().get("texture").getAsString());
+                if(customTexture!=null)furTex=customTexture;
+            }
+            fadingLayers.add(new BodyLayerFadeTracker.FadingLayer(SSJ4_FUR_LAYER, furTex, ssj4.color(), ssj4.target()));
 			BodyLayerFadeTracker.FadingLayer furShadow = ssj4FurShadowLayer(ssj4);
-			if (furShadow != null) fadingLayers.add(furShadow);
+			if (furShadow != null && !(customFur!=null && customFur.isJsonObject() && customFur.getAsJsonObject().has("texture"))) fadingLayers.add(furShadow);
 		}
 		SkinGathererProvider.INSTANCE.gatherAndroidLayers(player, stats, partialTick, geoConsumer);
 		if (maskBuffer != null) maskBuffer.setMaskCaptureBlocked(true);
@@ -217,11 +229,7 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		renderPaintHighlight(model, poseStack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
 		if (maskBuffer != null) maskBuffer.setMaskCaptureEnabled(true);
 
-		// Restore the caller's active buffer after we switched RenderTypes mid-layer.
-		// GeckoLib can pass a null renderType; Iris' FullyBufferedMultiBufferSource NPEs on that.
-		if (renderType != null) {
-			bufferSource.getBuffer(renderType);
-		}
+		bufferSource.getBuffer(renderType);
 	}
 
 	private float[] getTopAuraColor(StatsData stats) {
@@ -411,15 +419,18 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		String race = character.getRaceName().toLowerCase();
 		int humanEye = character.getEyesType() - TextureCounter.getRaceEyeCount(race);
 		if (humanEye < 0) {
-			renderRaceEyes(model, poseStack, animatable, bufferSource, race, character.getEyesType(), sclera, eye1, eye2, hair, pt, pl, po, alpha);
+			renderRaceEyes(model, poseStack, animatable, bufferSource, character, race, character.getEyesType(), sclera, eye1, eye2, hair, pt, pl, po, alpha);
 		} else {
 			renderHumanEyes(model, poseStack, animatable, bufferSource, character, humanEye, sclera, eye1, eye2, hair, skinBase, pt, pl, po, alpha);
 
 			String ssj4Eyes = folder + "ssj4_eyes_" + humanEye + ".png";
-			if (isMajin) {
-				renderColoredLayer(model, poseStack, animatable, bufferSource, ssj4Eyes, ColorUtils.hexToRgb("#292929"), pt, pl, po, alpha);
-			} else if (this.currentSsj4Alpha > 0.001f && this.currentSsj4Color != null) {
-				renderFadingColoredLayer(model, poseStack, animatable, bufferSource, ssj4Eyes, this.currentSsj4Color, pt, pl, po, alpha * this.currentSsj4Alpha);
+            var eyeStats=StatsProvider.get(StatsCapability.INSTANCE,animatable).orElse(null);
+            float[] eyeLine=com.dragonminez.api.forms.FormVisuals.color(eyeStats,"eyes",this.currentSsj4Color);
+            if(!com.dragonminez.api.forms.FormVisuals.flag(eyeStats,"eyes",true))eyeLine=null;
+			if (isMajin && com.dragonminez.api.forms.FormVisuals.flag(eyeStats,"eyes",true)) {
+				renderColoredLayer(model, poseStack, animatable, bufferSource, ssj4Eyes, com.dragonminez.api.forms.FormVisuals.color(eyeStats,"eyes",ColorUtils.hexToRgb("#292929")), pt, pl, po, alpha);
+			} else if (this.currentSsj4Alpha > 0.001f && eyeLine != null) {
+				renderFadingColoredLayer(model, poseStack, animatable, bufferSource, ssj4Eyes, eyeLine, pt, pl, po, alpha * this.currentSsj4Alpha);
 			}
 		}
 
@@ -436,26 +447,34 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
         renderFeatureShadow(model, poseStack, animatable, bufferSource, folder + "humansaiyan_mouth_" + character.getMouthType() + ".png", skin, pt, pl, po, alpha);
 	}
 
+    private static boolean browless(Character character) {
+        return browless(character.getActiveFormData()) || browless(character.getActiveStackFormData());
+    }
+
+    private static boolean browless(FormConfig.FormData form) {
+        return form != null && !Boolean.TRUE.equals(form.getEditHair()) && "ssj3".equalsIgnoreCase(form.getHairType());
+    }
+
 	private void renderHumanEyes(BakedGeoModel model, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, Character character, int eyeType, float[] sclera, float[] eye1, float[] eye2, float[] brow, float[] ssj3Brow, float pt, int pl, int po, float alpha) {
+        boolean isSsj3 = browless(character);
 		String eyeBase = HUMAN_FACE_FOLDER + "humansaiyan_eye_" + eyeType;
 		String fallback = HUMAN_FACE_FOLDER + "humansaiyan_eye_0";
 
 		renderColoredLayer(model, poseStack, animatable, bufferSource, getSafeTexture(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, eyeBase + "_0.png"), ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, fallback + "_0.png")).getPath(), sclera, pt, pl, po, alpha);
 		renderColoredLayer(model, poseStack, animatable, bufferSource, getSafeTexture(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, eyeBase + "_1.png"), ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, fallback + "_1.png")).getPath(), eye1, pt, pl, po, alpha);
 		renderColoredLayer(model, poseStack, animatable, bufferSource, getSafeTexture(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, eyeBase + "_2.png"), ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, fallback + "_2.png")).getPath(), eye2, pt, pl, po, alpha);
-		renderColoredLayer(model, poseStack, animatable, bufferSource, getSafeTexture(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, eyeBase + "_3.png"), ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, fallback + "_3.png")).getPath(), brow, pt, pl, po, alpha);
+        if (!isSsj3) renderColoredLayer(model, poseStack, animatable, bufferSource, getSafeTexture(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, eyeBase + "_3.png"), ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, fallback + "_3.png")).getPath(), brow, pt, pl, po, alpha);
 
-		boolean isSsj3 = (character.hasActiveStackForm() && character.getActiveStackFormData() != null && character.getActiveStackFormData().getHairType().equalsIgnoreCase("ssj3")) ||
-				(character.hasActiveForm() && character.getActiveFormData() != null && character.getActiveFormData().getHairType().equalsIgnoreCase("ssj3"));
+
 		if (isSsj3) renderColoredLayer(model, poseStack, animatable, bufferSource, HUMAN_FACE_FOLDER + "ssj3eyebrows_eye_" + eyeType + ".png", ssj3Brow, pt, pl, po, alpha);
 	}
 
-	private void renderRaceEyes(BakedGeoModel model, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, String race, int eyeType, float[] sclera, float[] eye1, float[] eye2, float[] brow, float pt, int pl, int po, float alpha) {
+	private void renderRaceEyes(BakedGeoModel model, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, Character character, String race, int eyeType, float[] sclera, float[] eye1, float[] eye2, float[] brow, float pt, int pl, int po, float alpha) {
 		String eyeBase = "textures/entity/races/" + race + "/faces/" + race + "_eye_" + eyeType;
 		renderColoredLayer(model, poseStack, animatable, bufferSource, eyeBase + "_0.png", sclera, pt, pl, po, alpha);
 		renderColoredLayer(model, poseStack, animatable, bufferSource, eyeBase + "_1.png", eye1, pt, pl, po, alpha);
 		renderColoredLayer(model, poseStack, animatable, bufferSource, eyeBase + "_2.png", eye2, pt, pl, po, alpha);
-		renderColoredLayer(model, poseStack, animatable, bufferSource, eyeBase + "_3.png", brow, pt, pl, po, alpha);
+        if (!browless(character)) renderColoredLayer(model, poseStack, animatable, bufferSource, eyeBase + "_3.png", brow, pt, pl, po, alpha);
 	}
 
 	private boolean renderBorrowedHumanEyes(BakedGeoModel model, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, Character character, float[] eye1, float[] eye2, float[] hair, float[] faceColor, float pt, int pl, int po, float alpha) {
@@ -647,7 +666,7 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		ResourceLocation scleraMask = SkinPixelTextures.eyeMask(player, pixels, SkinPixels.MARK_SCLERA);
 		ResourceLocation irisMask = SkinPixelTextures.irisMask(player, pixels, false);
 		ResourceLocation iris2Mask = SkinPixelTextures.irisMask(player, pixels, true);
-		ResourceLocation browMask = SkinPixelTextures.eyeMask(player, pixels, SkinPixels.MARK_BROW);
+        ResourceLocation browMask = browless(character) ? null : SkinPixelTextures.eyeMask(player, pixels, SkinPixels.MARK_BROW);
 		if (scleraMask == null && irisMask == null && iris2Mask == null && browMask == null) return;
 		float[] iris = applyColorTint(FormVisualTransition.color(stats, character.getRgbEye1Color(), FormConfig.FormData::getRgbEye1Color), stats);
 		float[] iris2 = applyColorTint(FormVisualTransition.color(stats, character.getRgbEye2Color(), FormConfig.FormData::getRgbEye2Color), stats);
@@ -740,7 +759,12 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		boolean currentSsj4 = isSsj4Model(currentModel);
 		boolean chargeSsj4 = isSsj4Model(chargeModel);
 		boolean revertSsj4 = isSsj4Model(revertModel);
-		if (!currentSsj4 && !chargeSsj4 && !revertSsj4) return null;
+		if (!currentSsj4 && !chargeSsj4 && !revertSsj4) {
+            var fur=com.dragonminez.api.forms.FormVisuals.resolve(stats).get("fur");
+            if(fur==null||!fur.isJsonObject()||!fur.getAsJsonObject().has("texture"))return null;
+            var config=fur.getAsJsonObject();if(com.dragonminez.client.util.FormTextures.resolve(config.get("texture").getAsString())==null)return null;
+            return new Ssj4Overlay("",config.has("color")?com.dragonminez.api.forms.FormVisuals.rgb(config.get("color").getAsString()):WHITE,1);
+        }
 
 		float target = currentSsj4 ? 1.0f : 0.0f;
 		if (charge != null) target = Mth.lerp(charge.factor(), target, chargeSsj4 ? 1.0f : 0.0f);
@@ -755,7 +779,10 @@ public class DMZSkinLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		float[] color = hairFur
 				? FormVisualTransition.color(stats, character.getRgbHairColor(), HelmetFormLook.hair(stats))
 				: FormVisualTransition.color(stats, character.getRgbBodyColor2(), FormConfig.FormData::getRgbBodyColor2);
-		return new Ssj4Overlay(key, color, target);
+		var fur=com.dragonminez.api.forms.FormVisuals.resolve(stats).get("fur");
+        if(fur!=null && fur.isJsonObject() && fur.getAsJsonObject().has("color"))color=com.dragonminez.api.forms.FormVisuals.rgb(fur.getAsJsonObject().get("color").getAsString());
+        if(fur!=null && fur.isJsonPrimitive() && !fur.getAsBoolean())target=0;
+        return new Ssj4Overlay(key, color, target);
 	}
 
 	private static FormConfig.FormData modelForm(FormTransition.Look look) {

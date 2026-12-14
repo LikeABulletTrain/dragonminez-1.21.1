@@ -33,6 +33,7 @@ public final class CameraProjectionCapture {
 	@SubscribeEvent
 	public static void onRenderLevelStage(RenderLevelStageEvent event) {
 		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+		if (com.dragonminez.client.render.util.IrisCompat.isRenderingShadowPass()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
 			reset();

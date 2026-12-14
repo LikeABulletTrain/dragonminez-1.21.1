@@ -5,10 +5,10 @@ import com.dragonminez.client.gui.hud.layout.HudLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.client.gui.LayeredDraw;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,7 +63,10 @@ public final class NotificationHUD {
 	private static long sequence;
 
 	public static final LayeredDraw.Layer HUD_NOTIFICATIONS = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	private NotificationHUD() {

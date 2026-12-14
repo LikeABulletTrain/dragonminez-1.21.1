@@ -1,6 +1,8 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+@Getter
 
 public class SkillObjective extends QuestObjective {
 	private final String skill;
@@ -19,13 +21,5 @@ public class SkillObjective extends QuestObjective {
 			return isCompleted();
 		}
 		return false;
-	}
-
-	public String getSkill() {
-		return this.skill;
-	}
-
-	public int getLevel() {
-		return this.level;
 	}
 }

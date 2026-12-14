@@ -28,8 +28,8 @@ public class CC576Entity extends VehicleEntity {
 			.exhaust(JET, 31.0D, 46.0D, 109.5D)
 			.exhaust(JET, -11.0D, 46.0D, 109.5D)
 			.tilt(14.0F, 8.0F, 4.0F, 1.4D)
-			.engine(() -> MainSounds.VEHICLE_CC576_ENGINE.get(), 0.3F, 1.0F, 0.7F, 1.2F)
-			.boardSound(() -> MainSounds.VEHICLE_DOOR.get())
+			.engine(MainSounds.VEHICLE_CC576_ENGINE, 0.3F, 1.0F, 0.7F, 1.2F)
+			.boardSound(MainSounds.VEHICLE_DOOR)
 			.dismountBeside()
 			.cameraDistance(6.0D)
 			.build();

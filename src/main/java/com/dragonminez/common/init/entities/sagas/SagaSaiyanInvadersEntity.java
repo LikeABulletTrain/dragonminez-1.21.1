@@ -41,9 +41,9 @@ public final class SagaSaiyanInvadersEntity {
 	private static final int[] SKIN_TONES = {0xFFD3C9, 0xF4C7AE, 0xE8B593, 0xD9A07B, 0xC48A64};
 	private static final int[] HAIR_TONES = {0x222629, 0x1C1F24, 0x26222A, 0x201C1F, 0x2A2628, 0x191C21};
 
-	private static final List<Map<ArmorItem.Type, DeferredHolder<Item, ? extends Item>>> ARMOR_SETS = List.of(
+	private static final List<Map<ArmorItem.Type, DeferredHolder<net.minecraft.world.item.Item, ? extends Item>>> ARMOR_SETS = List.of(
 			MainItems.VEGETA_SAIYAN_ARMOR, MainItems.RADITZ_ARMOR, MainItems.TURLES_ARMOR, MainItems.BARDOCK_DBZ_ARMOR);
-	private static final List<DeferredHolder<Item, ? extends Item>> SCOUTERS = List.of(
+	private static final List<DeferredHolder<net.minecraft.world.item.Item, ? extends Item>> SCOUTERS = List.of(
 			MainItems.GREEN_SCOUTER, MainItems.RED_SCOUTER, MainItems.BLUE_SCOUTER, MainItems.PURPLE_SCOUTER);
 
 	private SagaSaiyanInvadersEntity() {}
@@ -83,7 +83,7 @@ public final class SagaSaiyanInvadersEntity {
 		}
 
 		public ItemStack armorPiece(ArmorItem.Type type) {
-			DeferredHolder<Item, ? extends Item> item = ARMOR_SETS.get(Math.floorMod(this.armor, ARMOR_SETS.size())).get(type);
+			DeferredHolder<net.minecraft.world.item.Item, ? extends Item> item = ARMOR_SETS.get(Math.floorMod(this.armor, ARMOR_SETS.size())).get(type);
 			return item != null ? new ItemStack(item.get()) : ItemStack.EMPTY;
 		}
 
@@ -180,7 +180,7 @@ public final class SagaSaiyanInvadersEntity {
 		}
 
 		@Override
-		protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 			super.defineSynchedData(builder);
 			builder.define(LOOK, new CompoundTag());
 			builder.define(ACTION, ACTION_NONE);
@@ -408,7 +408,7 @@ public final class SagaSaiyanInvadersEntity {
 		}
 
 		@Override
-		protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 			super.defineSynchedData(builder);
 			builder.define(LOOK, new CompoundTag());
 		}

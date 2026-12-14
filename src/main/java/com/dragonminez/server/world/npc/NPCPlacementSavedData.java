@@ -18,7 +18,7 @@ public class NPCPlacementSavedData extends SavedData {
 	private final Map<String, UUID> placements = new HashMap<>();
 
 	public static NPCPlacementSavedData get(ServerLevel level) {
-		return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(NPCPlacementSavedData::new, NPCPlacementSavedData::load), DATA_NAME);
+		return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(NPCPlacementSavedData::new, (tag, registries) -> NPCPlacementSavedData.load(tag, registries)), DATA_NAME);
 	}
 
 	public boolean hasPlacement(String placementId) {

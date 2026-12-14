@@ -9,9 +9,9 @@ import com.dragonminez.server.util.BabaReviveService;
 import com.dragonminez.server.world.dimension.OtherworldDimension;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.client.gui.LayeredDraw;
 
 public class BabaReturnTimerHUD {
 	public static final float WIDTH = 112.0f;
@@ -42,7 +42,10 @@ public class BabaReturnTimerHUD {
 	private static int lastTagColor = LOW_MULTIPLIER_COLOR;
 
 	public static final LayeredDraw.Layer HUD_BABA_RETURN = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {

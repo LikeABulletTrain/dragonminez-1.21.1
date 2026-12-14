@@ -1,10 +1,15 @@
 package com.dragonminez.common.util.types.items;
 
+import lombok.*;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.common.util.gson.PotionEffectListTypeAdapter;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.annotations.JsonAdapter;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import com.google.gson.GsonBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,15 +19,30 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
+/**
+ * A potion: a base potion id, custom effects, or both.
+ *
+ * <p>Subclassed by the splash, lingering and tipped-arrow variants. The potion NBT
+ * ({@code Potion} and {@code custom_potion_effects}) is written for any item, not only a
+ * {@code PotionItem}: {@code Items.TIPPED_ARROW} is a {@code TippedArrowItem extends
+ * ArrowItem} and reads the same tags.
+ */
+@Getter
+@Setter
+@NoArgsConstructor
 public class PotionDTO extends GenericItemDTO {
+
 	public static final String ITEM_TYPE = "potion";
-	private static final ResourceLocation POTION_ITEM_ID = ResourceLocation.withDefaultNamespace("potion");
+	private static final ResourceLocation POTION_ITEM_ID = ResourceLocation.fromNamespaceAndPath("minecraft", "potion");
+
 	protected ResourceLocation potion;
+
 	@JsonAdapter(PotionEffectListTypeAdapter.class)
 	protected List<PotionEffectDTO> mobEffects = new ArrayList<>();
 
@@ -30,7 +50,8 @@ public class PotionDTO extends GenericItemDTO {
 		this(ITEM_TYPE, POTION_ITEM_ID, 1, potion, mobEffects);
 	}
 
-	protected PotionDTO(String itemType, ResourceLocation itemId, int count, ResourceLocation potion, List<PotionEffectDTO> mobEffects) {
+	protected PotionDTO(String itemType, ResourceLocation itemId, int count, ResourceLocation potion,
+			List<PotionEffectDTO> mobEffects) {
 		super(itemType, itemId, count);
 		this.potion = potion;
 		this.mobEffects = mobEffects;
@@ -39,10 +60,12 @@ public class PotionDTO extends GenericItemDTO {
 	@Override
 	public void validate() {
 		super.validate();
-		if (this.mobEffects == null) return;
+		if (this.mobEffects == null) {
+			return;
+		}
 		for (PotionEffectDTO effect : this.mobEffects) {
 			if (effect == null) {
-				throw new JsonSyntaxException(errorPrefix() + " \'mobEffects\' contains a null entry.");
+				throw new JsonSyntaxException(errorPrefix() + " 'mobEffects' contains a null entry.");
 			}
 			effect.validate(errorPrefix());
 		}
@@ -50,57 +73,55 @@ public class PotionDTO extends GenericItemDTO {
 
 	@Override
 	public ItemStack getItemStack() {
-		ItemStack stack = super.getItemStack();
-		if (!stack.isEmpty()) applyPotionData(stack);
-		return stack;
+		ItemStack itemStack = super.getItemStack();
+		if (itemStack.isEmpty()) {
+			return itemStack;
+		}
+		applyPotionData(itemStack);
+		return itemStack;
 	}
 
-	@Override
-	public ItemStack getItemStack(net.minecraft.core.RegistryAccess registryAccess) {
-		return getItemStack();
-	}
-
-	private void applyPotionData(ItemStack stack) {
-		Holder<Potion> potionHolder = Potions.WATER;
+	protected void applyPotionData(ItemStack itemStack) {
 		if (this.potion != null) {
-			Holder<Potion> registered = BuiltInRegistries.POTION.getHolder(this.potion).orElse(null);
-			if (registered != null) {
-				potionHolder = registered;
+			Potion resolved = BuiltInRegistries.POTION.get(this.potion);
+			if (resolved == null) {
+				LogUtil.warn(Env.COMMON, "Unknown potion '{}' on item '{}', skipping.", this.potion, this.itemId);
 			} else {
-				LogUtil.warn(Env.COMMON, "Unknown potion \'{}\' on item \'{}\', using water.", this.potion, this.itemId);
+				itemStack.set(DataComponents.POTION_CONTENTS, new PotionContents(BuiltInRegistries.POTION.wrapAsHolder(resolved)));
 			}
 		}
-		List<MobEffectInstance> customEffects = new ArrayList<>();
-		if (this.mobEffects != null) {
-			for (PotionEffectDTO effect : this.mobEffects) {
-				if (effect == null || effect.getEffect() == null) continue;
-				Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.getHolder(effect.getEffect()).orElse(null);
-				if (holder == null) {
-					LogUtil.warn(Env.COMMON, "Unknown mob effect \'{}\' on item \'{}\', skipping.", effect.getEffect(), this.itemId);
-					continue;
-				}
-				customEffects.add(new MobEffectInstance(holder, effect.getDuration() == null ? 1 : effect.getDuration(), effect.getAmplifier() == null ? 0 : effect.getAmplifier(), Boolean.TRUE.equals(effect.getAmbient()), !Boolean.FALSE.equals(effect.getVisible()), !Boolean.FALSE.equals(effect.getShowIcon())));
-			}
+
+		List<MobEffectInstance> custom = resolveMobEffects();
+		if (!custom.isEmpty()) {
+			itemStack.update(DataComponents.POTION_CONTENTS, PotionContents.EMPTY, contents -> new PotionContents(contents.potion(), contents.customColor(), custom));
 		}
-		stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.of(potionHolder), Optional.empty(), customEffects));
 	}
 
-	public ResourceLocation getPotion() {
-		return this.potion;
-	}
-
-	public List<PotionEffectDTO> getMobEffects() {
-		return this.mobEffects;
-	}
-
-	public void setPotion(final ResourceLocation potion) {
-		this.potion = potion;
-	}
-
-	public void setMobEffects(final List<PotionEffectDTO> mobEffects) {
-		this.mobEffects = mobEffects;
-	}
-
-	public PotionDTO() {
+	/** Resolves what it can; unknown effects are logged and skipped, not fatal. */
+	protected final List<MobEffectInstance> resolveMobEffects() {
+		List<MobEffectInstance> resolved = new ArrayList<>();
+		if (this.mobEffects == null) {
+			return resolved;
+		}
+		for (PotionEffectDTO entry : this.mobEffects) {
+			if (entry == null || entry.getEffect() == null) {
+				continue;
+			}
+			MobEffect effect = BuiltInRegistries.MOB_EFFECT.get(entry.getEffect());
+			if (effect == null) {
+				LogUtil.warn(Env.COMMON, "Unknown mob effect '{}' on item '{}', skipping.",
+						entry.getEffect(), this.itemId);
+				continue;
+			}
+			resolved.add(new MobEffectInstance(
+					BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect),
+					entry.getDuration() == null ? 1 : entry.getDuration(),
+					entry.getAmplifier() == null ? 0 : entry.getAmplifier(),
+					Boolean.TRUE.equals(entry.getAmbient()),
+					!Boolean.FALSE.equals(entry.getVisible()),
+					!Boolean.FALSE.equals(entry.getShowIcon())
+			));
+		}
+		return resolved;
 	}
 }

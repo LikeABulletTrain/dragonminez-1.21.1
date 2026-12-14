@@ -3,8 +3,6 @@ package com.dragonminez.client.render.layer;
 import com.dragonminez.client.render.effects.CandyEffect;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.compat.CosmeticArmorCompat;
-import com.dragonminez.client.render.compat.AeroCamSyncCompat;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
 import com.dragonminez.client.render.firstperson.dto.FirstPersonManager;
 import com.dragonminez.client.render.HeadPortraitRenderer;
 import com.dragonminez.client.render.hair.HairColliders;
@@ -35,10 +33,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -79,14 +78,13 @@ public class DMZHairLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		super(renderer);
 	}
 
-	@Override
 	public void renderForBone(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
 		String name = bone.getName();
 		if ("head".equals(name)) {
 			headBonePose.set(poseStack.last().pose());
 			headBounds = HairColliders.boundsOf(bone);
 			poseStack.pushPose();
-			RenderUtil.translateToPivotPoint(poseStack, bone);
+			software.bernie.geckolib.util.RenderUtil.translateToPivotPoint(poseStack, bone);
 			headPose.set(poseStack.last().pose());
 			headNormal.set(poseStack.last().normal());
 			poseStack.popPose();
@@ -99,7 +97,6 @@ public class DMZHairLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		}
 	}
 
-	@Override
 	public void render(PoseStack poseStack, T animatable, BakedGeoModel bakedModel, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
 		if (!HairRenderCapture.isCurrent(animatable, headSequence)) return;
 		headSequence = -1;
@@ -120,9 +117,11 @@ public class DMZHairLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 		if (!shouldRenderHair(animatable)) return false;
 		if (!SkinPaintContext.showHair()) return false;
 		StatsData stats = StatsProvider.get(StatsCapability.INSTANCE, animatable).orElse(null);
-		if (stats == null) return false;
+		if (stats == null || !com.dragonminez.api.forms.FormVisuals.flag(stats,"hair",true)) return false;
 		Character character = stats.getCharacter();
-		if (!character.rendersHair()) return false;
+		boolean formHair=character.getActiveFormData()!=null && Boolean.TRUE.equals(character.getActiveFormData().getEditHair());
+        boolean stackHair=character.getActiveStackFormData()!=null && Boolean.TRUE.equals(character.getActiveStackFormData().getEditHair());
+        if (!character.rendersHair() && !formHair && !stackHair) return false;
 		preparedStats = stats;
 		HairRenderContext.Preview preview = editorPreview(animatable);
 		if (preview == null) resolver.resolve(animatable, stats, resolved);
@@ -222,23 +221,16 @@ public class DMZHairLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
 
 	private boolean shouldRenderHair(T animatable) {
 		if (animatable.isInvisible() && !animatable.isSpectator()) return false;
-		if (CandyEffect.isCandy(animatable) || animatable.hasEffect(MainEffects.CANDY)) return false;
+		if (CandyEffect.isCandy(animatable)) return false;
 		if (HeadPortraitRenderer.isActive()) return true;
-		Minecraft minecraft = Minecraft.getInstance();
-		if (animatable == minecraft.player
-				&& FirstPersonManager.shouldRenderFirstPerson(animatable)
-				&& !EntityPreviewRenderContext.isRendering()) return false;
-		if (FirstPersonManager.shouldRenderFirstPerson(animatable)
-				&& !AeroCamSyncCompat.isLoaded()
-				&& !EntityPreviewRenderContext.isRendering()) return false;
+		if (FirstPersonManager.shouldRenderFirstPerson(animatable)) return false;
 
 		ItemStack headItem = resolveHeadArmorStack(animatable);
 		if (!headItem.isEmpty()) {
 			ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(headItem.getItem());
 			if (itemId != null) {
 				List<String> allowedHelmets = ConfigManager.getServerConfig().getGameplay().getHelmetsThatKeepHair();
-				boolean createGoggles = itemId.getNamespace().equals("create") && itemId.getPath().equals("goggles");
-				if (!createGoggles && !allowedHelmets.contains(itemId.toString())) return false;
+				if (!allowedHelmets.contains(itemId.toString())) return false;
 			}
 		}
 		return true;

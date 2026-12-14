@@ -1,6 +1,10 @@
 package com.dragonminez.common.util.types.items;
 
+import lombok.*;
 import com.google.gson.JsonSyntaxException;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -9,7 +13,11 @@ import net.minecraft.resources.ResourceLocation;
  * <p>{@link #fromLegacyEntry} reads the older map form, where an effect was a single
  * number meaning its duration.
  */
+@Getter
+@Setter
+@NoArgsConstructor
 public class PotionEffectDTO {
+
 	private ResourceLocation effect;
 	private Integer duration = 1;
 	private Integer amplifier = 0;
@@ -23,77 +31,26 @@ public class PotionEffectDTO {
 		this.amplifier = amplifier;
 	}
 
-	/**
-	 * Reads a legacy {@code {"<effect id>": <duration>}} entry.
-	 */
+	/** Reads a legacy {@code {"<effect id>": <duration>}} entry. */
 	public static PotionEffectDTO fromLegacyEntry(String effectId, int duration) {
 		ResourceLocation parsed = ResourceLocation.tryParse(effectId);
 		if (parsed == null) {
-			throw new JsonSyntaxException("Invalid mob effect id: \'" + effectId + "\'");
+			throw new JsonSyntaxException("Invalid mob effect id: '" + effectId + "'");
 		}
 		return new PotionEffectDTO(parsed, duration, 0);
 	}
 
 	public void validate(String errorPrefix) {
 		if (this.effect == null) {
-			throw new JsonSyntaxException(errorPrefix + " a mob effect entry has no \'effect\' id.");
+			throw new JsonSyntaxException(errorPrefix + " a mob effect entry has no 'effect' id.");
 		}
 		if (this.duration == null || this.duration < 1) {
-			throw new JsonSyntaxException(errorPrefix + " mob effect \'" + this.effect + "\' has an invalid duration: " + this.duration + ".");
+			throw new JsonSyntaxException(
+					errorPrefix + " mob effect '" + this.effect + "' has an invalid duration: " + this.duration + ".");
 		}
 		if (this.amplifier == null || this.amplifier < 0) {
-			throw new JsonSyntaxException(errorPrefix + " mob effect \'" + this.effect + "\' has an invalid amplifier: " + this.amplifier + ".");
+			throw new JsonSyntaxException(
+					errorPrefix + " mob effect '" + this.effect + "' has an invalid amplifier: " + this.amplifier + ".");
 		}
-	}
-
-	public ResourceLocation getEffect() {
-		return this.effect;
-	}
-
-	public Integer getDuration() {
-		return this.duration;
-	}
-
-	public Integer getAmplifier() {
-		return this.amplifier;
-	}
-
-	public Boolean getAmbient() {
-		return this.ambient;
-	}
-
-	public Boolean getVisible() {
-		return this.visible;
-	}
-
-	public Boolean getShowIcon() {
-		return this.showIcon;
-	}
-
-	public void setEffect(final ResourceLocation effect) {
-		this.effect = effect;
-	}
-
-	public void setDuration(final Integer duration) {
-		this.duration = duration;
-	}
-
-	public void setAmplifier(final Integer amplifier) {
-		this.amplifier = amplifier;
-	}
-
-	public void setAmbient(final Boolean ambient) {
-		this.ambient = ambient;
-	}
-
-	public void setVisible(final Boolean visible) {
-		this.visible = visible;
-	}
-
-	public void setShowIcon(final Boolean showIcon) {
-		this.showIcon = showIcon;
-	}
-
-	public PotionEffectDTO() {
 	}
 }

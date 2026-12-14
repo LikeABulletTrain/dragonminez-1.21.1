@@ -6,7 +6,6 @@ import com.dragonminez.Reference;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
@@ -212,9 +211,7 @@ public final class LiveTranslationManager {
 					bytes = stream.readAllBytes();
 				}
 			}
-			JsonObject translation = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
-			fixColors(translation);
-			bytes = GSON.toJson(translation).getBytes(StandardCharsets.UTF_8);
+			JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 
 			CacheMeta updated = new CacheMeta();
 			updated.commitSha = commit != null ? commit.sha() : null;
@@ -246,9 +243,7 @@ public final class LiveTranslationManager {
 
 		try {
 			byte[] bytes = Files.readAllBytes(path);
-			JsonObject translation = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
-			fixColors(translation);
-			bytes = GSON.toJson(translation).getBytes(StandardCharsets.UTF_8);
+			JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 			loaded.put(file, bytes);
 		} catch (Exception e) {
 			LogUtil.warn(Env.CLIENT, "[DMZ-TRANSLATIONS] Discarding unreadable cached translation for " + file + ": " + e.getMessage());
@@ -292,17 +287,5 @@ public final class LiveTranslationManager {
 
 	private static String remotePath(String file) {
 		return REMOTE_FOLDER + "/" + file + ".json";
-	}
-
-	private static void fixColors(JsonObject json) {
-		for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
-			JsonElement element = entry.getValue();
-			if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
-				String text = element.getAsString();
-				if (text.contains("&")) json.addProperty(entry.getKey(), text.replace("&", "\u00a7"));
-			} else if (element.isJsonObject()) {
-				fixColors(element.getAsJsonObject());
-			}
-		}
 	}
 }

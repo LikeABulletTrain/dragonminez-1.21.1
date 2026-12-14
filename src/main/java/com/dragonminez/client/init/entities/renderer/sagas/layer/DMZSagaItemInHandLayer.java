@@ -58,7 +58,7 @@ public class DMZSagaItemInHandLayer<T extends DBSagasEntity> extends GeoRenderLa
                 packedOverlay,
                 animatable.getId()
         );
-		if (renderType != null) bufferSource.getBuffer(renderType);
+        bufferSource.getBuffer(renderType);
 
         poseStack.popPose();
     }

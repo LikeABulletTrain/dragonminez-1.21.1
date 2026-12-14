@@ -1,0 +1,188 @@
+{
+  "dragon": "porunga_daima",
+  "wishes": [
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.senzu.desc",
+      "id": "dragonminez:porunga_daima/senzu",
+      "items": [
+        {
+          "count": 32,
+          "itemId": "dragonminez:senzu_bean",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.senzu.name"
+    },
+    {
+      "type": "attributes",
+      "amount": 75,
+      "description": "wish.porunga.attributes.desc",
+      "id": "dragonminez:porunga_daima/attributes",
+      "name": "wish.porunga.attributes.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.bravesword.desc",
+      "id": "dragonminez:porunga_daima/bravesword",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:brave_sword",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.bravesword.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.frieza_capsule.desc",
+      "id": "dragonminez:porunga_daima/frieza_capsule",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:frieza_capsule",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.frieza_capsule.name"
+    },
+    {
+      "type": "passivereset",
+      "description": "wish.porunga.racialskillreset.desc",
+      "id": "dragonminez:porunga_daima/racialskillreset",
+      "name": "wish.porunga.racialskillreset.name"
+    },
+    {
+      "type": "recustomize",
+      "description": "wish.porunga.customization.desc",
+      "id": "dragonminez:porunga_daima/customization",
+      "name": "wish.porunga.customization.name"
+    },
+    {
+      "type": "relocatestats",
+      "description": "wish.porunga.relocatestats.desc",
+      "id": "dragonminez:porunga_daima/relocatestats",
+      "name": "wish.porunga.relocatestats.name"
+    },
+    {
+      "type": "changedifficulty",
+      "description": "wish.porunga.changedifficulty.desc",
+      "id": "dragonminez:porunga_daima/changedifficulty",
+      "name": "wish.porunga.changedifficulty.name"
+    },
+    {
+      "type": "resetstory",
+      "description": "wish.porunga.resetstory.desc",
+      "id": "dragonminez:porunga_daima/resetstory",
+      "name": "wish.porunga.resetstory.name"
+    },
+    {
+      "type": "revive",
+      "description": "wish.porunga.revive.desc",
+      "id": "dragonminez:porunga_daima/revive",
+      "maxTargets": 1,
+      "name": "wish.porunga.revive.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.materials.desc",
+      "id": "dragonminez:porunga_daima/materials",
+      "items": [
+        {
+          "count": 64,
+          "itemId": "dragonminez:kikono_shard",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 128,
+          "itemId": "minecraft:iron_ingot",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.materials.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.invincible.desc",
+      "id": "dragonminez:porunga_daima/invincible",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_armor_helmet",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_armor_chestplate",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_armor_leggings",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_armor_boots",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.invincible.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.invincible_blue.desc",
+      "id": "dragonminez:porunga_daima/invincible_blue",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_blue_armor_helmet",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_blue_armor_chestplate",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_blue_armor_leggings",
+          "itemType": "generic_item"
+        },
+        {
+          "count": 1,
+          "itemId": "dragonminez:invencible_blue_armor_boots",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.invincible_blue.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.pothala_yellow.desc",
+      "id": "dragonminez:porunga_daima/pothala_yellow",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:pothala_pair",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.pothala_yellow.name"
+    },
+    {
+      "type": "item_list_wish",
+      "description": "wish.porunga.pothala_green.desc",
+      "id": "dragonminez:porunga_daima/pothala_green",
+      "items": [
+        {
+          "count": 1,
+          "itemId": "dragonminez:green_pothala_pair",
+          "itemType": "generic_item"
+        }
+      ],
+      "name": "wish.porunga.pothala_green.name"
+    }
+  ]
+}

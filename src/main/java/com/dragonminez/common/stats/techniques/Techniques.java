@@ -1,5 +1,8 @@
 package com.dragonminez.common.stats.techniques;
 
+import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -14,20 +17,33 @@ public class Techniques {
 	public static final int MAX_UNLOCKED_TECHNIQUES = 256;
 	public static final String CHARGE_PERCENT_KEY = "TechniqueChargePercent";
 	public static final String CHARGING_KEY = "TechniqueCharging";
+
+	@Getter
 	private final Map<String, TechniqueData> unlockedTechniques = new HashMap<>();
 	private final String[] equippedSlots = new String[SLOT_COUNT];
 	private int selectedSlot = 0;
 	private String chargingTechniqueId = "";
-	private float techniqueChargePercent = 0.0F;
+	private float techniqueChargePercent = 0.0f;
+	@Setter
 	private boolean techniqueCharging = false;
+	@Setter
 	private boolean chargeHolding = false;
+
+	@Getter
+	@Setter
 	private transient int homingTargetId = -1;
+
 	private final transient Map<String, Float> fractionalXpRemainder = new HashMap<>();
+
 	public static final String[] OOZARU_LOADOUT = {"mouth_blast", "oozaru_slam", "rage_scream"};
 	public static final int FORM_LOADOUT_SIZE = OOZARU_LOADOUT.length;
+
+	@Getter
 	private boolean formLoadoutActive = false;
 	private final String[] formLoadoutBackup = new String[FORM_LOADOUT_SIZE];
 	private final Set<String> formLoadoutGranted = new HashSet<>();
+
+	@Getter
 	private String reviveDisplacedTechnique = "";
 
 	public Techniques() {
@@ -43,6 +59,7 @@ public class Techniques {
 			for (int i = 0; i < FORM_LOADOUT_SIZE; i++) formLoadoutBackup[i] = equippedSlots[i];
 			changed = true;
 		}
+
 		for (int i = 0; i < Math.min(loadout.length, FORM_LOADOUT_SIZE); i++) {
 			String id = loadout[i];
 			if (!unlockedTechniques.containsKey(id)) {
@@ -66,6 +83,7 @@ public class Techniques {
 	public boolean restoreFormLoadout() {
 		if (!formLoadoutActive) return false;
 		formLoadoutActive = false;
+
 		for (String id : formLoadoutGranted) {
 			unlockedTechniques.remove(id);
 			if (chargingTechniqueId.equals(id)) clearTechniqueCharge();
@@ -83,7 +101,9 @@ public class Techniques {
 	}
 
 	public static TechniqueData copyOf(TechniqueData source) {
-		TechniqueData clone = source instanceof KiAttackData ? new KiAttackData() : source instanceof EvasionAttackData ? new EvasionAttackData() : source instanceof ReviveTechniqueData ? new ReviveTechniqueData() : new StrikeAttackData();
+		TechniqueData clone = source instanceof KiAttackData ? new KiAttackData()
+				: source instanceof EvasionAttackData ? new EvasionAttackData()
+				: source instanceof ReviveTechniqueData ? new ReviveTechniqueData() : new StrikeAttackData();
 		clone.load(source.save());
 		return clone;
 	}
@@ -99,7 +119,8 @@ public class Techniques {
 
 	public void equipTechnique(int slotIndex, String techniqueId) {
 		if (ReviveTechniqueData.isRevive(techniqueId)) return;
-		if (slotIndex >= 0 && slotIndex < SLOT_COUNT && unlockedTechniques.containsKey(techniqueId) && !ReviveTechniqueData.isRevive(equippedSlots[slotIndex])) {
+		if (slotIndex >= 0 && slotIndex < SLOT_COUNT && unlockedTechniques.containsKey(techniqueId)
+				&& !ReviveTechniqueData.isRevive(equippedSlots[slotIndex])) {
 			equippedSlots[slotIndex] = techniqueId;
 		}
 	}
@@ -188,21 +209,21 @@ public class Techniques {
 	}
 
 	public boolean isTechniqueChargeActive() {
-		return !chargingTechniqueId.isEmpty() && techniqueChargePercent > 0.0F;
+		return !chargingTechniqueId.isEmpty() && techniqueChargePercent > 0.0f;
 	}
 
 	public void startTechniqueCharge(String techniqueId) {
 		if (techniqueId == null || techniqueId.isEmpty()) return;
 		if (!techniqueId.equals(this.chargingTechniqueId)) {
 			this.chargingTechniqueId = techniqueId;
-			this.techniqueChargePercent = 0.0F;
+			this.techniqueChargePercent = 0.0f;
 		}
 		this.techniqueCharging = true;
 		this.chargeHolding = true;
 	}
 
 	public void setTechniqueChargePercent(float percent) {
-		this.techniqueChargePercent = Math.max(0.0F, Math.min(200.0F, percent));
+		this.techniqueChargePercent = Math.max(0.0f, Math.min(KiAttackData.maxCharge(), Float.isFinite(percent) ? percent : 0.0f));
 	}
 
 	public boolean isChargeHolding() {
@@ -211,7 +232,7 @@ public class Techniques {
 
 	public void clearTechniqueCharge() {
 		this.chargingTechniqueId = "";
-		this.techniqueChargePercent = 0.0F;
+		this.techniqueChargePercent = 0.0f;
 		this.techniqueCharging = false;
 		this.chargeHolding = false;
 		this.homingTargetId = -1;
@@ -233,8 +254,10 @@ public class Techniques {
 	public void equipOrSwapTechnique(int slotIndex, String techniqueId) {
 		if (slotIndex < 0 || slotIndex >= SLOT_COUNT) return;
 		if (ReviveTechniqueData.isRevive(techniqueId) || ReviveTechniqueData.isRevive(equippedSlots[slotIndex])) return;
+
 		boolean isEmpty = techniqueId == null || techniqueId.isEmpty();
 		if (!isEmpty && !unlockedTechniques.containsKey(techniqueId)) return;
+
 		int existingSlot = -1;
 		for (int i = 0; i < SLOT_COUNT; i++) {
 			if (equippedSlots[i].equals(techniqueId)) {
@@ -242,6 +265,7 @@ public class Techniques {
 				break;
 			}
 		}
+
 		if (existingSlot != -1) {
 			String temp = equippedSlots[slotIndex];
 			equippedSlots[slotIndex] = techniqueId;
@@ -261,7 +285,7 @@ public class Techniques {
 	}
 
 	public void addFractionalExperienceToTechnique(String id, float amount) {
-		if (amount <= 0.0F || !unlockedTechniques.containsKey(id) || PredefinedTechniques.isPredefinedTechniqueId(id)) return;
+		if (amount <= 0.0f || !unlockedTechniques.containsKey(id) || PredefinedTechniques.isPredefinedTechniqueId(id)) return;
 		float total = fractionalXpRemainder.merge(id, amount, Float::sum);
 		int whole = (int) total;
 		if (whole > 0) {
@@ -277,18 +301,23 @@ public class Techniques {
 		tag.putFloat(CHARGE_PERCENT_KEY, techniqueChargePercent);
 		tag.putBoolean(CHARGING_KEY, techniqueCharging);
 		tag.putBoolean("ChargeHolding", chargeHolding);
+
 		CompoundTag slotsTag = new CompoundTag();
 		for (int i = 0; i < SLOT_COUNT; i++) {
 			slotsTag.putString("Slot" + i, equippedSlots[i]);
 		}
 		tag.put("EquippedSlots", slotsTag);
+
 		ListTag unlockedTag = new ListTag();
 		for (TechniqueData tech : unlockedTechniques.values()) {
 			CompoundTag techTag = tech.save();
-			techTag.putString("TechClassType", tech instanceof KiAttackData ? "KI" : tech instanceof EvasionAttackData ? "EVASION" : tech instanceof ReviveTechniqueData ? ReviveTechniqueData.TECH_CLASS_TYPE : "STRIKE");
+			techTag.putString("TechClassType", tech instanceof KiAttackData ? "KI"
+					: tech instanceof EvasionAttackData ? "EVASION"
+					: tech instanceof ReviveTechniqueData ? ReviveTechniqueData.TECH_CLASS_TYPE : "STRIKE");
 			unlockedTag.add(techTag);
 		}
 		tag.put("UnlockedTechniques", unlockedTag);
+
 		tag.putBoolean("FormLoadoutActive", formLoadoutActive);
 		CompoundTag backupTag = new CompoundTag();
 		for (int i = 0; i < FORM_LOADOUT_SIZE; i++) backupTag.putString("Slot" + i, formLoadoutBackup[i]);
@@ -297,25 +326,29 @@ public class Techniques {
 		for (String id : formLoadoutGranted) grantedTag.add(StringTag.valueOf(id));
 		tag.put("FormLoadoutGranted", grantedTag);
 		tag.putString("ReviveDisplacedTechnique", reviveDisplacedTechnique == null ? "" : reviveDisplacedTechnique);
+
 		return tag;
 	}
 
 	public void load(CompoundTag tag) {
 		this.selectedSlot = tag.getInt("SelectedSlot");
 		this.chargingTechniqueId = tag.getString("ChargingTechniqueId");
-		this.techniqueChargePercent = Math.max(0.0F, Math.min(200.0F, tag.getFloat(CHARGE_PERCENT_KEY)));
+		this.techniqueChargePercent = Math.max(0.0f, Math.min(KiAttackData.maxCharge(), tag.getFloat(CHARGE_PERCENT_KEY)));
 		this.techniqueCharging = tag.getBoolean(CHARGING_KEY);
 		this.chargeHolding = tag.getBoolean("ChargeHolding");
+
 		CompoundTag slotsTag = tag.getCompound("EquippedSlots");
 		for (int i = 0; i < SLOT_COUNT; i++) {
 			this.equippedSlots[i] = slotsTag.getString("Slot" + i);
 		}
+
 		this.unlockedTechniques.clear();
 		ListTag unlockedTag = tag.getList("UnlockedTechniques", 10);
 		for (int i = 0; i < unlockedTag.size(); i++) {
 			CompoundTag techTag = unlockedTag.getCompound(i);
 			String type = techTag.getString("TechClassType");
 			String savedId = techTag.getString("Id");
+
 			if ("KI".equals(type) && PredefinedTechniques.EVASION_REGISTRY.containsKey(savedId)) {
 				EvasionAttackData template = PredefinedTechniques.EVASION_REGISTRY.get(savedId);
 				EvasionAttackData migrated = new EvasionAttackData();
@@ -324,11 +357,15 @@ public class Techniques {
 				this.unlockedTechniques.put(migrated.getId(), migrated);
 				continue;
 			}
-			TechniqueData tech = type.equals("KI") ? new KiAttackData() : type.equals("EVASION") ? new EvasionAttackData() : type.equals(ReviveTechniqueData.TECH_CLASS_TYPE) ? new ReviveTechniqueData() : new StrikeAttackData();
+
+			TechniqueData tech = type.equals("KI") ? new KiAttackData()
+					: type.equals("EVASION") ? new EvasionAttackData()
+					: type.equals(ReviveTechniqueData.TECH_CLASS_TYPE) ? new ReviveTechniqueData() : new StrikeAttackData();
 			tech.load(techTag);
 			this.unlockedTechniques.put(tech.getId(), tech);
 		}
 		this.reviveDisplacedTechnique = tag.getString("ReviveDisplacedTechnique");
+
 		this.formLoadoutActive = tag.getBoolean("FormLoadoutActive");
 		CompoundTag backupTag = tag.getCompound("FormLoadoutBackup");
 		for (int i = 0; i < FORM_LOADOUT_SIZE; i++) this.formLoadoutBackup[i] = backupTag.getString("Slot" + i);
@@ -353,33 +390,5 @@ public class Techniques {
 		System.arraycopy(other.formLoadoutBackup, 0, this.formLoadoutBackup, 0, FORM_LOADOUT_SIZE);
 		this.formLoadoutGranted.clear();
 		this.formLoadoutGranted.addAll(other.formLoadoutGranted);
-	}
-
-	public Map<String, TechniqueData> getUnlockedTechniques() {
-		return this.unlockedTechniques;
-	}
-
-	public void setTechniqueCharging(final boolean techniqueCharging) {
-		this.techniqueCharging = techniqueCharging;
-	}
-
-	public void setChargeHolding(final boolean chargeHolding) {
-		this.chargeHolding = chargeHolding;
-	}
-
-	public int getHomingTargetId() {
-		return this.homingTargetId;
-	}
-
-	public void setHomingTargetId(final int homingTargetId) {
-		this.homingTargetId = homingTargetId;
-	}
-
-	public boolean isFormLoadoutActive() {
-		return this.formLoadoutActive;
-	}
-
-	public String getReviveDisplacedTechnique() {
-		return this.reviveDisplacedTechnique;
 	}
 }

@@ -1,12 +1,15 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestReward;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.techniques.PredefinedTechniques;
+import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
+@Getter
 
 public class SkillReward extends QuestReward {
 	private final String skill;
@@ -27,7 +30,11 @@ public class SkillReward extends QuestReward {
 
 	@Override
 	public Component getDescription() {
-		return Component.translatable("gui.dragonminez.quests.rewards.skill", displayName(skill), level);
+		return Component.translatable(
+				"gui.dragonminez.quests.rewards.skill",
+				displayName(skill),
+				level
+		);
 	}
 
 	public MutableComponent displayName() {
@@ -37,13 +44,5 @@ public class SkillReward extends QuestReward {
 	public static MutableComponent displayName(String skill) {
 		String techniqueKey = PredefinedTechniques.nameKey(skill);
 		return Component.translatable(techniqueKey != null ? techniqueKey : "skill.dragonminez." + skill);
-	}
-
-	public String getSkill() {
-		return this.skill;
-	}
-
-	public int getLevel() {
-		return this.level;
 	}
 }

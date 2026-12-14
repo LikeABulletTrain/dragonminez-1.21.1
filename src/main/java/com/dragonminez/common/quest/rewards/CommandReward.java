@@ -1,14 +1,20 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestReward;
+import lombok.Getter;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+
 import java.util.regex.Pattern;
 
 public class CommandReward extends QuestReward {
 	private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
+
+	@Getter
 	private final String command;
+@Getter
 	private final String translationKey;
 
 	public CommandReward(String command, String translationKey) {
@@ -25,7 +31,12 @@ public class CommandReward extends QuestReward {
 	public static void runAs(ServerPlayer player, String rawCommand) {
 		if (player == null || rawCommand == null || rawCommand.isBlank()) return;
 		String commandToExecute = rawCommand.replace("%player%", commandTarget(player));
-		CommandSourceStack source = player.getServer().createCommandSourceStack().withPermission(4).withEntity(player).withLevel(player.serverLevel()).withPosition(player.position()).withRotation(player.getRotationVector());
+		CommandSourceStack source = player.getServer().createCommandSourceStack()
+				.withPermission(4)
+				.withEntity(player)
+				.withLevel(player.serverLevel())
+				.withPosition(player.position())
+				.withRotation(player.getRotationVector());
 		player.getServer().getCommands().performPrefixedCommand(source, commandToExecute);
 	}
 
@@ -40,15 +51,7 @@ public class CommandReward extends QuestReward {
 			return Component.translatable(translationKey);
 		} else {
 			String display = command.startsWith("/") ? command : "/" + command;
-			return Component.literal(display);
+			return com.dragonminez.api.lang.ConfigTranslations.text(display);
 		}
-	}
-
-	public String getCommand() {
-		return this.command;
-	}
-
-	public String getTranslationKey() {
-		return this.translationKey;
 	}
 }

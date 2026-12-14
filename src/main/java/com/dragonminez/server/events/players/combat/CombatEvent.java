@@ -47,7 +47,6 @@ import com.dragonminez.server.events.players.KiSurgeService;
 import com.dragonminez.server.util.GravityLogic;
 import com.dragonminez.server.world.dimension.OtherworldDimension;
 import com.dragonminez.server.world.tournament.Tournament;
-import com.dragonminez.server.events.QuestEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -64,20 +63,25 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEvent;
-import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
-import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -127,24 +131,24 @@ public class CombatEvent {
 	}
 
 	@SubscribeEvent(priority = EventPriority.HIGH)
-	public static void onLivingHurt(LivingDamageEvent.Pre event) {
+	public static void onLivingHurt(LivingIncomingDamageEvent event) {
 		DamageSource source = event.getSource();
 		final boolean[] cancelled = {false};
-		final double[] currentDamage = {event.getNewDamage()};
+		final double[] currentDamage = {event.getAmount()};
 		final boolean[] wasBlocked = {false};
 		final boolean[] wasParry = {false};
 		final boolean[] canceledByBlocking = {false};
 		final double[] passiveDefensePen = {0.0};
 
 		if (source.getEntity() instanceof LivingEntity livingAttacker && livingAttacker.hasEffect(MainEffects.STUN)) {
-			cancelled[0] = true; event.setNewDamage(0f);
+			cancelled[0] = true; event.setAmount(0f);
 			return;
 		}
 
 		if (event.getEntity() instanceof Player victim) {
 			StatsProvider.get(StatsCapability.INSTANCE, victim).ifPresent(victimData -> {
 				if (victimData.getCooldowns().hasCooldown(Cooldowns.ZENKAI_KNOCKOUT)) {
-					event.setNewDamage(0.0F);
+					event.setCanceled(true);
 					return;
 				}
 				if (victimData.getStatus().isKnockedDown()) {
@@ -154,7 +158,7 @@ public class CombatEvent {
 								.map(data -> data.getStatus().isFriendlyFistEnabled())
 								.orElse(false);
 
-						if (isSamePartyPvp || isFriendlyFist) cancelled[0] = true; event.setNewDamage(0f);
+						if (isSamePartyPvp || isFriendlyFist) cancelled[0] = true; event.setAmount(0f);
 					}
 				}
 			});
@@ -165,7 +169,7 @@ public class CombatEvent {
 
 		if (source.getEntity() instanceof Player attacker && source.getMsgId().equals("player")) {
 			if (attacker.hasEffect(MainEffects.STUN) || attacker.isBlocking()) {
-				cancelled[0] = true; event.setNewDamage(0f);
+				cancelled[0] = true; event.setAmount(0f);
 				return;
 			}
 
@@ -174,7 +178,7 @@ public class CombatEvent {
 			String hitKey = attacker.getUUID() + ":" + livingTarget.getUUID();
 			long lastHit = LAST_PLAYER_HIT_GUARD_MS.getOrDefault(hitKey, 0L);
 			if ((now - lastHit) <= 35L) {
-				cancelled[0] = true; event.setNewDamage(0f);
+				cancelled[0] = true; event.setAmount(0f);
 				return;
 			}
 			LAST_PLAYER_HIT_GUARD_MS.put(hitKey, now);
@@ -187,7 +191,7 @@ public class CombatEvent {
 			StatsProvider.get(StatsCapability.INSTANCE, attacker).ifPresent(attackerData -> {
 				if (!attackerData.getStatus().isHasCreatedCharacter()) return;
 				if (attackerData.getStatus().isBlocking()) {
-					cancelled[0] = true; event.setNewDamage(0f);
+					cancelled[0] = true; event.setAmount(0f);
 					canceledByBlocking[0] = true;
 					return;
 				}
@@ -198,8 +202,8 @@ public class CombatEvent {
 						((PunchMachineEntity) event.getEntity()).processHit((float) currentDamage[0], attacker);
 						attackerData.getResources().addTrainingPoints(ConfigManager.getServerConfig().getGameplay().getTpPerHit());
 					}
-					cancelled[0] = true; event.setNewDamage(0f);
-					event.setNewDamage(0);
+					cancelled[0] = true; event.setAmount(0f);
+					event.setAmount(0);
 					return;
 				}
 
@@ -337,8 +341,8 @@ public class CombatEvent {
 				if (isPunchMachine) {
 					((PunchMachineEntity) event.getEntity()).processHit((float) currentDamage[0], attacker);
 					attackerData.getResources().addTrainingPoints(ConfigManager.getServerConfig().getGameplay().getTpPerHit());
-					cancelled[0] = true; event.setNewDamage(0f);
-					event.setNewDamage(0);
+					cancelled[0] = true; event.setAmount(0f);
+					event.setAmount(0);
 					return;
 				}
 
@@ -580,7 +584,7 @@ public class CombatEvent {
 			NetworkHandler.sendToTrackingEntityAndSelf(new TriggerImpactFrameS2C(0.8f, 0.05f, 2, true), event.getEntity());
 		}
 
-		event.setNewDamage((float) currentDamage[0]);
+		event.setAmount((float) currentDamage[0]);
 
 		if (!cancelled[0] && source.getMsgId().equals("player")
 				&& source.getEntity() instanceof Player dmgAttacker) {
@@ -592,7 +596,7 @@ public class CombatEvent {
 				&& source.getMsgId().equals("player")
 				&& source.getEntity() instanceof Player attacker
 				&& attacker.level() instanceof ServerLevel serverLevel
-				&& event.getNewDamage() > 0.0F
+				&& event.getAmount() > 0.0F
 				&& !wasBlocked[0]
 				&& !wasParry[0]
 				&& attacker instanceof Player_DMZ dmzAttacker) {
@@ -600,18 +604,6 @@ public class CombatEvent {
 			if (currentAttack != null && currentAttack.attack() != null) {
 				SoundHelper.playSound(serverLevel, event.getEntity(), currentAttack.attack().impactSound());
 			}
-		}
-	}
-
-	/**
-	 * Punch machines are damage meters, not destructible mobs. Run after the combat
-	 * calculation so the displayed hit and training reward use the final DMZ damage,
-	 * then prevent that value from being applied to the machine's health.
-	 */
-	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void protectPunchMachine(LivingDamageEvent.Pre event) {
-		if (event.getEntity() instanceof PunchMachineEntity) {
-			event.setNewDamage(0.0F);
 		}
 	}
 
@@ -663,7 +655,8 @@ public class CombatEvent {
 
 	@SubscribeEvent
 	public static void stopParriedStun(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
-		if (!(event.getEntity() instanceof LivingEntity entity)) return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living)) return;
+		LivingEntity entity = living;
 		if (entity.level().isClientSide || !PARRIED_STUN_ACTIVE.contains(entity.getUUID()) || entity.hasEffect(MainEffects.STUN)) return;
 		PARRIED_STUN_ACTIVE.remove(entity.getUUID());
 		if (entity instanceof ServerPlayer player) {
@@ -790,7 +783,7 @@ public class CombatEvent {
 
 	@SubscribeEvent
 	public static void onKnockoutEffectRemoved(MobEffectEvent.Remove event) {
-		if (event.getEffect() != MainEffects.KNOCKOUT.value()) return;
+		if (event.getEffect() != MainEffects.KNOCKOUT) return;
 		if (!(event.getEntity() instanceof ServerPlayer player)) return;
 		StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> releaseKnockdown(player, data));
 	}
@@ -936,8 +929,8 @@ public class CombatEvent {
 								&& com.dragonminez.server.world.worldboss.WorldBossManager.tryKnockOut(bossVictim, stats, event.getSource());
 						boolean babaKnockout = !racialCancelled && !tournamentKnockout && !worldBossKnockout && victim instanceof ServerPlayer babaVictim
 								&& com.dragonminez.server.util.BabaReviveService.tryKnockOut(babaVictim, stats, event.getSource());
-						boolean sparKnockout = !racialCancelled && !tournamentKnockout && !worldBossKnockout && !babaKnockout
-								&& victim instanceof ServerPlayer sparVictim && QuestEvents.tryKnockOutSpar(sparVictim, stats, event.getSource());
+						boolean sparKnockout = !racialCancelled && !tournamentKnockout && !worldBossKnockout && !babaKnockout && victim instanceof ServerPlayer sparVictim
+								&& com.dragonminez.server.events.QuestEvents.tryKnockOutSpar(sparVictim, stats, event.getSource());
 
 						if (tournamentKnockout) {
 							finalDamage = 0.0F;
@@ -995,6 +988,7 @@ public class CombatEvent {
 						applyFullNegation(victim);
 						if (ConfigManager.getCombatConfig().getEnableDamageScaledKnockback()) markHitKnockback(victim, 0.0);
 						event.setNewDamage(0.0f);
+						event.setNewDamage(0.0F);
 						return;
 					}
 

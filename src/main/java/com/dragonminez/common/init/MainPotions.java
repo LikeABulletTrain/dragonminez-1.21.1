@@ -1,20 +1,18 @@
 package com.dragonminez.common.init;
 
 import com.dragonminez.Reference;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
-import java.util.List;
-import java.util.Optional;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 public final class MainPotions {
 
@@ -27,9 +25,8 @@ public final class MainPotions {
 			() -> new Potion("curative", new MobEffectInstance(MobEffects.REGENERATION, 100, 4)));
 
 	public static ItemStack createCurativeFlask() {
-		ItemStack stack = new ItemStack(Items.POTION);
-		stack.set(DataComponents.POTION_CONTENTS,
-				new PotionContents(Optional.of(CURATIVE), Optional.of(CURATIVE_COLOR), List.of()));
+		ItemStack stack = PotionContents.createItemStack(Items.POTION, CURATIVE);
+		stack.update(DataComponents.POTION_CONTENTS, PotionContents.EMPTY, contents -> new PotionContents(contents.potion(), java.util.Optional.of(CURATIVE_COLOR), contents.customEffects()));
 		return stack;
 	}
 

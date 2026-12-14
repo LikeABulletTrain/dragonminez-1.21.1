@@ -24,7 +24,6 @@ public class ProgressionSyncS2C implements StatsGroupsPacket {
 		StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> {
 			this.nbt.put("Stats", data.getStats().save());
 			this.nbt.put("BonusStats", data.getBonusStats().save());
-			this.nbt.put("Resources", data.getResources().save());
 			this.nbt.put("Skills", data.getBaseSkills().save());
 			this.nbt.put("Techniques", data.getBaseTechniques().save());
 			if (data.getFusedData() != null) this.nbt.put(FusedData.NBT_KEY, data.getFusedData().save());

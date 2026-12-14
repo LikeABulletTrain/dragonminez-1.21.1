@@ -70,6 +70,7 @@ public class TechniqueStyleScreen extends ScaledScreen {
 	private boolean orbiting;
 	private boolean updatingPicker;
 
+	private net.minecraft.client.gui.components.Button poseButton;
 	private CustomTextureButton typeLeft;
 	private CustomTextureButton typeRight;
 	private ColorSlider hueSlider;
@@ -106,7 +107,14 @@ public class TechniqueStyleScreen extends ScaledScreen {
 
 		this.panelY = Math.max(30, (getUiHeight() - (PANEL_H + 6 + BUTTON_H)) / 2);
 
-		this.typeLeft = createArrowButton(true, btn -> changeType(-1));
+		this.poseButton = addRenderableWidget(com.dragonminez.client.gui.hair.HairEditorUi.button(0, 0, PANEL_W, BUTTON_H, draft.poseLabel(), button -> {
+            draft.cyclePose();
+            button.setMessage(draft.poseLabel());
+            TechniquePreview.show(draft.buildTechnique());
+        }));
+        this.poseButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("gui.dragonminez.skills.creator.pose")));
+
+        this.typeLeft = createArrowButton(true, btn -> changeType(-1));
 		this.typeRight = createArrowButton(false, btn -> changeType(1));
 		addRenderableWidget(this.typeLeft);
 		addRenderableWidget(this.typeRight);
@@ -180,7 +188,9 @@ public class TechniqueStyleScreen extends ScaledScreen {
 	}
 
 	private void layoutWidgets() {
-		int sliderX = (PANEL_W - SLIDER_W) / 2;
+		this.poseButton.setX((int)this.panelX);
+        this.poseButton.setY(this.panelY - 24);
+        int sliderX = (PANEL_W - SLIDER_W) / 2;
 		int buttonsX = (PANEL_W - (BUTTON_W * 2 + BUTTON_GAP)) / 2;
 		int buttonsY = this.panelY + PANEL_H + 6;
 
@@ -205,6 +215,7 @@ public class TechniqueStyleScreen extends ScaledScreen {
 
 	private void changeType(int direction) {
 		draft.cycleType(direction);
+        this.poseButton.setMessage(draft.poseLabel());
 		TechniquePreview.show(draft.buildTechnique());
 	}
 
@@ -276,6 +287,7 @@ public class TechniqueStyleScreen extends ScaledScreen {
 	@Override
 	public void tick() {
 		super.tick();
+
 		LocalPlayer player = this.minecraft != null ? this.minecraft.player : null;
 		if (player == null) return;
 		TechniquePreviewCamera.frame(TechniquePreview.frameDistance(player), TechniquePreview.frameHeight(player), TechniquePreview.frameLead(player));
@@ -317,11 +329,11 @@ public class TechniqueStyleScreen extends ScaledScreen {
 		int castTicks = draft.getCast();
 		MutableComponent castValue = castTicks <= 0
 				? tr("gui.dragonminez.skills.creator.instant")
-				: txt(String.format(Locale.ROOT, "%.1fs", castTicks / 20.0f));
+				: txt(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.c142d89262", String.format(Locale.ROOT, "%.1f", castTicks / 20.0f)).getString());
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font,
-				tr("gui.dragonminez.technique.cast_time").append(": ").append(castValue), cx, this.panelY + CAST_Y, CAST_COLOR);
+				tr("gui.dragonminez.technique.cast_time").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0")).append(castValue), cx, this.panelY + CAST_Y, CAST_COLOR);
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font,
-				tr("gui.dragonminez.skills.creator.tp_cost_label").append(" ").append(txt(COST_FORMAT.format(draft.getTpCost()))),
+				tr("gui.dragonminez.skills.creator.tp_cost_label").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9")).append(txt(COST_FORMAT.format(draft.getTpCost()))),
 				cx, this.panelY + COST_Y, draft.canAfford() ? MUTED : DENIED);
 
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("gui.dragonminez.skills.creator.colors"), cx, this.panelY + COLORS_LABEL_Y, GOLD);
@@ -401,12 +413,12 @@ public class TechniqueStyleScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		if (!isOverPanel(toUiX(mouseX), toUiY(mouseY))) {
-			TechniquePreviewCamera.zoom(scrollY);
+			TechniquePreviewCamera.zoom(delta);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

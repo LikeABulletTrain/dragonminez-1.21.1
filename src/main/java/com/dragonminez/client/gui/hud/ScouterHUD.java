@@ -10,7 +10,6 @@ import com.dragonminez.common.init.MainItems;
 import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.init.entities.IBattlePower;
 import com.dragonminez.common.quest.QuestUnlocks;
-import com.dragonminez.common.racial.impl.GlindDivinity;
 import com.dragonminez.common.network.C2S.DamageCurioC2S;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.stats.*;
@@ -35,19 +34,20 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.minecraft.client.gui.LayeredDraw;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public class ScouterHUD {
 	private static final ResourceLocation SCOUTER_GREEN = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/scouter/scouter_green.png");
 	private static final ResourceLocation SCOUTER_RED = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/scouter/scouter_red.png");
@@ -103,14 +103,19 @@ public class ScouterHUD {
 		}
 	}
 
+    private static boolean detected(LivingEntity target,Player viewer) {
+        var data=viewer==null?null:StatsProvider.get(StatsCapability.INSTANCE,viewer).orElse(null);
+        return com.dragonminez.common.combat.aim.KiDetection.visible(data,target,"scouter");
+    }
+
 	private static void performSmartScan(Player player) {
 		Entity currentTarget = player.level().getEntity(strongestEntityID);
-		boolean cachedIsAlive = (currentTarget instanceof LivingEntity living && living.isAlive());
+		boolean cachedIsAlive = (currentTarget instanceof LivingEntity living && living.isAlive() && detected(living,player));
 		double thresholdBP = cachedIsAlive ? cachedBP : -1;
 
 		AABB searchBox = player.getBoundingBox().inflate(SCAN_RANGE);
 		List<LivingEntity> entities = player.level().getEntitiesOfClass(LivingEntity.class, searchBox,
-				e -> e != player && e.isAlive() && !GlindDivinity.isHiddenFrom(e, player));
+				e -> e != player && e.isAlive() && detected(e, player));
 
 		LivingEntity newStrongest = null;
 		double maxFoundBP = thresholdBP;
@@ -159,7 +164,10 @@ public class ScouterHUD {
 	}
 
 	public static final LayeredDraw.Layer HUD_SCOUTER = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {
@@ -245,7 +253,7 @@ public class ScouterHUD {
 		LivingEntity best = null;
 		double bestDist = Double.MAX_VALUE;
 		for (LivingEntity living : mc.level.getEntitiesOfClass(LivingEntity.class, area,
-				e -> e != camera && e != mc.player && e.isAlive() && !e.isSpectator() && !GlindDivinity.isHiddenFrom(e, mc.player))) {
+				e -> e != camera && e != mc.player && e.isAlive() && !e.isSpectator() && detected(e, mc.player))) {
 			AABB bounds = living.getBoundingBox().inflate(Math.max(AIM_TOLERANCE, living.getPickRadius()));
 			Optional<Vec3> crossing = bounds.contains(eye) ? Optional.of(eye) : bounds.clip(eye, end);
 			if (crossing.isEmpty()) continue;
@@ -363,9 +371,9 @@ public class ScouterHUD {
 
 	private static String formatBP(double bp) {
 		if (bp < 10000) return String.valueOf((long) bp);
-		if (bp < 99950) return String.format(Locale.ROOT, "%.1fk", bp / 1000.0);
+		if (bp < 99950) return net.minecraft.network.chat.Component.translatable("text.dragonminez.format.8ea9a9e91e", String.format(Locale.ROOT, "%.1f", bp / 1000.0)).getString();
 		if (bp < 1000000) return (long) (bp / 1000.0) + "k";
-		if (bp < 99950000) return String.format(Locale.ROOT, "%.1fm", bp / 1000000.0);
+		if (bp < 99950000) return net.minecraft.network.chat.Component.translatable("text.dragonminez.format.a8bef0fdaf", String.format(Locale.ROOT, "%.1f", bp / 1000000.0)).getString();
 		return (long) (bp / 1000000.0) + "m";
 	}
 

@@ -1,5 +1,7 @@
 package com.dragonminez.client.events;
 
+import lombok.*;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.camera.OverShoulderCamera;
 import com.dragonminez.client.render.camera.StrikeCinematicCamera;
@@ -14,7 +16,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,8 +37,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import org.joml.Matrix4f;
-import org.joml.Matrix3f;
-import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import java.util.List;
 import java.util.Optional;
@@ -45,41 +44,19 @@ import java.util.Optional;
 @EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public class LockOnEvent {
 	private static final ResourceLocation LOCK_ICON = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/lock_on.png");
+	private static VertexBuffer iconMesh;
 	private static final double NEAR_FOLLOW_BLEND = 1.0;
+	@Getter
 	private static LivingEntity lockedTarget = null;
 	private static LivingEntity suspendedTarget = null;
 	private static int scanTickCounter = 0;
-	private static boolean markerVisible;
-	private static float markerX;
-	private static float markerY;
-	private static float markerHalfSize = 16.0F;
-
-	public static final LayeredDraw.Layer HUD_LOCK_ON = (gui, deltaTracker) -> {
-		if (!markerVisible || lockedTarget == null || !lockedTarget.isAlive()) return;
-
-		long time = System.currentTimeMillis();
-		boolean lod = Minecraft.getInstance().player != null && Minecraft.getInstance().player.distanceTo(lockedTarget) > 24.0;
-		float angle = lod ? 0.0F : (time % 3600L) / 10.0F;
-
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShaderColor(0.0F, 1.0F, 1.0F, 0.9F);
-		gui.pose().pushPose();
-		gui.pose().translate(markerX, markerY, 0.0F);
-		gui.pose().mulPose(Axis.ZP.rotationDegrees(angle));
-		int size = Math.max(8, Math.round(markerHalfSize * 2.0F));
-		gui.blit(LOCK_ICON, -size / 2, -size / 2, size, size, 0.0F, 0.0F, 64, 64, 64, 64);
-		gui.pose().popPose();
-
-		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-		RenderSystem.disableBlend();
-	};
 
 	public static void toggleLock() {
 		Minecraft mc = Minecraft.getInstance();
 		Player player = mc.player;
 		if (player == null) return;
 		if (StrikeCinematicCamera.isFilming()) return;
+
 		if (TaiyokenBlindState.isActive()) {
 			unlock();
 			return;
@@ -103,7 +80,6 @@ public class LockOnEvent {
 
 	public static void unlock() {
 		lockedTarget = null;
-		markerVisible = false;
 		suspendedTarget = null;
 	}
 
@@ -133,7 +109,7 @@ public class LockOnEvent {
 		if (data.getStatus().isAndroidUpgraded()) maxRange += 25.0;
 		if (player.distanceTo(target) > maxRange) return false;
 
-		if (!KiSenseScan.canTarget(target, data)) return false;
+		if (!canTarget(target, data)) return false;
 		return player.hasLineOfSight(target) || data.getStatus().isAndroidUpgraded();
 	}
 
@@ -147,6 +123,7 @@ public class LockOnEvent {
 			unlock();
 			return;
 		}
+
 		if (com.dragonminez.client.systems.taiyoken.TaiyokenBlindState.isActive()) {
 			unlock();
 			return;
@@ -169,11 +146,12 @@ public class LockOnEvent {
 		Minecraft mc = Minecraft.getInstance();
 		Player player = mc.player;
 		if (player == null || lockedTarget == null) return;
-		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 		if (lockedTarget.level() != mc.level) {
 			unlock();
 			return;
 		}
+
+		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 		double targetX = Mth.lerp(partialTick, lockedTarget.xo, lockedTarget.getX());
 		double targetY = Mth.lerp(partialTick, lockedTarget.yo, lockedTarget.getY()) + lockedTarget.getBbHeight() * 0.5;
 		double targetZ = Mth.lerp(partialTick, lockedTarget.zo, lockedTarget.getZ());
@@ -200,55 +178,80 @@ public class LockOnEvent {
 
 		float newYaw = rotlerp(player.getYRot(), targetYaw, smoothFactor * yawFollow);
 		float newPitch = rotlerp(player.getXRot(), targetPitch, smoothFactor * pitchFollow);
+
 		player.setYRot(newYaw);
 		player.setXRot(newPitch);
 	}
 
 	@SubscribeEvent
 	public static void onRenderWorldLast(RenderLevelStageEvent event) {
-		Minecraft mc = Minecraft.getInstance();
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-		if (lockedTarget == null || !lockedTarget.isAlive()) {
-			markerVisible = false;
-			return;
-		}
-
-		// Project the target during the world pass, then render the original rotating
-		// icon as a real GUI layer. This keeps it above every 1.21 framebuffer composite
-		// (Fabulous, Iris, Aeronautics/Sable) instead of letting later passes erase it.
+		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+		if (lockedTarget == null || !lockedTarget.isAlive()) return;
+		PoseStack poseStack = new PoseStack();
+        poseStack.mulPose(event.getModelViewMatrix());
 		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 		double lerpX = Mth.lerp(partialTick, lockedTarget.xo, lockedTarget.getX());
 		double lerpY = Mth.lerp(partialTick, lockedTarget.yo, lockedTarget.getY());
 		double lerpZ = Mth.lerp(partialTick, lockedTarget.zo, lockedTarget.getZ());
 		Vec3 cameraPos = event.getCamera().getPosition();
-		Vector4f view = new Vector4f(
-				(float) (lerpX - cameraPos.x),
-				(float) ((lerpY - cameraPos.y) + lockedTarget.getBbHeight() * 0.5F),
-				(float) (lerpZ - cameraPos.z), 1.0F).mul(event.getModelViewMatrix());
-		Vector4f clip = new Vector4f(view).mul(event.getProjectionMatrix());
-		if (clip.w <= 0.001F) {
-			markerVisible = false;
-			return;
-		}
-
-		float ndcX = clip.x / clip.w;
-		float ndcY = clip.y / clip.w;
-		float ndcZ = clip.z / clip.w;
-		if (ndcZ < -1.0F || ndcZ > 1.0F || Math.abs(ndcX) > 1.15F || Math.abs(ndcY) > 1.15F) {
-			markerVisible = false;
-			return;
-		}
-
-		int guiWidth = mc.getWindow().getGuiScaledWidth();
-		int guiHeight = mc.getWindow().getGuiScaledHeight();
-		markerX = (ndcX * 0.5F + 0.5F) * guiWidth;
-		markerY = (0.5F - ndcY * 0.5F) * guiHeight;
-
-		Vector4f edge = new Vector4f(view.x + 0.64F, view.y, view.z, 1.0F).mul(event.getProjectionMatrix());
-		float edgeNdcX = edge.w > 0.001F ? edge.x / edge.w : ndcX;
-		markerHalfSize = Mth.clamp(Math.abs(edgeNdcX - ndcX) * guiWidth * 0.5F, 8.0F, 64.0F);
-		markerVisible = true;
+		poseStack.pushPose();
+		poseStack.translate(lerpX - cameraPos.x, (lerpY - cameraPos.y) + lockedTarget.getBbHeight() * 0.5, lerpZ - cameraPos.z);
+		poseStack.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+		float scale = 0.04F;
+		poseStack.scale(-scale, -scale, scale);
+		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		RenderSystem.setShaderTexture(0, LOCK_ICON);
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        RenderSystem.disableCull();
+		RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(false);
+		RenderSystem.depthFunc(GL11.GL_ALWAYS);
+		boolean lod = Minecraft.getInstance().player != null && Minecraft.getInstance().player.distanceTo(lockedTarget) > 24.0;
+		long time = lod ? 0L : System.currentTimeMillis();
+		float angle1 = (time % 3600L) / 10.0F;
+		float angle2 = -((time % 7200L) / 20.0F);
+		float size = 16.0F;
+		poseStack.pushPose();
+		poseStack.mulPose(Axis.ZP.rotationDegrees(angle1));
+		drawTextureQuad(poseStack, event.getProjectionMatrix(), size, 0.0F, 1.0F, 1.0F, 0.9F);
+		poseStack.popPose();
+		poseStack.pushPose();
+		poseStack.mulPose(Axis.ZP.rotationDegrees(angle2));
+		poseStack.scale(1.5F, 1.5F, 1.5F);
+		poseStack.translate(0, 0, 0.05F);
+		drawTextureQuad(poseStack, event.getProjectionMatrix(), size, 0.0F, 1.0F, 1.0F, 0.5F);
+		poseStack.popPose();
+		RenderSystem.depthFunc(GL11.GL_LEQUAL);
+		RenderSystem.depthMask(true);
+		RenderSystem.enableDepthTest();
+        if (cull) RenderSystem.enableCull();
+		RenderSystem.disableBlend();
+		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+		poseStack.popPose();
 	}
+
+	private static void drawTextureQuad(PoseStack poseStack, Matrix4f projection, float size, float r, float g, float b, float a) {
+        if (iconMesh == null) {
+            var builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            builder.addVertex(-1, 1, 0).setUv(0, 1);
+            builder.addVertex(1, 1, 0).setUv(1, 1);
+            builder.addVertex(1, -1, 0).setUv(1, 0);
+            builder.addVertex(-1, -1, 0).setUv(0, 0);
+            iconMesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            iconMesh.bind();
+            iconMesh.upload(builder.buildOrThrow());
+            VertexBuffer.unbind();
+        }
+        RenderSystem.setShaderColor(r, g, b, a);
+        // The stage's view transform is already in this matrix. Immediate BufferUploader
+        // drawing would apply RenderSystem's global model-view a second time.
+        Matrix4f transform = new Matrix4f(poseStack.last().pose()).scale(size, size, 1);
+        iconMesh.bind();
+        iconMesh.drawWithShader(transform, projection, GameRenderer.getPositionTexShader());
+        VertexBuffer.unbind();
+    }
 
 	private static Optional<LivingEntity> findTargetInFront(Player player, double range, StatsData data) {
 		Vec3 eyePos = player.getEyePosition();
@@ -289,14 +292,6 @@ public class LockOnEvent {
 		if (!(target instanceof Player targetPlayer)) return true;
 		StatsData targetData = StatsProvider.get(StatsCapability.INSTANCE, targetPlayer).orElse(null);
 		if (targetData == null) return true;
-		if (KiSenseScan.isCloaked(targetPlayer)) return false;
-		if (KiSenseScan.isKiSuppressed(targetData)) return false;
-		if (TransformationsHelper.hasGodFormActive(targetData) && !TransformationsHelper.hasGodKi(myData)) return false;
-		return true;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public static LivingEntity getLockedTarget() {
-		return LockOnEvent.lockedTarget;
+        return com.dragonminez.common.combat.aim.KiDetection.allows(myData,targetData,"lock_on");
 	}
 }

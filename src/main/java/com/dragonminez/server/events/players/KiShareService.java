@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -20,21 +21,24 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
@@ -169,7 +173,8 @@ public final class KiShareService {
 
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
-		MinecraftServer server = event.getServer();
+
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
 		if (server == null) return;
 		GeneralServerConfig.KiTransferConfig cfg = GodRitualHelper.transferConfig();
 		tickGenkiCalls(server, cfg);
@@ -412,7 +417,7 @@ public final class KiShareService {
 		if (had) sync(player);
 	}
 
-	private static void showIndicator(ServerPlayer player, Holder<MobEffect> effect, int duration, int amplifier) {
+	private static void showIndicator(ServerPlayer player, net.minecraft.core.Holder<MobEffect> effect, int duration, int amplifier) {
 		int amp = Math.max(0, amplifier);
 		MobEffectInstance current = player.getEffect(effect);
 		if (current != null && current.getAmplifier() == amp) {
@@ -492,14 +497,13 @@ public final class KiShareService {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onDamage(LivingDamageEvent.Post event) {
-		float damage = event.getNewDamage();
-		if (damage <= 0.0f || !(event.getEntity() instanceof ServerPlayer victim)) return;
+	public static void onDamage(LivingDamageEvent.Pre event) {
+		if (event.getNewDamage() <= 0.0f || !(event.getEntity() instanceof ServerPlayer victim)) return;
 		Link link = LINKS.get(victim.getUUID());
 		if (link == null) return;
 		GeneralServerConfig.KiTransferConfig cfg = GodRitualHelper.transferConfig();
 		if (cfg == null) return;
-		link.damageTaken += Math.min(damage, victim.getHealth());
+		link.damageTaken += Math.min(event.getNewDamage(), victim.getHealth());
 		if (link.damageTaken >= victim.getMaxHealth() * cfg.getInterruptDamageRatio()) {
 			stop(victim.getServer(), victim.getUUID(), "message.dragonminez.kishare.interrupted");
 		}

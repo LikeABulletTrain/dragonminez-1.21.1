@@ -1,5 +1,6 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.shader.EffectBloomRenderer;
 import com.dragonminez.client.render.util.IrisCompat;
@@ -7,7 +8,6 @@ import com.dragonminez.client.render.util.PlayerEffectQueue;
 import com.dragonminez.client.util.ColorUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -23,17 +23,20 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public final class TelegraphEffect {
 
 	private static final int MAX_MARKS = 24;
@@ -117,7 +120,8 @@ public final class TelegraphEffect {
 	}
 
 	@SubscribeEvent
-	public static void onClientTick(ClientTickEvent.Post event) {
+	public static void onClientTick(ClientTickEvent.Pre event) {
+
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
 			clear();
@@ -136,7 +140,7 @@ public final class TelegraphEffect {
 		if (mc.level == null || mc.player == null || (MARKS.isEmpty() && LANES.isEmpty())) return;
 
 		boolean iris = IrisCompat.isShaderPackInUse(mc.level.getGameTime());
-		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(false);
+		float partialTick = mc.isPaused() ? 0.0F : event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
 		if (!iris) {
 			if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
@@ -183,7 +187,7 @@ public final class TelegraphEffect {
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
 
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
 		RenderSystem.applyModelViewMatrix();
@@ -225,7 +229,8 @@ public final class TelegraphEffect {
 		float ringAlpha = (bloom ? 1.0F : RING_ALPHA) * pulse;
 		float thickness = bloom ? RING_THICKNESS * 2.4F : RING_THICKNESS;
 
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+		Tesselator tesselator = Tesselator.getInstance();
+		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 		buffer.addVertex(pose, 0.0F, 0.0F, 0.0F).setColor(r, g, b, fillAlpha);
 		for (int i = 0; i <= SEGMENTS; i++) {
 			double angle = (Math.PI * 2.0D / SEGMENTS) * i;
@@ -233,7 +238,7 @@ public final class TelegraphEffect {
 			float pz = (float) (Math.sin(angle) * fillRadius);
 			buffer.addVertex(pose, px, 0.0F, pz).setColor(r, g, b, fillAlpha * 0.45F);
 		}
-		draw(buffer);
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
 
 		ring(pose, Math.max(0.0F, mark.radius - thickness), mark.radius, r, g, b, ringAlpha, ringAlpha);
 		ring(pose, mark.radius, mark.radius + thickness * 1.6F, r, g, b, ringAlpha * 0.55F, 0.0F);
@@ -243,7 +248,8 @@ public final class TelegraphEffect {
 	}
 
 	private static void ring(Matrix4f pose, float inner, float outer, float r, float g, float b, float innerAlpha, float outerAlpha) {
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
+		Tesselator tesselator = Tesselator.getInstance();
+		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 		for (int i = 0; i <= SEGMENTS; i++) {
 			double angle = (Math.PI * 2.0D / SEGMENTS) * i;
 			float cos = (float) Math.cos(angle);
@@ -251,7 +257,7 @@ public final class TelegraphEffect {
 			buffer.addVertex(pose, cos * inner, 0.0F, sin * inner).setColor(r, g, b, innerAlpha);
 			buffer.addVertex(pose, cos * outer, 0.0F, sin * outer).setColor(r, g, b, outerAlpha);
 		}
-		draw(buffer);
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
 	}
 
 	private static void drawLane(Matrix4f pose, Lane lane, Vec3 camPos, float partialTick, boolean bloom) {
@@ -316,14 +322,15 @@ public final class TelegraphEffect {
 
 	private static void strip(Matrix4f pose, Vec3[] points, Vec3[] sides, float from, float to, float r, float g, float b,
 							  float fromAlpha, float toAlpha) {
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
+		Tesselator tesselator = Tesselator.getInstance();
+		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
 		for (int i = 0; i < points.length; i++) {
 			Vec3 a = points[i].add(sides[i].scale(from));
 			Vec3 c = points[i].add(sides[i].scale(to));
 			buffer.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(r, g, b, fromAlpha);
 			buffer.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(r, g, b, toAlpha);
 		}
-		draw(buffer);
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
 	}
 
 	private static void chevronArm(Matrix4f pose, Vec3 tip, Vec3 dir, Vec3 sideOffset, float arm, float r, float g, float b, float alpha) {
@@ -331,15 +338,12 @@ public final class TelegraphEffect {
 		Vec3 back = dir.scale(CHEVRON_THICKNESS);
 		Vec3[] corners = {outer, tip, tip.subtract(back), outer.subtract(back)};
 
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		Tesselator tesselator = Tesselator.getInstance();
+		BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		for (Vec3 corner : corners) {
 			buffer.addVertex(pose, (float) corner.x, (float) corner.y, (float) corner.z).setColor(r, g, b, alpha);
 		}
-		draw(buffer);
-	}
-
-	private static void draw(BufferBuilder buffer) {
-		BufferUploader.drawWithShader(buffer.buildOrThrow());
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
 	}
 
 	private static PoseStack viewStack(Camera camera) {

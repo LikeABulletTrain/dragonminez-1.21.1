@@ -9,8 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.CropGrowEvent;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Supplier;
@@ -57,12 +56,9 @@ public class StatCropBlock extends CropBlock {
 
 		float speed = getGrowthSpeed(state, level, pos);
 		boolean shouldGrow = random.nextInt((int) (NATURAL_GROWTH_DELAY * 25.0F / speed) + 1) == 0;
-		CropGrowEvent.Pre event = NeoForge.EVENT_BUS.post(new CropGrowEvent.Pre(level, pos, state));
-		boolean grow = event.getResult() == CropGrowEvent.Pre.Result.GROW
-				|| event.getResult() == CropGrowEvent.Pre.Result.DEFAULT && shouldGrow;
-		if (grow) {
+		if (net.neoforged.neoforge.common.CommonHooks.canCropGrow(level, pos, state, shouldGrow)) {
 			level.setBlock(pos, this.getStateForAge(age + 1), 2);
-			NeoForge.EVENT_BUS.post(new CropGrowEvent.Post(level, pos, state, level.getBlockState(pos)));
+			net.neoforged.neoforge.common.CommonHooks.fireCropGrowPost(level, pos, state);
 		}
 	}
 

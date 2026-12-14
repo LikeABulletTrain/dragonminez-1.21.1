@@ -1,7 +1,6 @@
 package com.dragonminez.server.world.dimension;
 
 import com.dragonminez.Reference;
-import com.dragonminez.client.util.ClientStateHelper;
 import com.dragonminez.client.render.DMZCloudsRenderer;
 import com.dragonminez.client.systems.DragonSkyState;
 import com.dragonminez.server.world.biome.DemonRealmBiomes;
@@ -65,6 +64,8 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 	@Override
 	public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
 		return false;
 	}
 
@@ -216,10 +217,12 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 		return f / (4.0F - 3.0F * f);
 	}
 
-	protected void renderCloudLayer(PoseStack poseStack, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 color, float cloudHeight, float cloudTicks) {
+	protected void renderCloudLayer(Matrix4f modelViewMatrix, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, Vec3 color, float cloudHeight, float cloudTicks) {
+        PoseStack poseStack = new PoseStack();
+        poseStack.mulPose(modelViewMatrix);
 		float shade = Mth.lerp(DragonSkyState.darkness(partialTick), 1.0F, DRAGON_NIGHT_CLOUD_SHADE);
 		RenderSystem.setShaderColor(shade, shade, shade, 1.0F);
-		this.cloudRenderer.render(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, color, cloudHeight, cloudTicks);
+		this.cloudRenderer.render(poseStack, projectionMatrix, partialTick, camX, camY, camZ, color, cloudHeight, cloudTicks);
 		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 	}
 
@@ -271,8 +274,10 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 		builder.addVertex(position.x, position.y, position.z).setColor(shade, shade, shade, 1.0F);
 	}
 
-	protected static boolean renderDragonNightVanillaSky(ClientLevel level, float partialTick, PoseStack poseStack, Camera camera, Matrix4f projectionMatrix,
+	protected static boolean renderDragonNightVanillaSky(ClientLevel level, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix,
 														 boolean isFoggy, Runnable setupFog, Vec3 nightSky, float nightStars, Vec3 starTint) {
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
 		float night = DragonSkyState.darkness(partialTick);
 		if (night <= 0.0F) return false;
 
@@ -349,10 +354,11 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 	private static void drawSunAndMoon(Matrix4f pose, int moonPhase, float sunAlpha, float moonAlpha) {
 		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		BufferBuilder builder;
 		if (sunAlpha > 0.0F) {
 			RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, sunAlpha);
 			RenderSystem.setShaderTexture(0, VANILLA_SUN);
-			BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+			builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 			builder.addVertex(pose, -30.0F, 100.0F, -30.0F).setUv(0.0F, 0.0F);
 			builder.addVertex(pose, 30.0F, 100.0F, -30.0F).setUv(1.0F, 0.0F);
 			builder.addVertex(pose, 30.0F, 100.0F, 30.0F).setUv(1.0F, 1.0F);
@@ -366,7 +372,7 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 		float v0 = (moonPhase / 4 % 2) / 2.0F;
 		float u1 = u0 + 0.25F;
 		float v1 = v0 + 0.5F;
-		BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+		builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 		builder.addVertex(pose, -20.0F, -100.0F, 20.0F).setUv(u1, v1);
 		builder.addVertex(pose, 20.0F, -100.0F, 20.0F).setUv(u0, v1);
 		builder.addVertex(pose, 20.0F, -100.0F, -20.0F).setUv(u0, v0);
@@ -396,15 +402,15 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		@Override
 		public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
-			PoseStack poseStack = new PoseStack();
-			poseStack.mulPose(modelViewMatrix);
-			return renderDragonNightVanillaSky(level, partialTick, poseStack, camera, projectionMatrix, isFoggy, setupFog, NIGHT_SKY, NIGHT_STARS, STAR_TINT);
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
+			return renderDragonNightVanillaSky(level, partialTick, modelViewMatrix, camera, projectionMatrix, isFoggy, setupFog, NIGHT_SKY, NIGHT_STARS, STAR_TINT);
 		}
 
 		@Override
 		public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX, double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
 			if (DragonSkyState.darkness(partialTick) <= 0.0F) return false;
-			renderCloudLayer(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, level.getCloudColor(partialTick), this.getCloudHeight(), ticks + partialTick);
+			renderCloudLayer(modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, level.getCloudColor(partialTick), this.getCloudHeight(), ticks + partialTick);
 			return true;
 		}
 	}
@@ -432,61 +438,14 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		@Override
 		public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
-			if (!ClientStateHelper.isPorungaActive) {
-				PoseStack poseStack = new PoseStack();
-				poseStack.mulPose(modelViewMatrix);
-				return renderDragonNightVanillaSky(level, partialTick, poseStack, camera, projectionMatrix, isFoggy, setupFog, NIGHT_SKY, NIGHT_STARS, STAR_TINT);
-			}
-
-			RenderSystem.enableBlend();
-			RenderSystem.defaultBlendFunc();
-			RenderSystem.depthMask(false);
-
-			RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-			Tesselator tesselator = Tesselator.getInstance();
-			PoseStack poseStack = new PoseStack();
-			poseStack.mulPose(modelViewMatrix);
-
-			float r = 0.05f;
-			float g = 0.05f;
-			float b = 0.05f;
-			float a = 1.0f;
-
-			for (int i = 0; i < 6; ++i) {
-				poseStack.pushPose();
-				if (i == 1) poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90.0F));
-				if (i == 2) poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90.0F));
-				if (i == 3) poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(180.0F));
-				if (i == 4) poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(90.0F));
-				if (i == 5) poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90.0F));
-
-				Matrix4f matrix4f = poseStack.last().pose();
-
-				BufferBuilder bufferbuilder = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-				bufferbuilder.addVertex(matrix4f, -100.0F, -100.0F, -100.0F).setColor(r, g, b, a);
-				bufferbuilder.addVertex(matrix4f, -100.0F, -100.0F, 100.0F).setColor(r, g, b, a);
-				bufferbuilder.addVertex(matrix4f, 100.0F, -100.0F, 100.0F).setColor(r, g, b, a);
-				bufferbuilder.addVertex(matrix4f, 100.0F, -100.0F, -100.0F).setColor(r, g, b, a);
-				com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
-
-				poseStack.popPose();
-			}
-
-			RenderSystem.depthMask(true);
-			RenderSystem.disableBlend();
-
-			return true;
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
+			return renderDragonNightVanillaSky(level, partialTick, modelViewMatrix, camera, projectionMatrix, isFoggy, setupFog, NIGHT_SKY, NIGHT_STARS, STAR_TINT);
 		}
 
 		@Override
 		public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX, double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
-			if (DragonSkyState.darkness(partialTick) > 0.0F) {
-				renderCloudLayer(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, CLOUD_COLOR, this.getCloudHeight(), level.getGameTime() + partialTick);
-			} else {
-				Vec3 namekGreen = new Vec3(0.659D, 0.922D, 0.443D);
-				this.cloudRenderer.render(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, namekGreen, this.getCloudHeight(), level.getGameTime() + partialTick);
-			}
+			renderCloudLayer(modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, CLOUD_COLOR, this.getCloudHeight(), level.getGameTime() + partialTick);
 			return true;
 		}
 
@@ -518,6 +477,8 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		@Override
 		public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
 			return true;
 		}
 
@@ -547,7 +508,6 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		private static final float[] CLOUD_STOPS = {0.0F, 6.0F, 15.0F, 30.0F, 55.0F, 90.0F};
 		private static final Vec3[] CLOUD_COLORS = colors(0xEBA9C2, 0xF2BFA8, 0xE39BC6, 0xB985C8, 0x8E6CBF, 0x6A55A8);
-		private static final float[] CLOUD_HEIGHTS = {DemonRealmGeneration.FIRST_CLOUDS, DemonRealmGeneration.SECOND_CLOUDS, DemonRealmGeneration.THIRD_CLOUDS};
 
 		private static final float[] TOURNAMENT_STOPS = {-90.0F, -20.0F, 0.0F, 8.0F, 20.0F, 40.0F, 65.0F, 90.0F};
 		private static final Vec3[] TOURNAMENT_COLORS = colors(0x3F8F48, 0x8AD66C, 0xA9E67E, 0x86D46A, 0x55B452, 0x2E8A45, 0x17603A, 0x0C402A);
@@ -626,16 +586,13 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		@Override
 		public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX, double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
-			double[] weights = layerWeights(camY);
-			int layer = weights[0] >= weights[1] ? 0 : (weights[1] >= weights[2] ? 1 : 2);
-			renderCloudLayer(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, CLOUD_COLORS[layer], CLOUD_HEIGHTS[layer], level.getGameTime() + partialTick);
 			return true;
 		}
 
 		@Override
 		public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
-			PoseStack poseStack = new PoseStack();
-			poseStack.mulPose(modelViewMatrix);
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
 			double[] weights = layerWeights(camera.getPosition().y);
 			float hell = (float) weights[0];
 			float cloud = (float) weights[1];
@@ -776,8 +733,8 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 
 		@Override
 		public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
-			PoseStack poseStack = new PoseStack();
-			poseStack.mulPose(modelViewMatrix);
+            PoseStack poseStack = new PoseStack();
+            poseStack.mulPose(modelViewMatrix);
 			double[] weights = layerWeights(camera.getPosition().y);
 			float night = DragonSkyState.darkness(partialTick);
 
@@ -813,7 +770,7 @@ public class CustomSpecialEffects extends DimensionSpecialEffects {
 		public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX, double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
 			double[] weights = layerWeights(camY);
 			int layer = weights[0] >= weights[1] ? 0 : (weights[1] >= weights[2] ? 1 : 2);
-			renderCloudLayer(poseStack, modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, CLOUD_COLORS[layer], CLOUD_HEIGHTS[layer], level.getGameTime() + partialTick);
+			renderCloudLayer(modelViewMatrix, projectionMatrix, partialTick, camX, camY, camZ, CLOUD_COLORS[layer], CLOUD_HEIGHTS[layer], level.getGameTime() + partialTick);
 			return true;
 		}
 

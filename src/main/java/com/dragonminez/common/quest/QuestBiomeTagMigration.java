@@ -45,7 +45,7 @@ public final class QuestBiomeTagMigration {
         return root;
     }
 
-    private static boolean normalize(JsonElement element) {
+    public static boolean normalize(JsonElement element) {
         boolean changed = false;
         if (element instanceof JsonObject object) {
             JsonElement type = object.get("type");

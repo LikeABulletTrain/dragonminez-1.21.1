@@ -24,7 +24,7 @@ public class StructurePlanSavedData extends SavedData {
 	private final Set<Integer> exhausted = new HashSet<>();
 
 	public static StructurePlanSavedData get(ServerLevel level) {
-		return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(StructurePlanSavedData::new, StructurePlanSavedData::load), NAME);
+		return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(StructurePlanSavedData::new, (tag, registries) -> StructurePlanSavedData.load(tag)), NAME);
 	}
 
 	public boolean isResolved() {
@@ -62,7 +62,7 @@ public class StructurePlanSavedData extends SavedData {
 		if (built.add(salt)) setDirty();
 	}
 
-	public static StructurePlanSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+	public static StructurePlanSavedData load(CompoundTag tag) {
 		StructurePlanSavedData data = new StructurePlanSavedData();
 		data.resolved = tag.getBoolean("resolved");
 		ListTag list = tag.getList("positions", Tag.TAG_COMPOUND);

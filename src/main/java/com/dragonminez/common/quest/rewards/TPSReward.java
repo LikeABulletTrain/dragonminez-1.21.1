@@ -1,11 +1,13 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.client.util.NumberFormattingUtil;
 import com.dragonminez.common.quest.QuestReward;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+@Getter
 
 public class TPSReward extends QuestReward {
 	private final int amount;
@@ -33,15 +35,14 @@ public class TPSReward extends QuestReward {
 
 	@Override
 	public Component getDescription() {
-		return Component.translatable("gui.dragonminez.quests.rewards.tps", NumberFormattingUtil.formatFullTps(amount));
+		return Component.translatable(
+				"gui.dragonminez.quests.rewards.tps",
+				NumberFormattingUtil.formatFullTps(amount)
+		);
 	}
 
 	@Override
 	public Component getDescription(double rewardMultiplier) {
 		return Component.translatable("gui.dragonminez.quests.rewards.tps", scaledAmount(rewardMultiplier));
-	}
-
-	public int getAmount() {
-		return this.amount;
 	}
 }

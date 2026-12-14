@@ -22,15 +22,17 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 public final class GeteStarRenderers {
 
     private GeteStarRenderers() {}
 
-	private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 pos, float u, float v,
+    private static void vertex(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, Vec3 pos, float u, float v,
                                int light, Vec3 n) {
-		consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).setColor(1.0F, 1.0F, 1.0F, 1.0F).setUv(u, v)
-				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
+        com.dragonminez.client.render.util.RenderNormals.set(consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).setColor(1.0F, 1.0F, 1.0F, 1.0F).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light), normal, (float) n.x, (float) n.y, (float) n.z);
     }
 
     public static class BindRenderer extends EntityRenderer<GeteStarEntities.Bind> {
@@ -88,7 +90,7 @@ public final class GeteStarRenderers {
                     double u = 1.0D - t;
                     Vec3 current = from.scale(u * u).add(control.scale(2.0D * u * t)).add(to.scale(t * t));
                     double step = current.distanceTo(previous);
-					this.tube(consumer, last, previous, current,
+                    this.tube(consumer, last.pose(), last.normal(), previous, current,
                             (float) (travelled - scroll), (float) (travelled + step - scroll), packedLight);
                     travelled += step;
                     previous = current;
@@ -111,7 +113,7 @@ public final class GeteStarRenderers {
                     up.add(0.0D, -0.6D, 0.0D).add(right.scale(-0.3D))};
         }
 
-        private void tube(VertexConsumer consumer, PoseStack.Pose pose, Vec3 from, Vec3 to, float v0, float v1, int light) {
+        private void tube(VertexConsumer consumer, Matrix4f pose, Matrix3f normal, Vec3 from, Vec3 to, float v0, float v1, int light) {
             Vec3 dir = to.subtract(from);
             if (dir.lengthSqr() < 1.0E-6D) return;
             dir = dir.normalize();
@@ -125,10 +127,10 @@ public final class GeteStarRenderers {
                 Vec3 n = c0.add(c1).normalize();
                 float u0 = side * 0.25F;
                 float u1 = u0 + 0.25F;
-                vertex(consumer, pose, from.add(c0), u0, v0, light, n);
-                vertex(consumer, pose, from.add(c1), u1, v0, light, n);
-                vertex(consumer, pose, to.add(c1), u1, v1, light, n);
-                vertex(consumer, pose, to.add(c0), u0, v1, light, n);
+                vertex(consumer, pose, normal, from.add(c0), u0, v0, light, n);
+                vertex(consumer, pose, normal, from.add(c1), u1, v0, light, n);
+                vertex(consumer, pose, normal, to.add(c1), u1, v1, light, n);
+                vertex(consumer, pose, normal, to.add(c0), u0, v1, light, n);
             }
         }
 

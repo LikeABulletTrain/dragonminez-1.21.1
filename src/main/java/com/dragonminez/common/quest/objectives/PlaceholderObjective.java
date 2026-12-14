@@ -1,8 +1,12 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+import lombok.Getter;
 
+@Getter
 public class PlaceholderObjective extends QuestObjective {
+
 	private final String originalType;
 	private final String reason;
 	private final boolean typeKnown;
@@ -17,17 +21,5 @@ public class PlaceholderObjective extends QuestObjective {
 	@Override
 	public boolean checkProgress(Object... params) {
 		return false;
-	}
-
-	public String getOriginalType() {
-		return this.originalType;
-	}
-
-	public String getReason() {
-		return this.reason;
-	}
-
-	public boolean isTypeKnown() {
-		return this.typeKnown;
 	}
 }

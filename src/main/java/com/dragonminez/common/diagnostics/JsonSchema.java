@@ -24,6 +24,8 @@ public final class JsonSchema {
 
 	public static void check(String source, String file, String path, JsonObject json, Class<?> type) {
 		if (json == null || type == null || !type.getName().startsWith("com.dragonminez")) return;
+		var kind = com.dragonminez.common.config.schema.ContentAdapters.kind(type);
+		if (kind != null) json = com.dragonminez.common.config.schema.ContentSchema.decode(kind, json);
 		Map<String, Field> fields = fieldsOf(type);
 		Set<String> removed = removedKeysOf(type);
 		for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
@@ -31,6 +33,9 @@ public final class JsonSchema {
 			if (isComment(key)) continue;
 			Field field = fields.get(key);
 			if (field == null) {
+                if(type==com.dragonminez.common.config.FormConfig.FormData.class &&
+                        com.dragonminez.common.config.schema.ContentSchema.paths(com.dragonminez.common.config.schema.ContentSchema.Kind.FORM)
+                            .getOrDefault(key,"").startsWith("legacy."))continue;
 				if (!removed.contains(key)) JsonLoadReport.error(source, file, "unknown field '" + key + "'" + at(path) + " (ignored)");
 				continue;
 			}

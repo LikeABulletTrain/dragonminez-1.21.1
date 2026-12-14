@@ -3,7 +3,6 @@ package com.dragonminez.server.world.structure.fitted;
 import com.dragonminez.server.world.structure.helper.MainStructureTypes;
 import com.dragonminez.server.world.structure.placement.IncrementalStructure;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
@@ -12,7 +11,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import java.util.Optional;
 
 public class IncrementalFittedTemplateStructure extends FittedTemplateStructure implements IncrementalStructure {
-	public static final MapCodec<IncrementalFittedTemplateStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+	public static final com.mojang.serialization.MapCodec<IncrementalFittedTemplateStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
 			settingsCodec(instance),
 			ResourceLocation.CODEC.fieldOf("template").forGetter(FittedTemplateStructure::template),
 			TerrainFit.CODEC.optionalFieldOf("terrain_fit", TerrainFit.NONE).forGetter(FittedTemplateStructure::fit),

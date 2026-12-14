@@ -66,7 +66,7 @@ public class KillDriverEntity extends AbstractKiProjectile {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(RING_YAW, 0.0F);
         builder.define(RING_PITCH, 0.0F);

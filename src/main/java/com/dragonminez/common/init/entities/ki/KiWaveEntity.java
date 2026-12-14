@@ -1,10 +1,7 @@
 package com.dragonminez.common.init.entities.ki;
 
-import com.dragonminez.common.compat.CameraAimHelper;
-
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.combat.util.MultipartTargeting;
-import com.dragonminez.common.compat.SableCompat;
 import com.dragonminez.common.init.*;
 import com.dragonminez.common.init.particles.KiLightningParticle;
 import com.dragonminez.common.init.particles.KiSheddingParticle;
@@ -72,7 +69,7 @@ public class KiWaveEntity extends AbstractKiProjectile {
      */
     @Override
     protected float castClearanceRadius() {
-        return this.isFiring() ? this.getSize() : this.getCastSize() * 1.5F;
+        return this.isFiring() ? this.getSize() * 3.2F : this.getCastSize() * 1.5F;
     }
 
     private float calcWaveForwardOffset(LivingEntity owner) {
@@ -383,7 +380,7 @@ public class KiWaveEntity extends AbstractKiProjectile {
     public void setupMouthBlastPlayer(LivingEntity owner, float damage, float speed, int color, int colorBorder, float size) {
         this.setKiRenderType(0);
         this.setSize(size);
-        this.setCastSize(size / 2);
+        this.setCastSize(.2F * ownerScaleOf(owner));
         this.setKiDamage(damage);
         this.setKiSpeed(speed);
         this.setColors(color, colorBorder, 0xFFFFFF);
@@ -454,7 +451,7 @@ public class KiWaveEntity extends AbstractKiProjectile {
         this.setFireTick(this.tickCount);
 
         if (this.getOwner() instanceof LivingEntity livingOwner) {
-            updatePositionRelativeToOwner(livingOwner, false, CameraAimHelper.resolve(livingOwner));
+            updatePositionRelativeToOwner(livingOwner, false);
             if (!this.level().isClientSide && this.isHeatDome()) {
                 KiTechniqueHandler.HeatDome.launchTarget(livingOwner, this);
             }
@@ -471,6 +468,10 @@ public class KiWaveEntity extends AbstractKiProjectile {
         double y = isCasting
                 ? ownerCastCenterY(owner)
                 : owner.getY() + owner.getBbHeight() + KiTechniqueHandler.HeatDome.BEAM_HEAD_OFFSET * ownerScaleOf(owner);
+        if (!isCasting) {
+            castPlane(new Vec3(owner.getX(), y, owner.getZ()), new Vec3(0, 1, 0));
+            y += castClearanceRadius();
+        }
         this.setPos(owner.getX(), y, owner.getZ());
 
         float yaw = owner.getYRot();
@@ -481,14 +482,13 @@ public class KiWaveEntity extends AbstractKiProjectile {
     }
 
     private void updatePositionRelativeToOwner(LivingEntity owner, boolean isCasting) {
-        updatePositionRelativeToOwner(owner, isCasting, owner.getLookAngle());
-    }
-
-    private void updatePositionRelativeToOwner(LivingEntity owner, boolean isCasting, Vec3 look) {
+        com.dragonminez.common.stats.techniques.KiPose.apply(this, owner);
         if (this.isHeatDome()) {
             this.updateHeatDomePosition(owner, isCasting);
             return;
         }
+
+        Vec3 look = isCasting?Vec3.directionFromRotation(0,owner.yBodyRot):this.level().isClientSide?Vec3.directionFromRotation(this.getFixedPitch(),this.getFixedYaw()):com.dragonminez.common.combat.aim.KiAim.direction(owner,owner.getEyePosition());
         Vec3 newPos;
 
         double centerX = owner.getX();
@@ -496,12 +496,14 @@ public class KiWaveEntity extends AbstractKiProjectile {
         double centerZ = owner.getZ();
         Vec3 hitboxCenter = new Vec3(centerX, centerY, centerZ);
 
-        if (isCasting || this.isContinuousFollow()) {
+        if (isCasting || this.isContinuousFollow() || this.isFiring()) {
             Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
             Vec3 up = right.cross(look).normalize();
 
-            Vec3 offset = castOffset(owner, right, up, look,
-                    this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z));
+            Vec3 offset = isCasting
+                    ? heldCastOffset(owner, this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z))
+                    : castOffset(owner, right, up, look,
+                            this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z));
 
             newPos = hitboxCenter.add(offset);
         } else {
@@ -511,7 +513,9 @@ public class KiWaveEntity extends AbstractKiProjectile {
         }
 
         this.setPos(newPos.x, newPos.y, newPos.z);
+        if (!isCasting) castPlane(newPos.subtract(look.scale(castClearanceRadius())), look);
 
+        if(!isCasting&&!this.level().isClientSide)look=com.dragonminez.common.combat.aim.KiAim.direction(owner,newPos);
         float horizontalDistance = (float) Math.sqrt(look.x * look.x + look.z * look.z);
         float exactPitch = (float) (-(Mth.atan2(look.y, horizontalDistance) * (180F / Math.PI)));
         float exactYaw = (float) (Mth.atan2(look.z, look.x) * (180F / Math.PI) - 90.0F);
@@ -578,8 +582,11 @@ public class KiWaveEntity extends AbstractKiProjectile {
 
     @Override
     public void tick() {
+        if (!level().isClientSide && !com.dragonminez.common.combat.logic.player.KiChargeTracker.validate(this)) { discard(); return; }
+        growCharge();
         this.baseTick();
-        this.setDeltaMovement(0, 0, 0);
+        if (isReleased()) setPos(position().add(getDeltaMovement()));
+        else this.setDeltaMovement(0, 0, 0);
 
         int renderType = this.getKiRenderType();
         if ((renderType == 1 || renderType == 0) && this.getSteerRate() <= 0.0F) {
@@ -656,24 +663,20 @@ public class KiWaveEntity extends AbstractKiProjectile {
                 float targetLen = currentLen + currentSpeed;
                 Vec3 tipPos = startPos.add(dir.scale(targetLen));
 
+                this.destroyBlocksAtTip(tipPos);
+
                 HitResult hitResult = this.level().clip(new ClipContext(
                         startPos.add(dir.scale(currentLen)), tipPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this
                 ));
 
                 if (hitResult.getType() == HitResult.Type.BLOCK) {
-					BlockHitResult blockHit = (BlockHitResult) hitResult;
-					BlockPos hitPos = blockHit.getBlockPos();
-					Vec3 worldHit = SableCompat.projectToWorld(this.level(), blockHit.getLocation());
+                    BlockPos hitPos = ((BlockHitResult)hitResult).getBlockPos();
                     if (this.level().getBlockState(hitPos).getExplosionResistance(this.level(), hitPos, null) >= 1000) {
-						targetLen = (float) worldHit.distanceTo(startPos);
+                        targetLen = (float) hitResult.getLocation().distanceTo(startPos);
                         currentSpeed = 0.0F;
                         this.setKiSpeed(currentSpeed);
-					} else {
-						destroyBlocksAt(hitPos);
-					}
-				} else {
-					destroyBlocksAtTip(tipPos);
-				}
+                    }
+                }
 
                 this.setBeamLength(targetLen);
 
@@ -761,37 +764,7 @@ public class KiWaveEntity extends AbstractKiProjectile {
     }
 
     private boolean destroyBlocksAtTip(Vec3 tipPos) {
-		return destroyBlocksAt(BlockPos.containing(tipPos));
-	}
-
-	private boolean destroyBlocksAt(BlockPos center) {
-        boolean hitSomething = false;
-        float eatRadius = this.scaledDestructionRadius(this.getSize() * 3.2F);
-        int bRad = Math.round(eatRadius);
-        Level level = this.level();
-
-        for (int x = -bRad; x <= bRad; x++) {
-            for (int y = -bRad; y <= bRad; y++) {
-                for (int z = -bRad; z <= bRad; z++) {
-                    if (x * x + y * y + z * z <= eatRadius * eatRadius) {
-                        BlockPos targetPos = center.offset(x, y, z);
-                        if (!level.getBlockState(targetPos).isAir() && level.getBlockState(targetPos).getExplosionResistance(level, targetPos, null) < 1000 && this.destroyKiBlock(targetPos, false)) {
-                            hitSomething = true;
-                            if (level instanceof ServerLevel serverLevel) {
-                                if (this.random.nextFloat() < 0.25F) {
-                                    serverLevel.sendParticles(
-                                            ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                                            targetPos.getX() + 0.5, targetPos.getY() + 0.5, targetPos.getZ() + 0.5,
-                                            1, 0.5D, 0.5D, 0.5D, 0.05D
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return hitSomething;
+        return this.eatKiSphere(BlockPos.containing(tipPos), this.scaledDestructionRadius(this.getSize() * 4.0F));
     }
 
     private void spawnOriginSplash() {
@@ -949,6 +922,9 @@ public class KiWaveEntity extends AbstractKiProjectile {
         pCompound.putFloat("OffsetY", this.entityData.get(OFFSET_Y));
         pCompound.putFloat("OffsetZ", this.entityData.get(OFFSET_Z));
         pCompound.putBoolean("ContinuousFollow", isContinuousFollow());
+        pCompound.putFloat("BeamLength", getBeamLength());
+        pCompound.putFloat("FixedYaw", getFixedYaw());
+        pCompound.putFloat("FixedPitch", getFixedPitch());
     }
 
     @Override
@@ -960,5 +936,8 @@ public class KiWaveEntity extends AbstractKiProjectile {
         if (pCompound.contains("OffsetY")) this.entityData.set(OFFSET_Y, pCompound.getFloat("OffsetY"));
         if (pCompound.contains("OffsetZ")) this.entityData.set(OFFSET_Z, pCompound.getFloat("OffsetZ"));
         if (pCompound.contains("ContinuousFollow")) setContinuousFollow(pCompound.getBoolean("ContinuousFollow"));
+        if (pCompound.contains("BeamLength")) setBeamLength(pCompound.getFloat("BeamLength"));
+        if (pCompound.contains("FixedYaw")) entityData.set(FIXED_YAW, pCompound.getFloat("FixedYaw"));
+        if (pCompound.contains("FixedPitch")) entityData.set(FIXED_PITCH, pCompound.getFloat("FixedPitch"));
     }
 }

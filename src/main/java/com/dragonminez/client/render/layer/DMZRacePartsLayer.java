@@ -47,7 +47,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
-import software.bernie.geckolib.util.RenderUtil;
+
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
@@ -119,9 +119,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 		renderOriginBones(poseStack, animatable, playerBone, isLimb, renderType, bufferSource, partialTick, packedLight, packedOverlay);
 		if (!"head".equals(anchor) && !"body".equals(anchor) && !isLimb) return;
 
-		if (!animatable.hasEffect(MainEffects.CANDY)
-				&& !HeadPortraitRenderer.isActive()
-				&& FirstPersonManager.shouldRenderFirstPerson(animatable)) {
+		if (!HeadPortraitRenderer.isActive() && FirstPersonManager.shouldRenderFirstPerson(animatable)) {
 			var stats = StatsProvider.get(StatsCapability.INSTANCE, animatable).orElse(new StatsData(animatable));
 			if ("body".equals(anchor) && !animatable.isSpectator() && stats.getStatus().isHasCreatedCharacter()) {
 				boolean isOozaru = stats.getCharacter().getActiveForm() != null && stats.getCharacter().getActiveForm().contains("ozaru");
@@ -133,7 +131,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 					}
 				}
 			}
-			if (renderType != null) bufferSource.getBuffer(renderType);
+			bufferSource.getBuffer(renderType);
 			return;
 		}
 
@@ -145,7 +143,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 				renderWeights(poseStack, animatable, bufferSource, anchor, partialTick, packedLight, alpha);
 				renderSolarisSmoke(poseStack, animatable, stats.getCharacter(), playerBone, bufferSource, partialTick);
 			}
-			if (renderType != null) bufferSource.getBuffer(renderType);
+			bufferSource.getBuffer(renderType);
 			return;
 		}
 
@@ -168,7 +166,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 			}
 		}
 
-		if (renderType != null) bufferSource.getBuffer(renderType);
+		bufferSource.getBuffer(renderType);
 	}
 
 	private void renderRacePartsForAnchor(PoseStack poseStack, T animatable, BakedGeoModel playerModel, MultiBufferSource bufferSource, StatsData stats, String anchor, float partialTick, int packedLight, int packedOverlay, float alpha, float tintProgress) {
@@ -322,7 +320,8 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 				float tailAlpha = alpha * enrolledAlpha;
 				partsModel.getBone("tailenrolled").ifPresent(targetBone -> {
 					syncTargetBoneAndParents(targetBone, playerModel);
-					float[] tailColor = resolveTailColor(stats);
+					if(!com.dragonminez.api.forms.FormVisuals.flag(stats,"tail",true))return;
+		float[] tailColor = resolveTailColor(stats);
 					float[] tintedColor = applyAuraTint(tailColor[0], tailColor[1], tailColor[2], formTintColor, formTintIntensity, topAuraColor, tintProgress);
 					float[] shadowColor = tintedShadow(tailColor, formTintColor, formTintIntensity, topAuraColor, tintProgress);
 					renderTargetedBone(targetBone, poseStack, bufferSource, animatable, tailRenderType, tintedColor[0], tintedColor[1], tintedColor[2], tailAlpha, partialTick, packedLight);
@@ -365,6 +364,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 
 	private void renderBorrowedSaiyanTail(PoseStack poseStack, T animatable, BakedGeoModel playerModel, BakedGeoModel partsModel, MultiBufferSource bufferSource, StatsData stats, boolean leaderTail,
 										  float partialTick, int packedLight, int packedOverlay, float alpha, float[] formTint, float formTintIntensity, float[] auraColor, float tintProgress) {
+		if(!com.dragonminez.api.forms.FormVisuals.flag(stats,"tail",true))return;
 		float[] tailColor = resolveTailColor(stats);
 		if (stats.getStatus().isTailVisible()) {
 			float[] color = tint(tailColor, formTint, formTintIntensity, auraColor, tintProgress, BODY_AURA_TINT);
@@ -457,7 +457,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 		float[] baseTail = character.getBodyColor2() != null && !character.getBodyColor2().isEmpty()
 				? character.getRgbBodyColor2()
 				: ColorUtils.hexToRgb("#572117");
-		return FormVisualTransition.color(stats, baseTail, FormConfig.FormData::getRgbBodyColor2);
+		return com.dragonminez.api.forms.FormVisuals.color(stats,"tail",FormVisualTransition.color(stats, baseTail, FormConfig.FormData::getRgbBodyColor2));
 	}
 
 	private float[] tintedShadow(float[] color, float[] formTintColor, float formTintIntensity, float[] auraColor, float tintProgress) {
@@ -466,9 +466,8 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 	}
 
 	private void renderTargetedBone(GeoBone targetBone, PoseStack poseStack, MultiBufferSource bufferSource, T animatable, RenderType renderType, float r, float g, float b, float alpha, float partialTick, int packedLight) {
-		if (renderType == null) return;
 		VertexConsumer buffer = bufferSource.getBuffer(renderType);
-		getRenderer().renderRecursively(poseStack, animatable, targetBone, renderType, bufferSource, buffer, true, partialTick, packedLight, OverlayTexture.NO_OVERLAY, com.dragonminez.client.render.util.RenderBufferUtil.packColor(r, g, b, alpha));
+		getRenderer().renderRecursively(poseStack, animatable, targetBone, renderType, bufferSource, buffer, true, partialTick, packedLight, OverlayTexture.NO_OVERLAY, com.dragonminez.client.render.util.RenderColors.pack(r, g, b, alpha));
 	}
 
 	private float[] resolveBodyColor1(StatsData stats) {
@@ -575,7 +574,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 
 		partsModel.getBone("evil_eye").ifPresent(bone -> {
 			poseStack.pushPose();
-			RenderUtil.prepMatrixForBone(poseStack, bone);
+			software.bernie.geckolib.util.RenderUtil.prepMatrixForBone(poseStack, bone);
 			poseStack.translate(bone.getPivotX() / 16f, bone.getPivotY() / 16f, bone.getPivotZ() / 16f);
 			PoseStack.Pose pose = poseStack.last();
 			VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(DEMON_EYE_TEXTURE));
@@ -684,6 +683,7 @@ public class DMZRacePartsLayer<T extends AbstractClientPlayer & GeoAnimatable> e
 				}
 			}
 			case PICCOLO_CAPE -> {
+                if (!com.dragonminez.client.render.cloth.CapeCloth.visible()) return;
 				switch (anchor) {
 					case "body" -> {
 						GeoBone capeBone = weightModel.getBone("cape").orElse(null);

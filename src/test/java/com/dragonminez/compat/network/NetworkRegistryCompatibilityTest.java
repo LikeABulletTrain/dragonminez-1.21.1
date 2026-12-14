@@ -8,6 +8,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NetworkRegistryCompatibilityTest {
     @Test
+    void refreshesDeferredProtocolAndStillRejectsInvalidVersions() {
+        var version = new java.util.concurrent.atomic.AtomicReference<>("1.0");
+        SimpleChannel channel = NetworkRegistry.newSimpleChannel(
+                ResourceLocation.fromNamespaceAndPath("dragonminez", "deferred_protocol_test"),
+                version::get, value -> value.equals("1.0") || value.equals("2.0"),
+                value -> value.equals("1.0") || value.equals("2.0"));
+        version.set("2.0");
+        assertEquals("2.0", channel.protocolVersion());
+        version.set("3.0");
+        try { assertThrows(IllegalStateException.class, channel::protocolVersion); }
+        finally { version.set("2.0"); }
+    }
+    @Test
     void legacyFactoryReturnsAReadyChannel() {
         Object result = NetworkRegistry.newSimpleChannel(
                 ResourceLocation.fromNamespaceAndPath("dragonminez", "legacy_factory_test"),

@@ -32,12 +32,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.JukeboxSong;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.core.component.DataComponents;
+import com.dragonminez.common.training.MusicDiscHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -185,19 +182,17 @@ public class RythmGameScreen extends BaseMinigameScreen {
 	}
 
 	private void addDisc(Map<String, Track> discs, Item item, Set<String> learned) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null) return;
-		JukeboxSong song = JukeboxSong.fromStack(mc.level.registryAccess(), item.getDefaultInstance()).map(Holder::value).orElse(null);
-		if (song == null) return;
+		var record = MusicDiscHelper.song(item);
+        if (record == null) return;
 		ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
 		if (id == null || discs.containsKey(id.toString())) return;
 		String key = id.toString();
 		boolean isLearned = learned.contains(key);
-		String[] info = parseDiscInfo(id.getNamespace(), song.description().getString());
+		String[] info = parseDiscInfo(id.getNamespace(), record.description().getString());
 		Component name = dmz(info[0]);
 		String credit = info[1] != null && info[2] != null ? info[1] + " - " + info[2] : info[1] != null ? info[1] : info[2];
 		Component subtitle = credit == null ? tr("gui.dragonminez.minigame.rhythm.music_disc") : dmz(credit);
-		discs.put(key, new Track(key, name, subtitle, sortKey(info[0]), song.lengthInTicks() * 50, Kind.DISC, isLearned));
+		discs.put(key, new Track(key, name, subtitle, sortKey(info[0]), record.lengthInTicks() * 50, Kind.DISC, isLearned));
 	}
 
 	static String[] parseDiscInfo(String namespace, String displayName) {
@@ -317,13 +312,8 @@ public class RythmGameScreen extends BaseMinigameScreen {
 		}
 		ResourceLocation id = ResourceLocation.tryParse(track.key());
 		Item item = id == null ? null : BuiltInRegistries.ITEM.get(id);
-		if (item == null || !item.getDefaultInstance().has(DataComponents.JUKEBOX_PLAYABLE)) return null;
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null) return null;
-		return JukeboxSong.fromStack(mc.level.registryAccess(), item.getDefaultInstance())
-				.flatMap(song -> song.value().soundEvent().unwrapKey())
-				.map(ResourceKey::location)
-				.orElse(null);
+		var record = MusicDiscHelper.song(item);
+        return record == null ? null : record.soundEvent().value().getLocation();
 	}
 
 	private void onChartReady(String key, RhythmChart chart, boolean keepChoices) {
@@ -499,12 +489,12 @@ public class RythmGameScreen extends BaseMinigameScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		if (isReady() && !isChallenge() && insideRect(listBox, readyToUiX(mouseX), readyToUiY(mouseY))) {
-			listScroll.scrollWheel(scrollY);
+			listScroll.scrollWheel(delta);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override
@@ -1145,7 +1135,7 @@ public class RythmGameScreen extends BaseMinigameScreen {
 			graphics.pose().pushPose();
 			graphics.pose().translate(cx, midY + 2, 0);
 			graphics.pose().scale(comboScale, comboScale, 1f);
-			TextUtil.drawCenteredStringWithBorder(graphics, this.font, dmz("x" + r.combo()), 0, -4, r.combo() >= 20 ? 0xFFFFD700 : 0xFFFFFFFF);
+			TextUtil.drawCenteredStringWithBorder(graphics, this.font, dmz(net.minecraft.network.chat.Component.translatable("text.dragonminez.combo.multiplier",r.combo()).getString()), 0, -4, r.combo() >= 20 ? 0xFFFFD700 : 0xFFFFFFFF);
 			graphics.pose().popPose();
 			TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("gui.dragonminez.minigame.rhythm.combo"), (int) cx, (int) midY + 16, 0xFFAAAAAA);
 		}

@@ -38,6 +38,7 @@ public final class SimpleChannel {
 
 	private final ResourceLocation name;
 	private final String protocolVersion;
+	private final Supplier<String> protocolVersionSupplier;
 	private final Predicate<String> clientAcceptedVersions;
 	private final Predicate<String> serverAcceptedVersions;
 	private final List<PendingRegistration<?>> pending = new ArrayList<>();
@@ -47,6 +48,7 @@ public final class SimpleChannel {
 	public SimpleChannel(ResourceLocation name, Supplier<String> protocolVersion,
 			Predicate<String> clientAcceptedVersions, Predicate<String> serverAcceptedVersions) {
 		this.name = name;
+		this.protocolVersionSupplier = protocolVersion;
 		this.protocolVersion = protocolVersion.get();
 		this.clientAcceptedVersions = clientAcceptedVersions;
 		this.serverAcceptedVersions = serverAcceptedVersions;
@@ -60,7 +62,11 @@ public final class SimpleChannel {
 	}
 
 	public String protocolVersion() {
-		return protocolVersion;
+		String current = protocolVersionSupplier.get();
+		if (current == null || current.isBlank() || !acceptsClientVersion(current) || !acceptsServerVersion(current)) {
+			throw new IllegalStateException("Invalid local network protocol for '" + name + "': " + current);
+		}
+		return current;
 	}
 
 	public boolean acceptsClientVersion(String version) {
@@ -187,7 +193,7 @@ public final class SimpleChannel {
 	@SubscribeEvent
 	public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
 		for (SimpleChannel channel : List.copyOf(CHANNELS)) {
-			channel.flush(event.registrar(channel.protocolVersion));
+			channel.flush(event.registrar(channel.protocolVersion()));
 		}
 	}
 
@@ -207,6 +213,7 @@ public final class SimpleChannel {
 		private Function<FriendlyByteBuf, MSG> decoder;
 		private BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer;
 		private final boolean bidirectional;
+		private boolean networkThread;
 
 		MessageBuilder(Class<MSG> type, int id, NetworkDirection direction, boolean bidirectional) {
 			this.type = type;
@@ -227,20 +234,22 @@ public final class SimpleChannel {
 
 		public MessageBuilder<MSG> consumerMainThread(BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer) {
 			this.consumer = consumer;
+			this.networkThread = false;
 			return this;
 		}
 
 		public MessageBuilder<MSG> consumerNetworkThread(BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer) {
 			this.consumer = consumer;
+			this.networkThread = true;
 			return this;
 		}
 
 		public void add() {
 			if (bidirectional) {
-				pending.add(new PendingRegistration<>(type, id, NetworkDirection.PLAY_TO_SERVER, encoder, decoder, consumer, true));
-				pending.add(new PendingRegistration<>(type, id, NetworkDirection.PLAY_TO_CLIENT, encoder, decoder, consumer, true));
+				pending.add(new PendingRegistration<>(type, id, NetworkDirection.PLAY_TO_SERVER, encoder, decoder, consumer, true, networkThread));
+				pending.add(new PendingRegistration<>(type, id, NetworkDirection.PLAY_TO_CLIENT, encoder, decoder, consumer, true, networkThread));
 			} else {
-				pending.add(new PendingRegistration<>(type, id, direction, encoder, decoder, consumer, false));
+				pending.add(new PendingRegistration<>(type, id, direction, encoder, decoder, consumer, false, networkThread));
 			}
 		}
 	}
@@ -252,7 +261,8 @@ public final class SimpleChannel {
 			BiConsumer<MSG, FriendlyByteBuf> encoder,
 			Function<FriendlyByteBuf, MSG> decoder,
 			BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer,
-			boolean bidirectional
+			boolean bidirectional,
+			boolean networkThread
 	) {
 		void register(PayloadRegistrar registrar, ResourceLocation channelName,
 				Map<Class<?>, Map<NetworkDirection, PayloadBinding<?>>> bindings) {
@@ -270,10 +280,13 @@ public final class SimpleChannel {
 			IPayloadHandler<WrappedPayload<MSG>> handler = (payload, ctx) ->
 					consumer.accept(payload.message(), NetworkEvent.wrap(ctx));
 
+			PayloadRegistrar target = registrar.executesOn(networkThread
+					? net.neoforged.neoforge.network.registration.HandlerThread.NETWORK
+					: net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
 			if (direction == NetworkDirection.PLAY_TO_SERVER) {
-				registrar.playToServer(payloadType, codec, handler);
+				target.playToServer(payloadType, codec, handler);
 			} else {
-				registrar.playToClient(payloadType, codec, handler);
+				target.playToClient(payloadType, codec, handler);
 			}
 			bindings.computeIfAbsent(type, ignored -> new ConcurrentHashMap<>())
 					.put(direction, new PayloadBinding<>(payloadType));

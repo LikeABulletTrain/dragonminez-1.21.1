@@ -302,6 +302,6 @@ public final class AuraTrailRenderer {
 	}
 
 	private static void vertex(BufferBuilder builder, Vec3 pos, float alpha, float u, float v) {
-		builder.addVertex((float) pos.x, (float) pos.y, (float) pos.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u, v);
+		builder.addVertex((float)pos.x, (float)pos.y, (float)pos.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u, v);
 	}
 }

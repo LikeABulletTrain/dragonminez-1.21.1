@@ -1,5 +1,6 @@
 package com.dragonminez.common.network;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.network.S2C.StatsDeltaS2C;
 import com.dragonminez.common.network.S2C.StatsSyncS2C;
@@ -15,9 +16,13 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,7 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = Reference.MOD_ID)
 public final class StatsDeltaSync {
 	public static final String TECHNIQUES = "Techniques";
 	public static final String RACIAL_DATA = "RacialData";
@@ -188,6 +193,7 @@ public final class StatsDeltaSync {
 
 	private static CompoundTag snapshot(StatsData data) {
 		CompoundTag tag = data.save();
+        tag.put("RuntimeView", data.getRuntime().view());
 		tag.getCompound(CHARACTER).remove(SkinPixels.NBT_KEY);
 		return tag;
 	}

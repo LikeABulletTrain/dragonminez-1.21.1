@@ -1,5 +1,6 @@
 package com.dragonminez.common.wish;
 
+import lombok.*;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
+import org.jetbrains.annotations.NotNull;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,7 @@ import java.util.Map;
 public class DragonWishRegistry extends SimpleJsonResourceReloadListener {
 	public static final String ROOT_DIRECTORY = "dragonminez/dragonballs";
 	public static final DragonWishRegistry INSTANCE = new DragonWishRegistry();
+@Getter
 	private static Map<String, List<Wish>> serverWishes = Map.of();
 	private static Map<String, List<Wish>> clientWishes = Map.of();
 
@@ -67,9 +70,5 @@ public class DragonWishRegistry extends SimpleJsonResourceReloadListener {
 		for (ServerPlayer player : event.getPlayerList().getPlayers()) {
 			NetworkHandler.sendToPlayer(new SyncWishesS2C(getServerWishes()), player);
 		}
-	}
-
-	public static Map<String, List<Wish>> getServerWishes() {
-		return DragonWishRegistry.serverWishes;
 	}
 }

@@ -43,8 +43,13 @@ public class VehicleRenderer<T extends VehicleEntity> extends GeoEntityRenderer<
 	}
 
 	@Override
-	protected void applyRotations(T animatable, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick, float nativeScale) {
-		super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
+	protected void applyRotations(T animatable, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick) {
+        applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, 1.0F);
+    }
+
+    @Override
+    protected void applyRotations(T animatable, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick, float nativeScale) {
+        super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
 		VehicleProperties properties = animatable.getProperties();
 		float roll = animatable.getTiltRoll(partialTick);
 		float pitch = animatable.getTiltPitch(partialTick);
@@ -62,10 +67,14 @@ public class VehicleRenderer<T extends VehicleEntity> extends GeoEntityRenderer<
 	}
 
 	@Override
-	public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int packedColor) {
+	public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int renderColor) {
+        float red = net.minecraft.util.FastColor.ARGB32.red(renderColor) / 255.0F;
+        float green = net.minecraft.util.FastColor.ARGB32.green(renderColor) / 255.0F;
+        float blue = net.minecraft.util.FastColor.ARGB32.blue(renderColor) / 255.0F;
+        float alpha = net.minecraft.util.FastColor.ARGB32.alpha(renderColor) / 255.0F;
 		poseBones(animatable, model, partialTick);
 		try {
-			super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+			super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 		} finally {
 			for (int i = this.posedBones.size() - 1; i >= 0; i--) this.posedBones.get(i).restore();
 			this.posedBones.clear();

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minecraft:block/water"
+      "model": "dragonminez:block/healing_liquid_block"
     }
   }
 }

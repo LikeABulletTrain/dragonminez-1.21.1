@@ -1,5 +1,6 @@
 package com.dragonminez.common.init.item;
 
+import lombok.*;
 import com.dragonminez.common.dragonball.DragonBallDefinitions;
 import com.dragonminez.common.dragonball.DragonRadarDefinition;
 import com.dragonminez.common.init.MainSounds;
@@ -98,14 +99,10 @@ public class DragonRadarItem extends Item {
 
 	@Override
 	public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context, List<Component> tooltip, @NotNull TooltipFlag isAdvanced) {
+        net.minecraft.world.level.Level level = context.level();
 		DragonRadarDefinition definition = getDefinition();
 		if (definition != null) {
 			tooltip.add(Component.translatable(definition.getTooltipKey()).withStyle(ChatFormatting.GRAY));
 		}
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getRadarDefinitionId() {
-		return this.radarDefinitionId;
 	}
 }

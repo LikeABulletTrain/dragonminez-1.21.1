@@ -12,8 +12,8 @@ import com.dragonminez.server.storage.StorageManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import com.dragonminez.compat.network.NetworkEvent;
 import net.minecraft.world.entity.Entity;
+import com.dragonminez.compat.network.NetworkEvent;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public class GrantWishC2S {
-	private static final int MAX_WISHES = 64;
+	public static final int MAX_WISHES = 64;
 	private static final int MAX_TARGETS = 256;
 
 	private final int dragonEntityId;
@@ -45,7 +45,7 @@ public class GrantWishC2S {
 		for (int i = 0; i < msg.selectedWishIndices.size(); i++) {
 			buf.writeInt(msg.selectedWishIndices.get(i));
 			List<UUID> targets = i < msg.selectedTargets.size() ? msg.selectedTargets.get(i) : List.of();
-			buf.writeCollection(targets, (targetBuf, target) -> targetBuf.writeUUID(target));
+			buf.writeCollection(targets, (buffer, value) -> buffer.writeUUID(value));
 		}
 	}
 
@@ -58,7 +58,7 @@ public class GrantWishC2S {
 		List<List<UUID>> targets = new ArrayList<>(count);
 		for (int i = 0; i < count; i++) {
 			indices.add(buf.readInt());
-			targets.add(buf.readCollection(FriendlyByteBuf.<List<UUID>>limitValue(ArrayList::new, MAX_TARGETS), targetBuf -> targetBuf.readUUID()));
+			targets.add(buf.readCollection(FriendlyByteBuf.<List<UUID>>limitValue(ArrayList::new, MAX_TARGETS), buffer -> buffer.readUUID()));
 		}
 		return new GrantWishC2S(dragonEntityId, dragon, indices, targets);
 	}
@@ -76,6 +76,8 @@ public class GrantWishC2S {
 			DragonDefinition definition = dragon.getDragonDefinition();
 			if (definition == null || !definition.getWishScreenId().equals(dragonType)) return;
 
+            var data=StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null);
+            if(data==null)return;
 			List<Wish> allWishes = WishManager.getAllWishes().get(definition.getWishScreenId());
 			if (allWishes == null || allWishes.isEmpty()) return;
 
@@ -88,6 +90,10 @@ public class GrantWishC2S {
 				int index = selectedWishIndices.get(i);
 				if (index < 0 || index >= allWishes.size()) continue;
 				Wish wish = allWishes.get(index);
+                if(!wish.available(data,dragonType)) {
+                    com.dragonminez.api.forms.FormAccess.notice(player,net.minecraft.network.chat.Component.translatable("gui.dragonminez.wishes.unavailable"),null);
+                    return;
+                }
 				if (!wish.isRepeatable() && !used.add(index)) continue;
 				wishesToGrant.add(wish);
 				targetsToGrant.add(resolveTargets(player, wish, i < selectedTargets.size() ? selectedTargets.get(i) : List.of()));
@@ -99,6 +105,7 @@ public class GrantWishC2S {
 				Wish wish = wishesToGrant.get(i);
 				if (wish.getMaxTargets() > 0) wish.grant(player, targetsToGrant.get(i));
 				else wish.grant(player);
+                com.dragonminez.api.content.ContentCompletionApi.complete(player,wish.key(dragonType),"wish");
 			}
 		});
 		context.get().setPacketHandled(true);

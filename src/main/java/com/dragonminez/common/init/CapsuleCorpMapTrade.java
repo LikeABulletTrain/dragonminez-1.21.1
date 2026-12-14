@@ -32,13 +32,8 @@ import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Intercambio que entrega un mapa de exploración apuntando a una estructura del
- * mod, a cambio de un costo personalizado ({@code priceA} + {@code priceB}).
- */
 public class CapsuleCorpMapTrade implements VillagerTrades.ItemListing {
 
-	/** Custom data key on the map stack with the structure destination id. */
 	public static final String STRUCTURE_TAG = "dmz_structure";
 	public static final String PENDING_TAG = "dmz_pending";
 	private static final double TARGET_TOLERANCE = 8.0D;
@@ -78,24 +73,22 @@ public class CapsuleCorpMapTrade implements VillagerTrades.ItemListing {
 				? createMapStack(serverLevel, pos, this.destination, this.displayName, this.destinationType)
 				: createPendingMapStack(this.destination, this.displayName);
 
-		ItemCost costA = toCost(this.priceA);
-		Optional<ItemCost> costB = this.priceB.isEmpty() ? Optional.empty() : Optional.of(toCost(this.priceB));
-		MerchantOffer offer = new MerchantOffer(costA, costB, map, this.maxUses, this.villagerXp, 0.2F);
+		MerchantOffer offer = new MerchantOffer(
+				new ItemCost(this.priceA.getItem().builtInRegistryHolder(), this.priceA.getCount(), DataComponentPredicate.allOf(this.priceA.getComponents())),
+                this.priceB.isEmpty() ? Optional.empty() : Optional.of(new ItemCost(this.priceB.getItem().builtInRegistryHolder(), this.priceB.getCount(), DataComponentPredicate.allOf(this.priceB.getComponents()))),
+				map,
+				this.maxUses,
+				this.villagerXp,
+				0.2F);
 		if (pos == null) offer.setToOutOfStock();
 		return offer;
-	}
-
-	private static ItemCost toCost(ItemStack stack) {
-		return new ItemCost(stack.getItem().builtInRegistryHolder(), stack.getCount(), DataComponentPredicate.EMPTY);
 	}
 
 	private static ItemStack createPendingMapStack(ResourceKey<Structure> destination, String displayName) {
 		ItemStack map = new ItemStack(Items.FILLED_MAP);
 		map.set(DataComponents.CUSTOM_NAME, Component.translatable("filled_map." + displayName));
-		CustomData.update(DataComponents.CUSTOM_DATA, map, tag -> {
-			tag.putString(STRUCTURE_TAG, destination.location().toString());
-			tag.putBoolean(PENDING_TAG, true);
-		});
+		CustomData.update(DataComponents.CUSTOM_DATA, map, tag -> tag.putString(STRUCTURE_TAG, destination.location().toString()));
+		CustomData.update(DataComponents.CUSTOM_DATA, map, tag -> tag.putBoolean(PENDING_TAG, true));
 		return map;
 	}
 
@@ -131,11 +124,11 @@ public class CapsuleCorpMapTrade implements VillagerTrades.ItemListing {
 			BlockPos pos = StructureLocator.locateStructure(level, key, merchant.blockPosition());
 			if (pos == null || matchesTarget(result, pos)) continue;
 
-			CustomData resultData = result.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
-			boolean wasPending = resultData.copyTag().getBoolean(PENDING_TAG);
+			var resultTag = result.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+			boolean wasPending = resultTag != null && resultTag.getBoolean(PENDING_TAG);
 
 			ItemStack fresh = createMapStack(level, pos, key,
-					Reference.MOD_ID + "." + key.location().getPath(), MapDecorationTypes.RED_X);
+					Reference.MOD_ID + "." + key.location().getPath(), net.minecraft.world.level.saveddata.maps.MapDecorationTypes.RED_X);
 			offers.set(i, new MerchantOffer(offer.getItemCostA(), offer.getItemCostB(), fresh,
 					wasPending ? 0 : offer.getUses(), offer.getMaxUses(), offer.getXp(),
 					offer.getPriceMultiplier(), offer.getDemand()));
@@ -162,11 +155,8 @@ public class CapsuleCorpMapTrade implements VillagerTrades.ItemListing {
 	}
 
 	private static boolean matchesTarget(ItemStack map, BlockPos pos) {
-		MapDecorations decorations = map.get(DataComponents.MAP_DECORATIONS);
-		if (decorations == null) return false;
-		MapDecorations.Entry entry = decorations.decorations().get("+");
-		if (entry == null) return false;
-		return Math.abs(entry.x() - pos.getX()) <= TARGET_TOLERANCE
-				&& Math.abs(entry.z() - pos.getZ()) <= TARGET_TOLERANCE;
-	}
+        var decoration = map.getOrDefault(DataComponents.MAP_DECORATIONS, MapDecorations.EMPTY).decorations().get("+");
+        return decoration != null && Math.abs(decoration.x() - pos.getX()) <= TARGET_TOLERANCE
+                && Math.abs(decoration.z() - pos.getZ()) <= TARGET_TOLERANCE;
+    }
 }

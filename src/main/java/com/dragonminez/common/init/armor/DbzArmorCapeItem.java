@@ -1,25 +1,34 @@
 package com.dragonminez.common.init.armor;
 
+import lombok.*;
 import com.dragonminez.Reference;
 import com.dragonminez.client.util.ArmorTextureResolver;
-import net.minecraft.resources.ResourceLocation;
+import com.dragonminez.common.init.armor.client.model.ArmorBaseModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import javax.annotation.Nullable;
+import java.util.function.Consumer;
 
 public class DbzArmorCapeItem extends ArmorItem implements GeoItem, DbzArmorTextured {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+@Getter
     private final String modId;
+@Getter
     private final String itemId;
 
     public DbzArmorCapeItem(Holder<ArmorMaterial> pMaterial, Type pType, Properties pProperties, String itemId) {
@@ -34,7 +43,7 @@ public class DbzArmorCapeItem extends ArmorItem implements GeoItem, DbzArmorText
 
     @Nullable
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+    public net.minecraft.resources.ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
         return ArmorTextureResolver.resolve(modId, itemId, slot, stack);
     }
 
@@ -49,18 +58,20 @@ public class DbzArmorCapeItem extends ArmorItem implements GeoItem, DbzArmorText
         }));
     }
 
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            private ArmorBaseModel model;
+            @Override
+            @NotNull
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) model = new ArmorBaseModel(Minecraft.getInstance().getEntityModels().bakeLayer(ArmorBaseModel.LAYER_LOCATION));
+                return model;
+            }
+        });
+    }
+
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return cache;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public String getModId() {
-        return this.modId;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public String getItemId() {
-        return this.itemId;
     }
 }

@@ -1,15 +1,18 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
 import org.jetbrains.annotations.Nullable;
+
 import java.util.function.Supplier;
 
+@Getter
 public class DialogueResultS2C {
 	private final String npcId;
 	private final String action;
@@ -32,7 +35,7 @@ public class DialogueResultS2C {
 		this.npcId = buf.readUtf(64);
 		this.action = buf.readUtf(320);
 		this.success = buf.readBoolean();
-		this.reason = buf.readBoolean() ? buf.readJsonWithCodec(ComponentSerialization.CODEC) : null;
+		this.reason = buf.readBoolean() ? buf.readJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC) : null;
 	}
 
 	public static String npcAction(int actionId) {
@@ -52,29 +55,13 @@ public class DialogueResultS2C {
 		buf.writeUtf(action, 320);
 		buf.writeBoolean(success);
 		buf.writeBoolean(reason != null);
-		if (reason != null) buf.writeJsonWithCodec(ComponentSerialization.CODEC, reason);
+		if (reason != null) buf.writeJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC, reason);
 	}
 
 	public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
 		NetworkEvent.Context context = contextSupplier.get();
-		context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleDialogueResult(this)));
+		context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+				() -> () -> ClientPacketHandler.handleDialogueResult(this)));
 		context.setPacketHandled(true);
-	}
-
-	public String getNpcId() {
-		return this.npcId;
-	}
-
-	public String getAction() {
-		return this.action;
-	}
-
-	public boolean isSuccess() {
-		return this.success;
-	}
-
-	@Nullable
-	public Component getReason() {
-		return this.reason;
 	}
 }

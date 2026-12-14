@@ -1,7 +1,7 @@
 package com.dragonminez.client.events;
 
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import com.dragonminez.Reference;
-import com.dragonminez.client.render.CameraProjectionCapture;
 import com.dragonminez.client.render.effects.AuraBorderRenderer;
 import com.dragonminez.client.render.effects.AuraRenderer;
 import com.dragonminez.client.render.effects.AuraTrailRenderer;
@@ -34,7 +34,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Matrix3f;
 
 import java.util.HashSet;
@@ -45,20 +44,24 @@ public class PlayerEffectsRenderHandler {
 	private static final Set<Integer> CURRENT_FRAME_PLAYERS = new HashSet<>();
 
 	@SubscribeEvent
-	public static void onRenderTick(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
-		AuraRenderer.resetBloomCapture();
-		KiWeaponRenderer.clearBloomBlades();
-		EffectBloomRenderer.clearEntityDraws();
-		BloomPipeline.resetFrame();
-		PlayerEffectQueue.getAndClearAuras();
-		PlayerEffectQueue.getAndClearSparks();
-		PlayerEffectQueue.getAndClearFirstPersonAuras();
-		PlayerEffectQueue.getAndClearKiAttacks();
-		PlayerEffectQueue.getAndClearEntityEffects();
+	public static void onRenderTick(RenderFrameEvent.Pre event) {
+		{
+			AuraRenderer.resetBloomCapture();
+			KiWeaponRenderer.clearBloomBlades();
+			EffectBloomRenderer.clearEntityDraws();
+			BloomPipeline.resetFrame();
+			PlayerEffectQueue.getAndClearAuras();
+			PlayerEffectQueue.getAndClearSparks();
+			PlayerEffectQueue.getAndClearWeapons();
+			PlayerEffectQueue.getAndClearFirstPersonAuras();
+			PlayerEffectQueue.getAndClearKiAttacks();
+			PlayerEffectQueue.getAndClearEntityEffects();
+		}
 	}
 
 	@SubscribeEvent
 	public static void onRenderLevelStage(RenderLevelStageEvent event) {
+		if (IrisCompat.isRenderingShadowPass()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
 
@@ -79,6 +82,7 @@ public class PlayerEffectsRenderHandler {
 			if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
 				PlayerEffectQueue.getAndClearAuras();
 				PlayerEffectQueue.getAndClearSparks();
+				PlayerEffectQueue.getAndClearWeapons();
 				PlayerEffectQueue.getAndClearFirstPersonAuras();
 				PlayerEffectQueue.getAndClearKiAttacks();
 				PlayerEffectQueue.getAndClearEntityEffects();
@@ -89,40 +93,28 @@ public class PlayerEffectsRenderHandler {
 				mc.getMainRenderTarget().bindWrite(false);
 				renderWeapons(mc, event);
 				renderEffects(mc, event);
-				TransformationPostShaderManager.processShaderpackOutline(event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix());
+				TransformationPostShaderManager.processShaderpackOutline(event.getPartialTick().getGameTimeDeltaPartialTick(false));
 			}
 			return;
 		}
 
 		if (stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
 			renderWeapons(mc, event);
-		}
-
-		if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-			// 1.21 composites the particles/weather/fabulous targets after their
-			// stage callbacks. Drawing DMZ effects there makes terrain and water
-			// overwrite them. Draw once into the final main target instead.
-			mc.getMainRenderTarget().bindWrite(false);
-			renderEffects(mc, event);
+		} else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+			int fabulousLayer = BloomPipeline.bindMainIfFabulousLayer();
+			try {
+				renderEffects(mc, event);
+			} finally {
+				BloomPipeline.restoreFramebuffer(fabulousLayer);
+			}
 		}
 	}
 
 	private static void renderWeapons(Minecraft mc, RenderLevelStageEvent event) {
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-		PoseStack poseStack = event.getPoseStack();
-		// Queued weapon vertices include the entity render's model-view transform.
-		// Flush existing world geometry before drawing those vertices with identity.
+		PoseStack poseStack = createDeferredEffectPose(event);
+		KiWeaponRenderer.processWeapons(buffers, poseStack);
 		buffers.endBatch();
-		var modelView = RenderSystem.getModelViewStack();
-		modelView.pushMatrix().identity();
-		RenderSystem.applyModelViewMatrix();
-		try {
-			KiWeaponRenderer.processWeapons(buffers, poseStack);
-			buffers.endBatch();
-		} finally {
-			modelView.popMatrix();
-			RenderSystem.applyModelViewMatrix();
-		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -132,7 +124,7 @@ public class PlayerEffectsRenderHandler {
 
 		EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
 		Vec3 camera = event.getCamera().getPosition();
-		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 		PoseStack poseStack = event.getPoseStack();
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
@@ -175,6 +167,7 @@ public class PlayerEffectsRenderHandler {
 			poseStack.popPose();
 		}
 	}
+
 	private static void renderEffects(Minecraft mc, RenderLevelStageEvent event) {
 		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 		PoseStack poseStack = createDeferredEffectPose(event);
@@ -193,8 +186,8 @@ public class PlayerEffectsRenderHandler {
 			if (cameraPos.distanceToSqr(entityPos) < 0.25) isCameraColliding = true;
 		}
 
-		AuraRenderer.processFusionFlashes(mc, gameTime, partialTick, CameraProjectionCapture.viewPoseStack(poseStack), buffers);
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		AuraRenderer.processFusionFlashes(mc, gameTime, partialTick, poseStack, buffers);
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
 		RenderSystem.applyModelViewMatrix();
@@ -218,6 +211,7 @@ public class PlayerEffectsRenderHandler {
 			RenderSystem.disableCull();
 
 			for (var task : kiAttacks) {
+				EffectBloomRenderer.restoreKiState(true);
 				task.render(poseStack, projectionMatrix);
 			}
 

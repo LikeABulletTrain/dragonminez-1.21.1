@@ -50,7 +50,7 @@ import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
-import software.bernie.geckolib.util.RenderUtil;
+
 
 import java.util.HashMap;
 import java.util.Map;
@@ -192,11 +192,10 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 		float previewLift = TechniquePreview.modelLift(entity, partialTick);
 		if (previewLift != 0.0F) poseStack.translate(0.0F, previewLift, 0.0F);
 
-		boolean hudPortrait = EntityPreviewRenderContext.isHudPortrait();
-		boolean shaderPack = !hudPortrait && IrisCompat.isShaderPackInUse();
+		boolean shaderPack = IrisCompat.isShaderPackInUse();
 		boolean captureMask = !shaderPack || TransformationPostShaderManager.isShaderpackMainPass();
 
-		TransformationPostShaderManager.MaskData maskData = !hudPortrait && captureMask ? TransformationPostShaderManager.getEntityMaskData(entity) : null;
+		TransformationPostShaderManager.MaskData maskData = captureMask ? TransformationPostShaderManager.getEntityMaskData(entity) : null;
 		TransformationMaskBufferSource maskBufferSource = null;
 		if (maskData != null) {
 			maskBufferSource = TransformationPostShaderManager.getMaskBufferSource();
@@ -210,8 +209,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 			);
 		}
 
-		if (!hudPortrait && !entity.isPassenger() && FlySkillEvent.getInstance().isFlyingFast(entity)
-				&& !com.dragonminez.common.init.entities.ki.GumBindEntity.isClientBound(entity)) {
+		if (!entity.isPassenger() && FlySkillEvent.getInstance().isFlyingFast(entity) && !com.dragonminez.common.init.entities.ki.GumBindEntity.isClientBound(entity)) {
 			float pivotY = entity.getBbHeight() / 2f;
 			poseStack.translate(0, pivotY, 0);
 			if (entity == Minecraft.getInstance().player && FlightOrientationHandler.isActive()) {
@@ -230,7 +228,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 		float swellScale = BioSwellRenderState.bodyScale(entity);
 		poseStack.scale(scalingX * swellScale, scalingY * swellScale, scalingZ * swellScale);
 
-		boolean isAuraActive = !hudPortrait && (stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
+		boolean isAuraActive = com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 
 		if (isAuraActive) {
 			if (bufferSource instanceof MultiBufferSource.BufferSource bs) bs.endBatch();
@@ -279,12 +277,6 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 		boolean armOnly = DimensionalFistEffect.isRenderingArm();
 		boolean paint = SkinPaintContext.active();
 		for (GeoRenderLayer<T> renderLayer : getRenderLayers()) {
-			if (EntityPreviewRenderContext.isHudPortrait()
-					&& !(renderLayer instanceof DMZPlayerArmorLayer
-					|| renderLayer instanceof DMZCustomArmorLayer
-					|| renderLayer instanceof DMZRacePartsLayer
-					|| renderLayer instanceof DMZSkinLayer
-					|| renderLayer instanceof DMZHairLayer)) continue;
 			if (armOnly && !(renderLayer instanceof DMZSkinLayer<?>)) continue;
 			if (portrait && !isPortraitLayer(renderLayer)) continue;
 			if (paint && !isPaintLayer(renderLayer)) continue;
@@ -348,24 +340,68 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 		return preview != null && preview.bodyHidden();
 	}
 
-	@Override
-	public void renderRecursively(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int packedColor) {
+    @Override
+    public void renderRecursively(PoseStack poseStack,T animatable,GeoBone bone,RenderType renderType,MultiBufferSource bufferSource,VertexConsumer buffer,boolean isReRender,float partialTick,int packedLight,int packedOverlay,int renderColor) {
+        if(bone.getParent()==null && !isReRender)
+            com.dragonminez.client.render.cloth.CapeBodyColliders.capture(animatable,
+                name -> this.getGeoModel().getAnimationProcessor().getBone(name));
+        var data=StatsProvider.get(StatsCapability.INSTANCE,animatable).orElse(null);
+        if(data!=null && com.dragonminez.api.forms.FormVisuals.parts().get("tail").contains(bone.getName()) && !com.dragonminez.api.forms.FormVisuals.flag(data,"tail",true))return;
+        var part=data==null?null:com.dragonminez.api.forms.FormVisuals.part(data,bone.getName());
+        if(part!=null && part.isJsonPrimitive() && !part.getAsBoolean())return;
+        var saved = com.dragonminez.client.render.util.BoneRenderState.capture(bone);
+        if (data != null) com.dragonminez.client.model.BodyMesh.apply(bone, data.getCharacter().getBodyShape());
+        if(part!=null && part.isJsonArray()) {
+            var scale=part.getAsJsonArray();
+            bone.setScaleX(bone.getScaleX()*scale.get(0).getAsFloat());
+            bone.setScaleY(bone.getScaleY()*scale.get(1).getAsFloat());
+            bone.setScaleZ(bone.getScaleZ()*scale.get(2).getAsFloat());
+        }
+        if(part!=null && part.isJsonObject()) {
+            var pose=com.dragonminez.api.forms.FormVisuals.pose(part.getAsJsonObject(),data.getRuntime().numbers(data));
+            bone.setScaleX(bone.getScaleX()*pose[0]);bone.setScaleY(bone.getScaleY()*pose[1]);bone.setScaleZ(bone.getScaleZ()*pose[2]);
+            bone.setRotX(bone.getRotX()+pose[3]*net.minecraft.util.Mth.DEG_TO_RAD);bone.setRotY(bone.getRotY()+pose[4]*net.minecraft.util.Mth.DEG_TO_RAD);bone.setRotZ(bone.getRotZ()+pose[5]*net.minecraft.util.Mth.DEG_TO_RAD);
+            bone.setPosX(bone.getPosX()+pose[6]);bone.setPosY(bone.getPosY()+pose[7]);bone.setPosZ(bone.getPosZ()+pose[8]);
+        }
+        try { renderFormBone(poseStack,animatable,bone,renderType,bufferSource,buffer,isReRender,partialTick,packedLight,packedOverlay,renderColor); }
+        finally { saved.restore(); }
+    }
+
+    @Override
+    public void renderCubesOfBone(PoseStack poseStack,GeoBone bone,VertexConsumer buffer,int packedLight,int packedOverlay,int color) {
+        var player=getAnimatable();var data=player==null?null:StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null);
+        var arm=com.dragonminez.client.model.FormPartMesh.arm(bone);
+        var scale=data==null?null:com.dragonminez.client.model.FormPartMesh.scale(data,arm);
+        if(scale==null){super.renderCubesOfBone(poseStack,bone,buffer,packedLight,packedOverlay,color);return;}
+        if(bone.isHidden())return;
+        for(var cube:bone.getCubes()) {
+            poseStack.pushPose();
+            try {renderCube(poseStack,com.dragonminez.client.model.FormPartMesh.deform(cube,arm,scale),buffer,packedLight,packedOverlay,color);}
+            finally {poseStack.popPose();}
+        }
+    }
+
+    private void renderFormBone(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int renderColor) {
+        float red = net.minecraft.util.FastColor.ARGB32.red(renderColor) / 255.0F;
+        float green = net.minecraft.util.FastColor.ARGB32.green(renderColor) / 255.0F;
+        float blue = net.minecraft.util.FastColor.ARGB32.blue(renderColor) / 255.0F;
+        float alpha = net.minecraft.util.FastColor.ARGB32.alpha(renderColor) / 255.0F;
 		if (SkinPaintContext.hidesBone(bone.getName())) return;
 		SkinPaintContext.recordPickedBone(bone);
 		if (!HeadPortraitRenderer.isActive()) {
 			if (editorHeadOnly() && !isHeadOrHeadChild(bone)) {
 				if (!containsHead(bone)) return;
 				poseStack.pushPose();
-				RenderUtil.prepMatrixForBone(poseStack, bone);
+				software.bernie.geckolib.util.RenderUtil.prepMatrixForBone(poseStack, bone);
 				for (GeoBone child : bone.getChildBones()) {
-					renderRecursively(poseStack, animatable, child, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+					renderRecursively(poseStack, animatable, child, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 				}
 				poseStack.popPose();
 				return;
 			}
 			float[] fistPose = DimensionalFistEffect.beginBonePose(bone);
 			try {
-				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 			} finally {
 				DimensionalFistEffect.endBonePose(bone, fistPose);
 			}
@@ -374,7 +410,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 
 		if (isHeadOrHeadChild(bone)) {
 			if (!HEAD_BONE.equals(bone.getName())) {
-				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 				return;
 			}
 			float rotX = bone.getRotX(), rotY = bone.getRotY(), rotZ = bone.getRotZ();
@@ -382,7 +418,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 			bone.setRotX(0.0f); bone.setRotY(0.0f); bone.setRotZ(0.0f);
 			bone.setPosX(0.0f); bone.setPosY(0.0f); bone.setPosZ(0.0f);
 			try {
-				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+				super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 			} finally {
 				bone.setRotX(rotX); bone.setRotY(rotY); bone.setRotZ(rotZ);
 				bone.setPosX(posX); bone.setPosY(posY); bone.setPosZ(posZ);
@@ -392,7 +428,7 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 
 		if (!containsHead(bone)) return;
 		for (GeoBone child : bone.getChildBones()) {
-			renderRecursively(poseStack, animatable, child, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, packedColor);
+			renderRecursively(poseStack, animatable, child, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, com.dragonminez.client.render.util.RenderColors.pack(red, green, blue, alpha));
 		}
 	}
 
@@ -422,11 +458,11 @@ public class DMZPlayerRenderer<T extends AbstractClientPlayer & GeoAnimatable> e
 	}
 
 	@Override
-	public int getPackedOverlay(T animatable, float partialTick, float whiteOverlayProgress) {
+	public int getPackedOverlay(T animatable, float u, float partialTick) {
 		if (BioSwellRenderState.isFlashingWhite(animatable)) {
 			return OverlayTexture.pack(OverlayTexture.u(1.0F), 10);
 		}
-		return super.getPackedOverlay(animatable, partialTick, whiteOverlayProgress);
+		return super.getPackedOverlay(animatable, u, partialTick);
 	}
 
 	@Override

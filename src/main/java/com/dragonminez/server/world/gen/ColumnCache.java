@@ -10,10 +10,11 @@ public final class ColumnCache implements DensityFunction {
 	public static final KeyDispatchDataCodec<ColumnCache> CODEC = KeyDispatchDataCodec.of(
 			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("argument").xmap(ColumnCache::new, ColumnCache::argument));
 
-	private final DensityFunction argument;
 	private static final int SLOTS = 16;
 	private static final long EMPTY = Long.MIN_VALUE;
 	private static final long UNOWNED = -1L;
+
+	private final DensityFunction argument;
 	private final AtomicLong owner = new AtomicLong(UNOWNED);
 	private final long[] keys = new long[SLOTS];
 	private final double[] values = new double[SLOTS];

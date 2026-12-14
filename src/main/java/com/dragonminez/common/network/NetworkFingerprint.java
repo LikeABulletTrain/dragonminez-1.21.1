@@ -23,7 +23,7 @@ final class NetworkFingerprint {
 	private NetworkFingerprint() {}
 
 	static synchronized String get() {
-		if (cached == null) cached = compute();
+		if (cached == null || UNKNOWN.equals(cached)) cached = compute();
 		return cached;
 	}
 

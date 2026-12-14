@@ -1,5 +1,6 @@
 package com.dragonminez.common.training;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.Reference;
@@ -23,20 +24,23 @@ import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.JukeboxSong;
+
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -172,13 +176,10 @@ public final class MinigameSessionManager {
 			String problem = null;
 			BuiltinSongs.Song song = BuiltinSongs.find(track);
 			ResourceLocation itemId = song == null ? ResourceLocation.tryParse(track) : null;
-			Item item = itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)
-					? null : BuiltInRegistries.ITEM.get(itemId);
-			JukeboxSong jukeboxSong = item != null && item.getDefaultInstance().has(DataComponents.JUKEBOX_PLAYABLE)
-					? JukeboxSong.fromStack(player.level().registryAccess(), item.getDefaultInstance()).map(Holder::value).orElse(null)
-					: null;
-			String soundId = song != null ? song.sound() : jukeboxSong == null ? null : jukeboxSong.soundEvent().unwrapKey().map(key -> key.location().toString()).orElse(null);
-			int lengthMs = song != null ? song.durationMs() : jukeboxSong == null ? 0 : jukeboxSong.lengthInTicks() * 50;
+			Item item = itemId == null ? null : BuiltInRegistries.ITEM.get(itemId);
+			var record = MusicDiscHelper.song(item);
+            String soundId = song != null ? song.sound() : record != null ? record.soundEvent().value().getLocation().toString() : null;
+			int lengthMs = song != null ? song.durationMs() : record != null ? record.lengthInTicks() * 50 : 0;
 			if (soundId == null) {
 				problem = "gui.dragonminez.minigame.reject.no_chart";
 			} else {

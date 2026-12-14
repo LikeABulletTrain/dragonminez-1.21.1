@@ -25,7 +25,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -85,8 +84,14 @@ public final class AuraBorderRenderer {
 
 	public static float[] playerColor(Player player, StatsData stats) {
 		if (stats == null || player.isSpectator() || player.isInvisible()) return null;
-		if (!stats.getStatus().isSurgeActive()) return null;
-		return ColorUtils.hexToRgb(HelmetFormLook.activeAuraColor(stats));
+		if (!AuraFxState.isSurging(stats)) return null;
+        var character = stats.getCharacter();
+        var form = character.getActiveFormData();
+        var stack = character.getActiveStackFormData();
+        var outline = stack != null && stack.getOutlineShader().isEnabled() ? stack.getOutlineShader()
+                : form != null && form.getOutlineShader().isEnabled() ? form.getOutlineShader() : null;
+        if (!com.dragonminez.api.forms.FormVisuals.flag(stats, "outline", true)) return null;
+        return ColorUtils.hexToRgb(outline != null ? outline.getPrimaryColor() : HelmetFormLook.activeAuraColor(stats));
 	}
 
 	public static void beginCapture() {
@@ -152,11 +157,10 @@ public final class AuraBorderRenderer {
 		int bound = GlStateManager.getBoundFramebuffer();
 		try {
 			ensureTargets(main);
-			// Use the world pass transform for both the mask and its screen bounds.
-			// Reconstructing yaw/pitch for shader packs drops other camera transforms.
-			Matrix4f view = new Matrix4f(poseStack.last().pose());
+			Matrix4f view = viewMatrix(poseStack);
 			captureMask(main, view);
 			bindScene(bound, main);
+
 			Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
 			REQUESTS.sort(Comparator.comparingDouble((Request request) -> request.entity().distanceToSqr(camera)).reversed());
 			for (Request request : REQUESTS) {
@@ -184,10 +188,8 @@ public final class AuraBorderRenderer {
 		mask.clear(Minecraft.ON_OSX);
 		mask.copyDepthFrom(main);
 
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
-		// Entity vertices are camera-relative; GeckoLib 4.9 applies the view
-		// through RenderSystem instead of baking it into each entity PoseStack.
 		modelView.set(view);
 		RenderSystem.applyModelViewMatrix();
 		TransformationMaskRenderState.setCurrentTargets(mask);
@@ -203,6 +205,13 @@ public final class AuraBorderRenderer {
 	private static void bindScene(int framebuffer, RenderTarget main) {
 		GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
 		GlStateManager._viewport(0, 0, main.viewWidth, main.viewHeight);
+	}
+
+	private static Matrix4f viewMatrix(PoseStack poseStack) {
+		// The stage matrix is the same camera rotation used for the rendered scene.
+		// Rebuilding it from yaw/pitch drops roll and any camera transforms used by
+		// shader pipelines, which makes the projected border drift from its mask.
+		return new Matrix4f(poseStack.last().pose());
 	}
 
 	private record Placement(float centerX, float centerY, float upX, float upY, float thickness, float alpha,

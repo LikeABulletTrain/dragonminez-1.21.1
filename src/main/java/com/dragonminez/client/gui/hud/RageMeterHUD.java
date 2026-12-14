@@ -8,8 +8,8 @@ import com.dragonminez.common.util.FalseSuperSaiyanHelper;
 import com.dragonminez.common.util.FusionForms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.util.Mth;
+import net.minecraft.client.gui.LayeredDraw;
 
 public class RageMeterHUD {
 	private static final int RAGE_COLOR = 0x1F8F3A;
@@ -22,7 +22,10 @@ public class RageMeterHUD {
 	private static final HudSmoother READY = new HudSmoother(0.15f);
 
 	public static final LayeredDraw.Layer HUD_RAGE_METER = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {

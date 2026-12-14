@@ -7,7 +7,7 @@ import com.dragonminez.common.init.block.custom.DemonRealmBlocks;
 import com.dragonminez.common.init.entities.demon.DemonVillagersEntity;
 import com.dragonminez.server.world.gen.DemonRealmGeneration;
 import com.dragonminez.server.world.structure.helper.MainStructureTypes;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -61,7 +61,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public class DemonVillageStructure extends Structure {
-	public static final MapCodec<DemonVillageStructure> CODEC = simpleCodec(DemonVillageStructure::new);
+	public static final com.mojang.serialization.MapCodec<DemonVillageStructure> CODEC = simpleCodec(DemonVillageStructure::new);
 
 	private static final ResourceLocation CENTER = template("demon_village/center");
 	private static final List<ResourceLocation> HOUSES = List.of(

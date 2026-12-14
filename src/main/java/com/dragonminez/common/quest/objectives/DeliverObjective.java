@@ -1,9 +1,13 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+import lombok.Getter;
 import net.minecraft.world.item.Item;
 
+@Getter
 public class DeliverObjective extends QuestObjective {
+
 	private final Item item;
 	private final String itemId;
 	private final String npcId;
@@ -22,17 +26,5 @@ public class DeliverObjective extends QuestObjective {
 	@Override
 	public boolean checkProgress(Object... params) {
 		return isCompleted();
-	}
-
-	public Item getItem() {
-		return this.item;
-	}
-
-	public String getItemId() {
-		return this.itemId;
-	}
-
-	public String getNpcId() {
-		return this.npcId;
 	}
 }

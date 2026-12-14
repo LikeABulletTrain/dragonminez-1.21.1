@@ -729,7 +729,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 				}
 			}
 		}
-		Component iconComp = bold ? Component.literal(icon).withStyle(ChatFormatting.BOLD) : Component.literal(icon);
+		Component iconComp = bold ? com.dragonminez.api.lang.ConfigTranslations.text(icon).withStyle(ChatFormatting.BOLD) : com.dragonminez.api.lang.ConfigTranslations.text(icon);
 		int iconOffsetX = (NODE_SIZE - this.font.width(icon)) / 2;
 
 		Component bottomLabel;
@@ -1584,7 +1584,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		renderMenuBackground(graphics, partialTick);
 
 		navBar.clear();
@@ -1825,13 +1825,26 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		}
 	}
 
+	private static int partySize(PlayerQuestData questData) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null) return 1;
+		double range = ConfigManager.getServerConfig().getGameplay().getPartyQuestShareRange();
+		int size = 1;
+		for (UUID memberId : questData.getPartyMemberIds()) {
+			if (memberId.equals(mc.player.getUUID())) continue;
+			var member = mc.level.getPlayerByUUID(memberId);
+			if (member != null && member.distanceToSqr(mc.player) <= range * range) size++;
+		}
+		return size;
+	}
+
 	private void renderEnemyPreview(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
 		Difficulty previewDifficulty = Difficulty.NORMAL;
 		int previewPartySize = 1;
 		if (statsData != null) {
 			PlayerQuestData questData = statsData.getPlayerQuestData();
 			previewDifficulty = questData.getDifficulty();
-			previewPartySize = nearbyPartySize(questData);
+			previewPartySize = partySize(questData);
 		}
 		enemyPreview.setQuest(selectedQuest, previewDifficulty, previewPartySize);
 		if (!enemyPreview.isActive()) return;
@@ -1844,19 +1857,6 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		}
 		enemyPreview.render(graphics, this.font, base.x, base.y, base.width, base.height,
 				mouseX, mouseY, dt, visibility);
-	}
-
-	private static int nearbyPartySize(PlayerQuestData questData) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.level == null) return 1;
-		double range = ConfigManager.getServerConfig().getGameplay().getPartyQuestShareRange();
-		int size = 1;
-		for (UUID memberId : questData.getPartyMemberIds()) {
-			if (memberId.equals(mc.player.getUUID())) continue;
-			var member = mc.level.getPlayerByUUID(memberId);
-			if (member != null && member.distanceToSqr(mc.player) <= range * range) size++;
-		}
-		return size;
 	}
 
 	private void renderLeftNavigatorPanel(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
@@ -1902,7 +1902,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		if (hoveredEntry != null) {
 			if (hoveredEntry.comingSoon()) {
 				renderSimpleTooltip(graphics,
-						List.of(txt("Coming soon... Follow development in Discord!")),
+						List.of(tr("text.dragonminez.questtreescreen.48b982f222")),
 						mouseX,
 						mouseY);
 			} else if (hoveredEntry.type() == NavEntryType.SAGA && !hoveredEntry.isPlaceholderSaga()) {
@@ -2211,7 +2211,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		List<RewardBlock> blocks = buildRewardBlocks(width);
 		if (blocks.isEmpty()) {
 			rewardsBar.clear();
-			TextUtil.drawStringWithBorder(graphics, this.font, txt("-"), x + 8, y + 18, 0xFF999999);
+			TextUtil.drawStringWithBorder(graphics, this.font, tr("text.dragonminez.questtreescreen.3973e022e9"), x + 8, y + 18, 0xFF999999);
 			return;
 		}
 
@@ -2333,20 +2333,12 @@ public class QuestTreeScreen extends BaseMenuScreen {
 
 	private Component rewardDescription(QuestReward reward) {
 		if (reward instanceof TransformationReward transformation) {
-			String group = transformation.getFormGroup();
-			String form = transformation.getFormName();
-			if (isStackFormGroup(group)) {
-				return Component.translatable("race.dragonminez.stack.group." + group)
-						.append(": ")
-						.append(Component.translatable("race.dragonminez.stack.form." + group + "." + form));
-			}
-			String race = statsData != null ? statsData.getCharacter().getRaceName() : "";
-			return Component.translatable("race.dragonminez." + race + ".form." + group + "." + form);
+            return transformation.displayName(statsData == null ? "" : statsData.getCharacter().getRaceName());
 		}
 		double rewardMultiplier = statsData != null
 				? statsData.getPlayerQuestData().rewardMultiplierFor(reward)
 				: 1.0;
-		return reward.getDescription(rewardMultiplier);
+		return reward.getDescription(rewardMultiplier, statsData);
 	}
 
 	private List<Component> rewardTooltip(QuestReward reward) {
@@ -2375,10 +2367,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 			}
 			case GENERIC_ITEM -> {
 				if (reward instanceof GenericItemReward genericItemReward) {
-					var level = Minecraft.getInstance().level;
-					ItemStack stack = level == null
-							? genericItemReward.getItemReward().getItemStack()
-							: genericItemReward.getItemReward().getItemStack(level.registryAccess());
+					ItemStack stack = genericItemReward.getItemReward().getItemStack();
 					return stack.isEmpty() ? null : stack;
 				}
 				return null;
@@ -2441,7 +2430,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		List<String> lines = objectiveRenderLines(saga, width - 30);
 		if (lines.isEmpty()) {
 			objBar.clear();
-			TextUtil.drawStringWithBorder(graphics, this.font, txt("-"), x + 8, y + 18, 0xFF999999);
+			TextUtil.drawStringWithBorder(graphics, this.font, tr("text.dragonminez.questtreescreen.3973e022e9"), x + 8, y + 18, 0xFF999999);
 			return;
 		}
 
@@ -2806,7 +2795,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 			int badgeX = x - 4;
 			int badgeY = y - 4;
 			graphics.fill(badgeX, badgeY, badgeX + 8, badgeY + 8, 0xFF6644AA);
-			graphics.drawString(this.font, "S", badgeX + 1, badgeY, 0xFFFFFFFF, false);
+			graphics.drawString(this.font, Component.translatable("gui.dragonminez.quest.secret_badge"), badgeX + 1, badgeY, 0xFFFFFFFF, false);
 		} else if (node.bottomLabel() != null) {
 			TextUtil.drawStringWithBorder(graphics, this.font, node.bottomLabel(),
 					x + node.bottomLabelOffsetX(), y + NODE_SIZE + 2, node.bottomLabelColor());
@@ -2835,7 +2824,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		int color;
 
 		if (vis == NodeVisibility.BLURRED) {
-			title = txt("Unknown Quest").withStyle(ChatFormatting.OBFUSCATED);
+			title = tr("text.dragonminez.questtreescreen.819395b6c1").withStyle(ChatFormatting.OBFUSCATED);
 			desc.add(tr("gui.dragonminez.quest_tree.status.locked"));
 			color = 0xFF888888;
 		} else {
@@ -3451,16 +3440,17 @@ public class QuestTreeScreen extends BaseMenuScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double delta = scrollY;
 		if (shouldShowDifficultySelect()) {
 			double dsX = toUiX(mouseX);
 			double dsY = toUiY(mouseY);
 			if (getDifficultyIntroRect().contains(dsX, dsY)) {
-				diffIntroBar.scrollWheel(scrollY);
+				diffIntroBar.scrollWheel(delta);
 				return true;
 			}
 			for (int i = 0; i < DIFFICULTY_OPTIONS.length; i++) {
 				if (getDifficultyOptionRect(i).contains(dsX, dsY)) {
-					diffOptBars[i].scrollWheel(scrollY);
+					diffOptBars[i].scrollWheel(delta);
 					return true;
 				}
 			}
@@ -3470,7 +3460,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 			return true;
 		}
 		if (invitePopupOpen) {
-			inviteBar.scrollWheel(scrollY);
+			inviteBar.scrollWheel(delta);
 			return true;
 		}
 		double uiMouseX = toUiX(mouseX);
@@ -3479,25 +3469,25 @@ public class QuestTreeScreen extends BaseMenuScreen {
 
 		PanelRect left = getLeftPanelRect();
 		if (left.contains(uiMouseX, uiMouseY)) {
-			navBar.scrollWheel(scrollY);
+			navBar.scrollWheel(delta);
 			return true;
 		}
 
 		PanelRect rewardsRect = getRewardsSectionRect();
 		if (rewardsRect != null && rewardsRect.contains(uiMouseX, uiMouseY)) {
-			rewardsBar.scrollWheel(scrollY);
+			rewardsBar.scrollWheel(delta);
 			return true;
 		}
 
 		PanelRect objectivesRect = getObjectivesSectionRect();
 		if (objectivesRect != null && objectivesRect.contains(uiMouseX, uiMouseY)) {
-			objBar.scrollWheel(scrollY);
+			objBar.scrollWheel(delta);
 			return true;
 		}
 
 		PanelRect descRect = getDescriptionSectionRect();
 		if (descRect != null && descRect.contains(uiMouseX, uiMouseY)) {
-			descBar.scrollWheel(scrollY);
+			descBar.scrollWheel(delta);
 			return true;
 		}
 
@@ -3827,7 +3817,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 		}
 		StringBuilder last = new StringBuilder(lines.get(maxLines - 1));
 		for (int i = maxLines; i < lines.size(); i++) {
-			last.append(" ").append(lines.get(i));
+			last.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9")).append(lines.get(i));
 		}
 		limited.add(fitSingleLineEllipsis(last.toString(), maxWidth));
 		return limited;
@@ -4050,7 +4040,7 @@ public class QuestTreeScreen extends BaseMenuScreen {
 
 	private void drawPlainBoldStringWithBorder(GuiGraphics graphics, String text, int x, int y, int textColor) {
 		int borderColor = 0xFF000000;
-		Component marker = Component.literal(text).withStyle(ChatFormatting.BOLD);
+		Component marker = com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(ChatFormatting.BOLD);
 		graphics.drawString(this.font, marker, x + 1, y, borderColor, false);
 		graphics.drawString(this.font, marker, x - 1, y, borderColor, false);
 		graphics.drawString(this.font, marker, x, y + 1, borderColor, false);

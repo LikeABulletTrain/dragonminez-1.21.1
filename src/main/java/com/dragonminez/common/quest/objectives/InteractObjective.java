@@ -1,10 +1,12 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+@Getter
 
 public class InteractObjective extends QuestObjective {
 	private final String entityTypeId;
@@ -28,13 +30,5 @@ public class InteractObjective extends QuestObjective {
 			}
 		}
 		return false;
-	}
-
-	public String getEntityTypeId() {
-		return this.entityTypeId;
-	}
-
-	public String getEntityName() {
-		return this.entityName;
 	}
 }

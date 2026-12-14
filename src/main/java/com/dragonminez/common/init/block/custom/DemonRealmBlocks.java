@@ -6,7 +6,6 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.ColorRGBA;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.ColoredFallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,8 +24,8 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.common.ItemAbilities;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -80,7 +78,7 @@ public final class DemonRealmBlocks {
 
 	public static class SkylitSandBlock extends ColoredFallingBlock {
 		public SkylitSandBlock(int dustColor, Properties properties) {
-			super(new ColorRGBA(dustColor), properties);
+			super(new net.minecraft.util.ColorRGBA(dustColor), properties);
 			this.registerDefaultState(this.stateDefinition.any().setValue(NATURAL, false));
 		}
 
@@ -163,16 +161,12 @@ public final class DemonRealmBlocks {
 	}
 
 	public static class MakaiShrubBlock extends BushBlock {
-		public static final MapCodec<MakaiShrubBlock> CODEC = simpleCodec(MakaiShrubBlock::new);
+        public static final com.mojang.serialization.MapCodec<MakaiShrubBlock> CODEC = simpleCodec(MakaiShrubBlock::new);
+        @Override public com.mojang.serialization.MapCodec<MakaiShrubBlock> codec() { return CODEC; }
 		private static final VoxelShape SHAPE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 13.0D, 14.0D);
 
 		public MakaiShrubBlock(Properties properties) {
 			super(properties);
-		}
-
-		@Override
-		protected MapCodec<? extends BushBlock> codec() {
-			return CODEC;
 		}
 
 		@Override

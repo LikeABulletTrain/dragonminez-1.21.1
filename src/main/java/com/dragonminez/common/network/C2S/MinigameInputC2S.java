@@ -1,16 +1,21 @@
 package com.dragonminez.common.network.C2S;
 
+import lombok.*;
 import com.dragonminez.common.training.MinigameEvent;
 import com.dragonminez.common.training.MinigameSessionManager;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+@Getter
 public class MinigameInputC2S {
 	public static final int MAX_EVENTS = 4096;
+
 	private final int sessionId;
 	private final int fromTick;
 	private final int toTick;
@@ -49,15 +54,14 @@ public class MinigameInputC2S {
 			int type = buf.readUnsignedByte();
 			int key = buf.readUnsignedByte();
 			int frac = buf.readUnsignedByte();
-			int x = 0;
-			int y = 0;
+			int x = 0, y = 0;
 			if (type == MinigameEvent.CLICK) {
 				x = buf.readShort();
 				y = buf.readShort();
 			}
 			MinigameEvent event = new MinigameEvent(tick, type, key, frac, x, y);
 			if (!event.isValid()) bad = true;
-			 else list.add(event);
+			else list.add(event);
 		}
 		this.events = list;
 		this.malformed = bad;
@@ -90,33 +94,5 @@ public class MinigameInputC2S {
 			if (player != null) MinigameSessionManager.input(player, this);
 		});
 		ctx.get().setPacketHandled(true);
-	}
-
-	public int getSessionId() {
-		return this.sessionId;
-	}
-
-	public int getFromTick() {
-		return this.fromTick;
-	}
-
-	public int getToTick() {
-		return this.toTick;
-	}
-
-	public boolean isFinished() {
-		return this.finished;
-	}
-
-	public long getChecksum() {
-		return this.checksum;
-	}
-
-	public List<MinigameEvent> getEvents() {
-		return this.events;
-	}
-
-	public boolean isMalformed() {
-		return this.malformed;
 	}
 }

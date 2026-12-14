@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class GravityDeviceBlock extends BaseEntityBlock {
-	public static final MapCodec<GravityDeviceBlock> CODEC = simpleCodec(GravityDeviceBlock::new);
+	public static final com.mojang.serialization.MapCodec<GravityDeviceBlock> CODEC = simpleCodec(GravityDeviceBlock::new);
 
 	@Override
 	protected MapCodec<? extends BaseEntityBlock> codec() {

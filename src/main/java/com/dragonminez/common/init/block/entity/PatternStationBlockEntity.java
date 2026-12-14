@@ -11,7 +11,7 @@ import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.util.RenderUtil;
+
 
 public class PatternStationBlockEntity extends BlockEntity implements GeoBlockEntity {
 	private final AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
@@ -36,7 +36,7 @@ public class PatternStationBlockEntity extends BlockEntity implements GeoBlockEn
 
 	@Override
 	public double getTick(Object blockEntity) {
-		return RenderUtil.getCurrentTick();
+		return software.bernie.geckolib.util.RenderUtil.getCurrentTick();
 	}
 
 	public AABB getRenderBoundingBox() {

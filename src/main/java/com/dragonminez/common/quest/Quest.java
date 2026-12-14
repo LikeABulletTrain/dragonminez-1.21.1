@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest;
 
+import lombok.*;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.quest.objectives.ItemObjective;
 import com.dragonminez.common.quest.objectives.KillObjective;
@@ -11,6 +12,7 @@ import java.util.List;
  *
  * @since 2.0
  */
+@Getter
 public class Quest {
 
 	public enum QuestType {
@@ -29,7 +31,9 @@ public class Quest {
 	private final String description;
 	private final List<QuestObjective> objectives;
 	private final List<QuestReward> rewards;
+@Setter
 	private boolean completed;
+@Setter
 	private int currentObjectiveIndex;
 	private final String category;
 	private final boolean parallelObjectives;
@@ -40,7 +44,14 @@ public class Quest {
 	private final QuestPrerequisites startRequirements;
 	private final boolean secret;
 	private final ClaimMode claimMode;
-	private boolean repeatable;
+
+	private String completionId;
+
+    public void setCompletionId(String id) {
+        completionId = id == null || id.isBlank() ? null : com.dragonminez.api.content.ContentProgress.requireId(id);
+    }
+
+    private boolean repeatable;
 	private int repeatCooldownSeconds;
 	private int timeLimitSeconds;
 
@@ -69,20 +80,18 @@ public class Quest {
 		this.prerequisites = prerequisites;
 		this.startRequirements = startRequirements;
 		this.secret = secret;
-		this.claimMode = claimMode == ClaimMode.NPC_ONLY && (turnIn == null || turnIn.isBlank()) ? ClaimMode.TREE_OR_NPC : claimMode != null ? claimMode : ClaimMode.TREE_OR_NPC;
+		this.claimMode = claimMode == ClaimMode.NPC_ONLY && (turnIn == null || turnIn.isBlank())
+				? ClaimMode.TREE_OR_NPC
+				: claimMode != null ? claimMode : ClaimMode.TREE_OR_NPC;
 	}
 
-	/**
-	 * Set post-construction by the parser; DAILY quests are always repeatable.
-	 */
+	/** Set post-construction by the parser; DAILY quests are always repeatable. */
 	public void setRepeatConfig(boolean repeatable, int repeatCooldownSeconds) {
 		this.repeatable = repeatable;
 		this.repeatCooldownSeconds = Math.max(0, repeatCooldownSeconds);
 	}
 
-	/**
-	 * Set post-construction by the parser. 0 = no time limit; counted in game time from accept.
-	 */
+	/** Set post-construction by the parser. 0 = no time limit; counted in game time from accept. */
 	public void setTimeLimitSeconds(int timeLimitSeconds) {
 		this.timeLimitSeconds = Math.max(0, timeLimitSeconds);
 	}
@@ -104,7 +113,8 @@ public class Quest {
 
 	private static boolean isSameLocalDay(long aMs, long bMs) {
 		java.time.ZoneId zone = java.time.ZoneId.systemDefault();
-		return java.time.Instant.ofEpochMilli(aMs).atZone(zone).toLocalDate().equals(java.time.Instant.ofEpochMilli(bMs).atZone(zone).toLocalDate());
+		return java.time.Instant.ofEpochMilli(aMs).atZone(zone).toLocalDate()
+				.equals(java.time.Instant.ofEpochMilli(bMs).atZone(zone).toLocalDate());
 	}
 
 	public boolean hasPrerequisites() {
@@ -226,93 +236,5 @@ public class Quest {
 			return (int) Math.ceil(value);
 		}
 		return (int) (Math.ceil(value / step) * step);
-	}
-
-	public int getId() {
-		return this.id;
-	}
-
-	public String getStringId() {
-		return this.stringId;
-	}
-
-	public QuestType getType() {
-		return this.type;
-	}
-
-	public String getTitle() {
-		return this.title;
-	}
-
-	public String getDescription() {
-		return this.description;
-	}
-
-	public List<QuestObjective> getObjectives() {
-		return this.objectives;
-	}
-
-	public List<QuestReward> getRewards() {
-		return this.rewards;
-	}
-
-	public boolean isCompleted() {
-		return this.completed;
-	}
-
-	public int getCurrentObjectiveIndex() {
-		return this.currentObjectiveIndex;
-	}
-
-	public String getCategory() {
-		return this.category;
-	}
-
-	public boolean isParallelObjectives() {
-		return this.parallelObjectives;
-	}
-
-	public boolean isPartyScaling() {
-		return this.partyScaling;
-	}
-
-	public String getQuestGiver() {
-		return this.questGiver;
-	}
-
-	public String getTurnIn() {
-		return this.turnIn;
-	}
-
-	public QuestPrerequisites getPrerequisites() {
-		return this.prerequisites;
-	}
-
-	public QuestPrerequisites getStartRequirements() {
-		return this.startRequirements;
-	}
-
-	public boolean isSecret() {
-		return this.secret;
-	}
-
-	public ClaimMode getClaimMode() {
-		return this.claimMode;
-	}
-
-	public int getRepeatCooldownSeconds() {
-		return this.repeatCooldownSeconds;
-	}
-
-	public int getTimeLimitSeconds() {
-		return this.timeLimitSeconds;
-	}
-
-	public void setCompleted(final boolean completed) {
-		this.completed = completed;
-	}
-
-	public void setCurrentObjectiveIndex(final int currentObjectiveIndex) {
-		this.currentObjectiveIndex = currentObjectiveIndex;
 	}
 }

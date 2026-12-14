@@ -1,22 +1,29 @@
 package com.dragonminez.common.stats.character;
 
+import lombok.*;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.stats.extras.ActionMode;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
+@Getter
+@Setter
 public class Status {
 	public static final int FLIGHT_SEARCH = 0;
 	public static final int FLIGHT_COMBAT = 1;
 	public static final int GOD_RITUAL_NONE = 0;
 	public static final int GOD_RITUAL_DONOR = 1;
 	public static final int GOD_RITUAL_RECIPIENT = 2;
+
 	private boolean isAlive;
 	private boolean forceHalo;
 	private int tempReturnTimer;
@@ -72,6 +79,7 @@ public class Status {
 	private boolean flightModeLocked;
 	private int lockedFlightMode;
 	private final Set<String> visitedDimensions;
+
 	private UUID activeShadowDummyUUID;
 	private int shadowDummyPercent;
 	private int shadowDummyKillCount;
@@ -313,9 +321,11 @@ public class Status {
 		tag.putInt("FlightMode", flightMode);
 		tag.putBoolean("FlightModeLocked", flightModeLocked);
 		tag.putInt("LockedFlightMode", lockedFlightMode);
+
 		ListTag visitedDimensionsTag = new ListTag();
 		for (String dimensionId : visitedDimensions) visitedDimensionsTag.add(StringTag.valueOf(dimensionId));
 		tag.put("VisitedDimensions", visitedDimensionsTag);
+
 		if (activeShadowDummyUUID != null) tag.putUUID("ActiveShadowDummyUUID", activeShadowDummyUUID);
 		tag.putInt("ShadowDummyPercent", shadowDummyPercent);
 		tag.putInt("ShadowDummyKillCount", shadowDummyKillCount);
@@ -354,13 +364,13 @@ public class Status {
 		this.stunEffect = tag.getBoolean("IsStunned");
 		this.isKnockedDown = tag.getBoolean("IsKnockedDown");
 		if (tag.contains("SelectedAction")) this.selectedAction = ActionMode.values()[tag.getInt("SelectedAction")];
-		 else this.selectedAction = ActionMode.FORM;
+		else this.selectedAction = ActionMode.FORM;
 		this.kiWeaponType = tag.getString("KiWeaponType");
 		this.drainingTargetId = tag.getInt("DrainingTargetId");
 		this.isFused = tag.getBoolean("IsFused");
 		this.isFusionLeader = tag.getBoolean("IsFusionLeader");
 		if (tag.hasUUID("FusionPartnerUUID")) this.fusionPartnerUUID = tag.getUUID("FusionPartnerUUID");
-		 else this.fusionPartnerUUID = null;
+		else this.fusionPartnerUUID = null;
 		this.fusionTimer = tag.getInt("FusionTimer");
 		this.fusionType = tag.getString("FusionType");
 		this.fusionName = tag.getString("FusionName");
@@ -373,7 +383,7 @@ public class Status {
 		this.potaraLeader = tag.getBoolean("PotaraLeader");
 		this.potaraBeetle = tag.getBoolean("PotaraBeetle");
 		if (tag.contains("OriginalAppearance")) this.originalAppearance = tag.getCompound("OriginalAppearance");
-		 else this.originalAppearance = new CompoundTag();
+		else this.originalAppearance = new CompoundTag();
 		this.androidUpgraded = tag.getBoolean("AndroidUpgraded");
 		this.renderKatana = tag.getBoolean("RenderKatana");
 		this.backWeapon = tag.getString("BackWeapon");
@@ -393,6 +403,7 @@ public class Status {
 			ListTag visitedDimensionsTag = tag.getList("VisitedDimensions", Tag.TAG_STRING);
 			for (Tag dimensionTag : visitedDimensionsTag) this.markVisitedDimension(dimensionTag.getAsString());
 		}
+
 		this.activeShadowDummyUUID = tag.hasUUID("ActiveShadowDummyUUID") ? tag.getUUID("ActiveShadowDummyUUID") : null;
 		this.shadowDummyPercent = tag.getInt("ShadowDummyPercent");
 		this.shadowDummyKillCount = tag.contains("ShadowDummyKillCount") ? tag.getInt("ShadowDummyKillCount") : 0;
@@ -474,529 +485,5 @@ public class Status {
 		this.godRitualAnchor = other.godRitualAnchor;
 		this.godRitualTicks = other.godRitualTicks;
 		this.godRitualGlowStart = other.godRitualGlowStart;
-	}
-
-	public boolean isAlive() {
-		return this.isAlive;
-	}
-
-	public boolean isForceHalo() {
-		return this.forceHalo;
-	}
-
-	public int getTempReturnTimer() {
-		return this.tempReturnTimer;
-	}
-
-	public int getTempReturnsUsed() {
-		return this.tempReturnsUsed;
-	}
-
-	public long getTempReturnReadyAt() {
-		return this.tempReturnReadyAt;
-	}
-
-	public int getDeathCount() {
-		return this.deathCount;
-	}
-
-	public boolean isHasCreatedCharacter() {
-		return this.isHasCreatedCharacter;
-	}
-
-	public boolean isAuraActive() {
-		return this.isAuraActive;
-	}
-
-	public boolean isActionCharging() {
-		return this.isActionCharging;
-	}
-
-	public boolean isTailVisible() {
-		return this.isTailVisible;
-	}
-
-	public boolean isDescending() {
-		return this.isDescending;
-	}
-
-	public boolean isInKaioPlanet() {
-		return this.isInKaioPlanet;
-	}
-
-	public boolean isChargingKi() {
-		return this.isChargingKi;
-	}
-
-	public boolean isKiBurstArmed() {
-		return this.kiBurstArmed;
-	}
-
-	public boolean isSurgeActive() {
-		return this.surgeActive;
-	}
-
-	public boolean isRageActive() {
-		return this.rageActive;
-	}
-
-	public boolean isBlocking() {
-		return this.isBlocking;
-	}
-
-	public long getLastBlockTime() {
-		return this.lastBlockTime;
-	}
-
-	public long getLastHurtTime() {
-		return this.lastHurtTime;
-	}
-
-	public boolean isFriendlyFistEnabled() {
-		return this.friendlyFistEnabled;
-	}
-
-	public boolean isStunEffect() {
-		return this.stunEffect;
-	}
-
-	public boolean isKnockedDown() {
-		return this.isKnockedDown;
-	}
-
-	public ActionMode getSelectedAction() {
-		return this.selectedAction;
-	}
-
-	public String getKiWeaponType() {
-		return this.kiWeaponType;
-	}
-
-	public int getDrainingTargetId() {
-		return this.drainingTargetId;
-	}
-
-	public boolean isFused() {
-		return this.isFused;
-	}
-
-	public boolean isFusionLeader() {
-		return this.isFusionLeader;
-	}
-
-	public UUID getFusionPartnerUUID() {
-		return this.fusionPartnerUUID;
-	}
-
-	public int getFusionTimer() {
-		return this.fusionTimer;
-	}
-
-	public String getFusionType() {
-		return this.fusionType;
-	}
-
-	public String getFusionName() {
-		return this.fusionName;
-	}
-
-	public boolean isFusionPartyManaged() {
-		return this.fusionPartyManaged;
-	}
-
-	public UUID getFusionPrevPartyId() {
-		return this.fusionPrevPartyId;
-	}
-
-	public boolean isFusionPrevPartyLeader() {
-		return this.fusionPrevPartyLeader;
-	}
-
-	public int getPotaraPoseTimer() {
-		return this.potaraPoseTimer;
-	}
-
-	public int getEvasionLockTicks() {
-		return this.evasionLockTicks;
-	}
-
-	public UUID getPotaraPartnerUUID() {
-		return this.potaraPartnerUUID;
-	}
-
-	public boolean isPotaraLeader() {
-		return this.potaraLeader;
-	}
-
-	public boolean isPotaraBeetle() {
-		return this.potaraBeetle;
-	}
-
-	public CompoundTag getOriginalAppearance() {
-		return this.originalAppearance;
-	}
-
-	public boolean isAndroidUpgraded() {
-		return this.androidUpgraded;
-	}
-
-	public boolean isRenderKatana() {
-		return this.renderKatana;
-	}
-
-	public String getBackWeapon() {
-		return this.backWeapon;
-	}
-
-	public String getScouterItem() {
-		return this.scouterItem;
-	}
-
-	public String getPothalaColor() {
-		return this.pothalaColor;
-	}
-
-	public boolean isPermanentAura() {
-		return this.isPermanentAura;
-	}
-
-	public boolean isForcedAura() {
-		return this.forcedAura;
-	}
-
-	public boolean isForcedCharge() {
-		return this.forcedCharge;
-	}
-
-	public boolean isStrikeLocked() {
-		return this.isStrikeLocked;
-	}
-
-	public boolean isMatchFrozen() {
-		return this.matchFrozen;
-	}
-
-	public boolean isSleepRecovering() {
-		return this.sleepRecovering;
-	}
-
-	public int getFlightMode() {
-		return this.flightMode;
-	}
-
-	public boolean isFlightModeLocked() {
-		return this.flightModeLocked;
-	}
-
-	public int getLockedFlightMode() {
-		return this.lockedFlightMode;
-	}
-
-	public Set<String> getVisitedDimensions() {
-		return this.visitedDimensions;
-	}
-
-	public UUID getActiveShadowDummyUUID() {
-		return this.activeShadowDummyUUID;
-	}
-
-	public int getShadowDummyPercent() {
-		return this.shadowDummyPercent;
-	}
-
-	public int getShadowDummyKillCount() {
-		return this.shadowDummyKillCount;
-	}
-
-	public int getKiTransferTarget() {
-		return this.kiTransferTarget;
-	}
-
-	public int getKiTransferDonors() {
-		return this.kiTransferDonors;
-	}
-
-	public int getKiDrainStacks() {
-		return this.kiDrainStacks;
-	}
-
-	public int getKiDrainTicks() {
-		return this.kiDrainTicks;
-	}
-
-	public int getGodRitualRole() {
-		return this.godRitualRole;
-	}
-
-	public UUID getGodRitualAnchor() {
-		return this.godRitualAnchor;
-	}
-
-	public int getGodRitualTicks() {
-		return this.godRitualTicks;
-	}
-
-	public long getGodRitualGlowStart() {
-		return this.godRitualGlowStart;
-	}
-
-	public void setAlive(final boolean isAlive) {
-		this.isAlive = isAlive;
-	}
-
-	public void setForceHalo(final boolean forceHalo) {
-		this.forceHalo = forceHalo;
-	}
-
-	public void setTempReturnTimer(final int tempReturnTimer) {
-		this.tempReturnTimer = tempReturnTimer;
-	}
-
-	public void setTempReturnsUsed(final int tempReturnsUsed) {
-		this.tempReturnsUsed = tempReturnsUsed;
-	}
-
-	public void setTempReturnReadyAt(final long tempReturnReadyAt) {
-		this.tempReturnReadyAt = tempReturnReadyAt;
-	}
-
-	public void setDeathCount(final int deathCount) {
-		this.deathCount = deathCount;
-	}
-
-	public void setHasCreatedCharacter(final boolean isHasCreatedCharacter) {
-		this.isHasCreatedCharacter = isHasCreatedCharacter;
-	}
-
-	public void setAuraActive(final boolean isAuraActive) {
-		this.isAuraActive = isAuraActive;
-	}
-
-	public void setActionCharging(final boolean isActionCharging) {
-		this.isActionCharging = isActionCharging;
-	}
-
-	public void setTailVisible(final boolean isTailVisible) {
-		this.isTailVisible = isTailVisible;
-	}
-
-	public void setDescending(final boolean isDescending) {
-		this.isDescending = isDescending;
-	}
-
-	public void setInKaioPlanet(final boolean isInKaioPlanet) {
-		this.isInKaioPlanet = isInKaioPlanet;
-	}
-
-	public void setChargingKi(final boolean isChargingKi) {
-		this.isChargingKi = isChargingKi;
-	}
-
-	public void setKiBurstArmed(final boolean kiBurstArmed) {
-		this.kiBurstArmed = kiBurstArmed;
-	}
-
-	public void setSurgeActive(final boolean surgeActive) {
-		this.surgeActive = surgeActive;
-	}
-
-	public void setRageActive(final boolean rageActive) {
-		this.rageActive = rageActive;
-	}
-
-	public void setBlocking(final boolean isBlocking) {
-		this.isBlocking = isBlocking;
-	}
-
-	public void setLastBlockTime(final long lastBlockTime) {
-		this.lastBlockTime = lastBlockTime;
-	}
-
-	public void setLastHurtTime(final long lastHurtTime) {
-		this.lastHurtTime = lastHurtTime;
-	}
-
-	public void setFriendlyFistEnabled(final boolean friendlyFistEnabled) {
-		this.friendlyFistEnabled = friendlyFistEnabled;
-	}
-
-	public void setStunEffect(final boolean stunEffect) {
-		this.stunEffect = stunEffect;
-	}
-
-	public void setKnockedDown(final boolean isKnockedDown) {
-		this.isKnockedDown = isKnockedDown;
-	}
-
-	public void setSelectedAction(final ActionMode selectedAction) {
-		this.selectedAction = selectedAction;
-	}
-
-	public void setKiWeaponType(final String kiWeaponType) {
-		this.kiWeaponType = kiWeaponType;
-	}
-
-	public void setDrainingTargetId(final int drainingTargetId) {
-		this.drainingTargetId = drainingTargetId;
-	}
-
-	public void setFused(final boolean isFused) {
-		this.isFused = isFused;
-	}
-
-	public void setFusionLeader(final boolean isFusionLeader) {
-		this.isFusionLeader = isFusionLeader;
-	}
-
-	public void setFusionPartnerUUID(final UUID fusionPartnerUUID) {
-		this.fusionPartnerUUID = fusionPartnerUUID;
-	}
-
-	public void setFusionTimer(final int fusionTimer) {
-		this.fusionTimer = fusionTimer;
-	}
-
-	public void setFusionType(final String fusionType) {
-		this.fusionType = fusionType;
-	}
-
-	public void setFusionName(final String fusionName) {
-		this.fusionName = fusionName;
-	}
-
-	public void setFusionPartyManaged(final boolean fusionPartyManaged) {
-		this.fusionPartyManaged = fusionPartyManaged;
-	}
-
-	public void setFusionPrevPartyId(final UUID fusionPrevPartyId) {
-		this.fusionPrevPartyId = fusionPrevPartyId;
-	}
-
-	public void setFusionPrevPartyLeader(final boolean fusionPrevPartyLeader) {
-		this.fusionPrevPartyLeader = fusionPrevPartyLeader;
-	}
-
-	public void setPotaraPoseTimer(final int potaraPoseTimer) {
-		this.potaraPoseTimer = potaraPoseTimer;
-	}
-
-	public void setEvasionLockTicks(final int evasionLockTicks) {
-		this.evasionLockTicks = evasionLockTicks;
-	}
-
-	public void setPotaraPartnerUUID(final UUID potaraPartnerUUID) {
-		this.potaraPartnerUUID = potaraPartnerUUID;
-	}
-
-	public void setPotaraLeader(final boolean potaraLeader) {
-		this.potaraLeader = potaraLeader;
-	}
-
-	public void setPotaraBeetle(final boolean potaraBeetle) {
-		this.potaraBeetle = potaraBeetle;
-	}
-
-	public void setOriginalAppearance(final CompoundTag originalAppearance) {
-		this.originalAppearance = originalAppearance;
-	}
-
-	public void setAndroidUpgraded(final boolean androidUpgraded) {
-		this.androidUpgraded = androidUpgraded;
-	}
-
-	public void setRenderKatana(final boolean renderKatana) {
-		this.renderKatana = renderKatana;
-	}
-
-	public void setBackWeapon(final String backWeapon) {
-		this.backWeapon = backWeapon;
-	}
-
-	public void setScouterItem(final String scouterItem) {
-		this.scouterItem = scouterItem;
-	}
-
-	public void setPothalaColor(final String pothalaColor) {
-		this.pothalaColor = pothalaColor;
-	}
-
-	public void setPermanentAura(final boolean isPermanentAura) {
-		this.isPermanentAura = isPermanentAura;
-	}
-
-	public void setForcedAura(final boolean forcedAura) {
-		this.forcedAura = forcedAura;
-	}
-
-	public void setForcedCharge(final boolean forcedCharge) {
-		this.forcedCharge = forcedCharge;
-	}
-
-	public void setStrikeLocked(final boolean isStrikeLocked) {
-		this.isStrikeLocked = isStrikeLocked;
-	}
-
-	public void setMatchFrozen(final boolean matchFrozen) {
-		this.matchFrozen = matchFrozen;
-	}
-
-	public void setSleepRecovering(final boolean sleepRecovering) {
-		this.sleepRecovering = sleepRecovering;
-	}
-
-	public void setFlightMode(final int flightMode) {
-		this.flightMode = flightMode;
-	}
-
-	public void setFlightModeLocked(final boolean flightModeLocked) {
-		this.flightModeLocked = flightModeLocked;
-	}
-
-	public void setLockedFlightMode(final int lockedFlightMode) {
-		this.lockedFlightMode = lockedFlightMode;
-	}
-
-	public void setActiveShadowDummyUUID(final UUID activeShadowDummyUUID) {
-		this.activeShadowDummyUUID = activeShadowDummyUUID;
-	}
-
-	public void setShadowDummyPercent(final int shadowDummyPercent) {
-		this.shadowDummyPercent = shadowDummyPercent;
-	}
-
-	public void setShadowDummyKillCount(final int shadowDummyKillCount) {
-		this.shadowDummyKillCount = shadowDummyKillCount;
-	}
-
-	public void setKiTransferTarget(final int kiTransferTarget) {
-		this.kiTransferTarget = kiTransferTarget;
-	}
-
-	public void setKiTransferDonors(final int kiTransferDonors) {
-		this.kiTransferDonors = kiTransferDonors;
-	}
-
-	public void setKiDrainStacks(final int kiDrainStacks) {
-		this.kiDrainStacks = kiDrainStacks;
-	}
-
-	public void setKiDrainTicks(final int kiDrainTicks) {
-		this.kiDrainTicks = kiDrainTicks;
-	}
-
-	public void setGodRitualRole(final int godRitualRole) {
-		this.godRitualRole = godRitualRole;
-	}
-
-	public void setGodRitualAnchor(final UUID godRitualAnchor) {
-		this.godRitualAnchor = godRitualAnchor;
-	}
-
-	public void setGodRitualTicks(final int godRitualTicks) {
-		this.godRitualTicks = godRitualTicks;
-	}
-
-	public void setGodRitualGlowStart(final long godRitualGlowStart) {
-		this.godRitualGlowStart = godRitualGlowStart;
 	}
 }

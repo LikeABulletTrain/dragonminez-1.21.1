@@ -31,9 +31,13 @@ import static com.dragonminez.common.diagnostics.JsonLoadReport.logConsoleReport
 
 public class ReloadCommand {
 	private static final SuggestionProvider<CommandSourceStack> RELOAD_VALUE_SUGGESTIONS = (ctx, builder) ->
-			SharedSuggestionProvider.suggest(List.of("all", "config", "story", "wishes"), builder);
+			SharedSuggestionProvider.suggest(List.of("all", "config", "story", "wishes", "scripts"), builder);
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("dmzscript")
+                .requires(source -> DMZPermissions.hasPermission(source, DMZPermissions.RELOAD))
+                .then(Commands.literal("check").executes(ctx -> scriptTool(ctx.getSource(), false)))
+                .then(Commands.literal("bindings").executes(ctx -> scriptTool(ctx.getSource(), true))));
 		dispatcher.register(Commands.literal("dmzreload")
 				.requires(source -> DMZPermissions.hasPermission(source, DMZPermissions.RELOAD))
 				.executes(ctx -> executeReload(ctx.getSource(), "all"))
@@ -42,10 +46,27 @@ public class ReloadCommand {
 		);
 	}
 
+    private static int scriptTool(CommandSourceStack source, boolean bindings) {
+        try {
+            if (bindings) {
+                var file = ConfigManager.exportScripts();
+                source.sendSuccess(() -> Component.translatable("command.dragonminez.script.bindings", file.toString()), false);
+            } else {
+                int count = ConfigManager.checkScripts();
+                source.sendSuccess(() -> Component.translatable("command.dragonminez.script.valid", count), false);
+            }
+            return 1;
+        } catch (Exception ex) {
+            LogUtil.error(Env.SERVER, "Lua diagnostic failed: {}", ex.toString());
+            source.sendFailure(Component.translatable("command.dragonminez.script.error", ex.getMessage()));
+            return 0;
+        }
+    }
+
 	public static int executeReload(CommandSourceStack source, String rawScope) {
 		ReloadScope scope = ReloadScope.from(rawScope);
 		if (scope == null) {
-			source.sendFailure(Component.literal("Invalid reload section: " + rawScope));
+			source.sendFailure(net.minecraft.network.chat.Component.translatable("text.dragonminez.reloadcommand.cffd4e6717" , rawScope));
 			return 0;
 		}
 
@@ -53,6 +74,7 @@ public class ReloadCommand {
 		source.sendSystemMessage(Component.translatable("command.dragonminez.reload.start"));
 
 		try {
+			if (scope == ReloadScope.SCRIPTS) ConfigManager.reloadSpecificConfig("progression/runtime");
 			if (scope.includesConfig()) {
 				ConfigManager.reload();
 				RaidTypes.reload(ConfigManager.getRaids());
@@ -75,7 +97,7 @@ public class ReloadCommand {
 			int syncedPlayers = 0;
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 				try {
-					if (scope.includesConfig()) {
+					if (scope.includesConfig() || scope == ReloadScope.SCRIPTS) {
 						ConfigManager.sendConfigSync(player);
 
 						StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> {
@@ -116,7 +138,8 @@ public class ReloadCommand {
 		ALL,
 		CONFIG,
 		STORY,
-		WISHES;
+		WISHES,
+        SCRIPTS;
 
 		private static ReloadScope from(String value) {
 			try {

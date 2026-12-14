@@ -1,5 +1,7 @@
 package com.dragonminez.server.events.players;
 
+import com.dragonminez.common.combat.logic.player.KiChargeTracker;
+
 import com.dragonminez.Env;
 import com.dragonminez.Reference;
 import com.dragonminez.common.combat.SilentDamage;
@@ -784,9 +786,8 @@ public class TickHandler {
 				int pct = data.getStatus().getShadowDummyPercent();
 				effectiveMaxEnergy = maxEnergy * (1.0f - pct / 100.0f);
 			}
-			// Double math — int cast + float store stuck at huge pools (~ULP).
-			double newEnergy = Math.max(0.0, Math.min((double) effectiveMaxEnergy, (double) currentEnergy + Math.ceil(energyChange)));
-			data.getResources().setCurrentEnergy((float) newEnergy);
+			float newEnergy = (float) Math.max(0, Math.min(effectiveMaxEnergy, currentEnergy + Math.ceil(energyChange)));
+			data.getResources().setCurrentEnergy(newEnergy);
 
 			if (newEnergy <= maxEnergy * 0.05 && !data.getStatus().isAndroidUpgraded() && (hasActiveForm || hasActiveStackForm)
 					&& !GodRitualService.isParticipant(player)) {
@@ -822,8 +823,8 @@ public class TickHandler {
 			int pct = data.getStatus().getShadowDummyPercent();
 			effectiveMaxStamina = maxStamina * (1.0f - pct / 100.0f);
 		}
-		double newStamina = Math.min((double) effectiveMaxStamina, (double) currentStamina + Math.ceil(regenPerSecond));
-		data.getResources().setCurrentStamina((float) newStamina);
+		float newStamina = (float) Math.min(effectiveMaxStamina, currentStamina + Math.ceil(regenPerSecond));
+		data.getResources().setCurrentStamina(newStamina);
 	}
 
 	private static void regeneratePoise(StatsData data, double meditationBonus) {
@@ -923,9 +924,8 @@ public class TickHandler {
 
 		if (chargingTechniqueId == null || chargingTechniqueId.isEmpty()) {
 			boolean hadCharge = techniques.getTechniqueChargePercent() > 0.0f || techniques.isTechniqueCharging();
-			if (hadCharge || CHARGING_CACHE.containsKey(player.getUUID())) {
-				var leftover = findChargingEntity(player);
-				if (leftover != null) leftover.discard();
+			if (hadCharge || !KiChargeTracker.charging(player).isEmpty() || CHARGING_CACHE.containsKey(player.getUUID())) {
+                for (var leftover : KiChargeTracker.charging(player)) leftover.discard();
 				CHARGING_CACHE.remove(player.getUUID());
 				CHARGE_COST_ACCUM.remove(player.getUUID());
 				clearHumanKiAccumulators(player);
@@ -936,6 +936,7 @@ public class TickHandler {
 
 		TechniqueData techniqueData = techniques.getUnlockedTechniques().get(chargingTechniqueId);
 		if (!(techniqueData instanceof KiAttackData kiAttack)) {
+            for (var leftover : KiChargeTracker.charging(player)) leftover.discard();
 			techniques.clearTechniqueCharge();
 			return;
 		}
@@ -954,8 +955,7 @@ public class TickHandler {
 			Entity targetEntity = player.serverLevel().getEntity(techniques.getHomingTargetId());
 			boolean targetGone = !(targetEntity instanceof LivingEntity living) || !living.isAlive() || player.distanceTo(living) > 30.0;
 			if (targetGone) {
-				var leftover = findChargingEntity(player);
-				if (leftover != null) leftover.discard();
+                for (var leftover : KiChargeTracker.charging(player)) leftover.discard();
 				CHARGING_CACHE.remove(player.getUUID());
 				CHARGE_COST_ACCUM.remove(player.getUUID());
 				techniques.clearTechniqueCharge();
@@ -977,7 +977,15 @@ public class TickHandler {
 			return;
 		}
 
-		final float OVER = KiAttackData.OVERCHARGE_MAX_PERCENT;
+        // A removed charge cannot resume, release again, or recreate itself later.
+        if (activeKi == null && techniques.getTechniqueChargePercent() > 0.0f && !kiAttack.isInstantCast()) {
+            CHARGE_COST_ACCUM.remove(player.getUUID());
+            techniques.clearTechniqueCharge();
+            NetworkHandler.sendToTrackingEntityAndSelf(new TechniqueChargeSyncS2C(player.getId(), 0.0f, false), player);
+            return;
+        }
+
+		final float OVER = KiAttackData.maxCharge();
 		boolean instant = kiAttack.isInstantCast();
 		int baseTicks = Math.max(1, kiAttack.getBaseChargeTicks());
 		float percent = techniques.getTechniqueChargePercent();
@@ -1037,7 +1045,7 @@ public class TickHandler {
 	private static final float MIN_RELEASE_PERCENT = 10.0f;
 
 	private static void resolveKiAttackOnRelease(ServerPlayer player, StatsData data, Techniques techniques) {
-		float effectiveCharge = Math.min(techniques.getTechniqueChargePercent(), KiAttackData.OVERCHARGE_MAX_PERCENT);
+		float effectiveCharge = Math.min(techniques.getTechniqueChargePercent(), KiAttackData.maxCharge());
 
 		var activeKi = findChargingEntity(player);
 
@@ -1100,30 +1108,12 @@ public class TickHandler {
 	}
 
 	static AbstractKiProjectile findChargingEntity(ServerPlayer player) {
-		UUID playerId = player.getUUID();
-		AbstractKiProjectile cached = CHARGING_CACHE.get(playerId);
-
-		if (cached != null && !cached.isRemoved() && !isEntityFiring(cached)) {
-			return cached;
-		}
-
-		List<AbstractKiProjectile> nearbyEntities = player.level().getEntitiesOfClass(
-				AbstractKiProjectile.class,
-				player.getBoundingBox().inflate(30.0D)
-		);
-
-		for (AbstractKiProjectile ki : nearbyEntities) {
-			if (ki.getOwner() != null && ki.getOwner().getUUID().equals(playerId)) {
-				if (!isEntityFiring(ki)) {
-					CHARGING_CACHE.put(playerId, ki);
-					return ki;
-				}
-			}
-		}
-
-		CHARGING_CACHE.remove(playerId);
-		return null;
-	}
+        var charging = KiChargeTracker.charging(player);
+        AbstractKiProjectile found = charging.isEmpty() ? null : charging.getFirst();
+        if (found == null) CHARGING_CACHE.remove(player.getUUID());
+        else CHARGING_CACHE.put(player.getUUID(), found);
+        return found;
+    }
 
 	private static Item pothalaLeftCounterpart(Item rightItem) {
 		if (rightItem == MainItems.POTHALA_RIGHT.get()) return MainItems.POTHALA_LEFT.get();
@@ -1135,7 +1125,7 @@ public class TickHandler {
 		List<AbstractKiProjectile> list = player.level().getEntitiesOfClass(
 				AbstractKiProjectile.class, player.getBoundingBox().inflate(48.0D));
 		for (AbstractKiProjectile ki : list) {
-			if (ki.getOwner() != null && ki.getOwner().getUUID().equals(player.getUUID())) return true;
+			if (!ki.isReleased() && ki.getOwner() != null && ki.getOwner().getUUID().equals(player.getUUID())) return true;
 		}
 		return false;
 	}
@@ -1180,7 +1170,6 @@ public class TickHandler {
 				player.removeEffect(MainEffects.TRANSFORMED);
 			}
 			TransformationItemCostHelper.clearFormDurationSecondsRemaining(player);
-			player.removeEffect(MainEffects.TRANSFORMED);
 			player.refreshDimensions();
 		}
 

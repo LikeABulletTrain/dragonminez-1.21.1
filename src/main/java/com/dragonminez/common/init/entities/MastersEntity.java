@@ -1,5 +1,6 @@
 package com.dragonminez.common.init.entities;
 
+import lombok.*;
 import com.dragonminez.common.init.entities.sagas.helper.DBSagasAnimationHandler;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.alignment.NpcDispositionService;
@@ -7,8 +8,9 @@ import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.common.network.S2C.OpenQuestNPCDialogueS2C;
 import com.dragonminez.common.quest.QuestService;
 import com.dragonminez.common.stats.StatsCapability;
-import com.dragonminez.common.dialogue.DialogueService;
 import com.dragonminez.common.stats.StatsProvider;
+import com.dragonminez.common.dialogue.DialogueService;
+import lombok.Getter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -38,6 +40,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 public class MastersEntity extends PathfinderMob implements GeoEntity {
 	private final AnimatableInstanceCache geoCache = new SingletonAnimatableInstanceCache(this);
 	private static final EntityDataAccessor<Float> SCALE_VAL = SynchedEntityData.defineId(MastersEntity.class, EntityDataSerializers.FLOAT);
+@Getter
 	protected String masterName = null;
 
 	protected MastersEntity(EntityType<? extends PathfinderMob> pEntityType, Level pLevel) {
@@ -47,7 +50,7 @@ public class MastersEntity extends PathfinderMob implements GeoEntity {
 
 	@Override
 	protected void registerGoals() {
-		this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 8.0F));
+		this.goalSelector.addGoal(1, new com.dragonminez.common.init.entities.ai.PlayerLookGoal(this));
 		this.goalSelector.addGoal(2, new RandomLookAroundGoal(this));
 	}
 
@@ -121,6 +124,11 @@ public class MastersEntity extends PathfinderMob implements GeoEntity {
 	}
 
 	@Override
+	public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) {
+		return false;
+	}
+
+	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		if (source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.GENERIC_KILL)) {
 			return super.hurt(source, amount);
@@ -128,22 +136,34 @@ public class MastersEntity extends PathfinderMob implements GeoEntity {
 		return false;
 	}
 
-	@Override
-	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<>(this, "controller", 0, event -> {
-			String idleAnim = "idle";
-			if (this.masterName != null) {
-				switch (this.masterName) {
-					case "guru" -> idleAnim = "guru_idle";
-					case "baba", "baba_earth" -> idleAnim = "uranai_idle";
-					case "toribot" -> idleAnim = "tori_idle";
-					case "roshi" -> idleAnim = "roshi_idle";
-				}
-			}
-			return event.setAndContinue(RawAnimation.begin().thenLoop(idleAnim));
-		}));
-		if ("frieza".equals(this.masterName)) controllers.add(new AnimationController<>(this, "tail_controller", 5, DBSagasAnimationHandler::tailPredicate));
-	}
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "controller", 0, event -> {
+            String idleAnim = "idle";
+
+            if (this.masterName != null) {
+                switch (this.masterName) {
+                    case "guru":
+                        idleAnim = "guru_idle";
+                        break;
+                    case "baba":
+                    case "baba_earth":
+                        idleAnim = "uranai_idle";
+                        break;
+                    case "toribot":
+                        idleAnim = "tori_idle";
+                        break;
+                    case "roshi":
+                        idleAnim = "roshi_idle";
+                        break;
+                }
+            }
+
+            return event.setAndContinue(RawAnimation.begin().thenLoop(idleAnim));
+        }));
+
+        controllers.add(new AnimationController<>(this, "tail_controller", 5, DBSagasAnimationHandler::tailPredicate));
+    }
 
 	@Override
 	public AnimatableInstanceCache getAnimatableInstanceCache() {
@@ -202,6 +222,7 @@ public class MastersEntity extends PathfinderMob implements GeoEntity {
 					serverPlayer.displayClientMessage(blocker, true);
 					return;
 				}
+
 				if (DialogueService.openDialogue(serverPlayer, masterName, getId())) return;
 
 				QuestService.NPCQuestOptions options = QuestService.collectNpcQuestOptions(masterName, data);
@@ -214,10 +235,5 @@ public class MastersEntity extends PathfinderMob implements GeoEntity {
 			return InteractionResult.SUCCESS;
 		}
 		return InteractionResult.SUCCESS;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public String getMasterName() {
-		return this.masterName;
 	}
 }

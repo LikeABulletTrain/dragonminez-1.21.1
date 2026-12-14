@@ -11,11 +11,11 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 public class FixVanillaEvents {
 
 	@SubscribeEvent
-	public void onLivingHurt(LivingDamageEvent.Pre e) {
-		float dmg = e.getNewDamage();
+	public void onLivingHurt(LivingIncomingDamageEvent e) {
+		float dmg = e.getAmount();
 		LivingEntity le = e.getEntity();
 		if (Float.isNaN(dmg)) {
-			e.setNewDamage(0f);
+			e.setAmount(0f);
 			rectify(le);
 		}
 	}

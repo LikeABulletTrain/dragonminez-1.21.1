@@ -55,6 +55,10 @@ public final class PotionEffectHelper {
 		return serverConfig.getMutant().getMasteryGainMultiplier();
 	}
 
+	public static double getKamiBlessMultiplier(LivingEntity entity) {
+		return entity != null && entity.hasEffect(MainEffects.KAMI_BLESS) ? ConfigManager.getServerConfig().getGameplay().getKamiBlessTpMultiplier() : 1.0D;
+	}
+
 	public static double getMultiplierFromEffect(LivingEntity entity, Holder<MobEffect> effect, String effectName) {
 		if (entity == null || effect == null) return 1.0D;
 		MobEffectInstance instance = entity.getEffect(effect);
@@ -64,13 +68,6 @@ public final class PotionEffectHelper {
 		double bonus = getBonusFromAmplifier(amplifier);
 
 		return 1.0D + bonus;
-	}
-
-	public static double getKamiBlessMultiplier(LivingEntity entity) {
-		var serverConfig = ConfigManager.getServerConfig();
-		if (entity == null || serverConfig == null || serverConfig.getGameplay() == null
-				|| !entity.hasEffect(MainEffects.KAMI_BLESS)) return 1.0D;
-		return serverConfig.getGameplay().getKamiBlessTpMultiplier();
 	}
 
 	private static double getBonusFromAmplifier(int amplifier) {

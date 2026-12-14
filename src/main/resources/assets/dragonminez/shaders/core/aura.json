@@ -3,7 +3,7 @@
   "fragment": "dragonminez:aura",
   "attributes": [
     "Position",
-    "UV0"
+    "UV"
   ],
   "samplers": [
     {

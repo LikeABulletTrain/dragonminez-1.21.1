@@ -46,7 +46,7 @@ public final class CharacterTabs {
 			if (registrationPosted) return;
 			registrationPosted = true;
 		}
-		ModLoader.postEventWrapContainerInModOrder(new RegisterCharacterTabsEvent());
+		ModLoader.postEvent(new RegisterCharacterTabsEvent());
 	}
 
 	public static void insertAvailableTabs(List<CharacterTab> tabs, Character character) {

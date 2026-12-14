@@ -28,7 +28,7 @@ public class DragonBallSetDefinition {
 	private final String assetDefinitionId;
 	private final String displayName;
 	private final boolean naturalSpawn;
-	private final Map<Integer, DeferredHolder<Block, ? extends Block>> registeredBlocksByStar = new LinkedHashMap<>();
+	private final Map<Integer, DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block>> registeredBlocksByStar = new LinkedHashMap<>();
 
 	public DragonBallSetDefinition(String id,
 			Set<ResourceLocation> validDimensions,

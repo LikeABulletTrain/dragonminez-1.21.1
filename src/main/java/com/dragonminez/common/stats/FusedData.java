@@ -1,5 +1,6 @@
 package com.dragonminez.common.stats;
 
+import lombok.*;
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.FormConfig;
@@ -20,9 +21,12 @@ import com.dragonminez.common.stats.techniques.Techniques;
 import com.dragonminez.common.util.FusionForms;
 import com.dragonminez.common.util.FusionHair;
 import com.dragonminez.common.util.FusionTraits;
+import lombok.AccessLevel;
+import lombok.Getter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
+
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -31,13 +35,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+@Getter
 public class FusedData {
 	public static final String NBT_KEY = "Fused";
 
-
-	public enum HairSource {
-		NONE, LEADER, PARTNER, FUSED;
-	}
+	public enum HairSource { NONE, LEADER, PARTNER, FUSED }
 
 	private String partnerRace = "";
 	private String partnerHeadBone = "";
@@ -47,10 +49,15 @@ public class FusedData {
 	private HairSource hairSource = HairSource.NONE;
 	private String hairColor = "";
 	private boolean hairBase;
+	@Getter(AccessLevel.NONE)
 	private final EnumMap<HairStyleSlot, CustomHair> hairStyles = new EnumMap<>(HairStyleSlot.class);
+	@Getter(AccessLevel.NONE)
 	private CompoundTag hairTag;
+	@Getter(AccessLevel.NONE)
 	private float[] rgbHairColor;
+	@Getter(AccessLevel.NONE)
 	private String planKey;
+	@Getter(AccessLevel.NONE)
 	private FusionTraits.Plan plan = FusionTraits.Plan.EMPTY;
 	private boolean crossRace;
 	private boolean leaderMutant;
@@ -79,13 +86,15 @@ public class FusedData {
 		fused.partnerBodyType = partnerCharacter.getBodyType();
 		fused.partnerGender = partnerCharacter.getGender() != null ? partnerCharacter.getGender() : Character.GENDER_MALE;
 		fused.buildHair(leader, partner);
+
 		Set<String> formSkillNames = formSkillNames(leaderRace, fused.partnerRace);
 		fused.skills.copyFrom(leader.getBaseSkills());
 		for (Skill skill : partner.getBaseSkills().getAllSkills().values()) {
 			boolean formSkill = formSkillNames.contains(skill.getName().toLowerCase(Locale.ROOT));
 			if (fused.crossRace && formSkill) fused.partnerFormSkills.mergeMax(skill);
-			 else fused.skills.mergeMax(skill);
+			else fused.skills.mergeMax(skill);
 		}
+
 		fused.techniques.copyFrom(leader.getBaseTechniques());
 		Techniques partnerTechniques = partner.getBaseTechniques();
 		for (TechniqueData technique : partnerTechniques.getUnlockedTechniques().values()) {
@@ -93,11 +102,12 @@ public class FusedData {
 			if (partnerTechniques.isFormLoadoutGranted(technique.getId())) continue;
 			TechniqueData own = fused.techniques.getUnlockedTechniques().get(technique.getId());
 			if (own == null) fused.techniques.unlockTechnique(Techniques.copyOf(technique));
-			 else if (technique.getExperience() > own.getExperience()) own.setExperience(technique.getExperience());
+			else if (technique.getExperience() > own.getExperience()) own.setExperience(technique.getExperience());
 		}
 		for (TechniqueData technique : fused.techniques.getUnlockedTechniques().values()) {
 			fused.techniqueExperienceAtStart.put(technique.getId(), technique.getExperience());
 		}
+
 		fused.formMasteries.copyFrom(leader.getCharacter().getBaseFormMasteries());
 		for (Map.Entry<String, Double> entry : partner.getCharacter().getBaseFormMasteries().entries().entrySet()) {
 			String key = fused.crossRace ? FusionForms.qualify(fused.partnerRace, entry.getKey()) : entry.getKey();
@@ -115,7 +125,7 @@ public class FusedData {
 	private static Set<String> formSkillNames(String leaderRace, String partnerRace) {
 		Set<String> names = new HashSet<>();
 		for (String name : ConfigManager.getSkillsConfig().getFormSkills()) names.add(name.toLowerCase(Locale.ROOT));
-		for (String race : new String[] {leaderRace, partnerRace}) {
+		for (String race : new String[]{leaderRace, partnerRace}) {
 			RaceCharacterConfig config = ConfigManager.getRaceCharacter(race);
 			if (config == null) continue;
 			for (String name : config.getFormSkills()) names.add(name.toLowerCase(Locale.ROOT));
@@ -169,7 +179,7 @@ public class FusedData {
 	private static long seedOf(Player leader, Player partner) {
 		long high = leader != null ? leader.getUUID().hashCode() : 0L;
 		long low = partner != null ? partner.getUUID().hashCode() : 0L;
-		return (high << 32) ^ (low & 4294967295L);
+		return (high << 32) ^ (low & 0xFFFFFFFFL);
 	}
 
 	public boolean hasHair() {
@@ -191,7 +201,10 @@ public class FusedData {
 		boolean partnerHeadBones = !partnerModel || keepsPartnerHeadBones(leader);
 		String key = leader.getRaceName() + '|' + leader.getActiveHeadBone() + '|' + leaderTail + '|' + partnerModel + '|' + partnerHeadBones;
 		if (!key.equals(planKey)) {
-			plan = FusionTraits.plan(FusionTraits.partsOf(leader.getRaceName(), leader.getActiveHeadBone(), leaderTail, true), FusionTraits.partsOf(partnerRace, partnerHeadBone, partnerSaiyanTail, false), partnerModel, partnerHeadBones);
+			plan = FusionTraits.plan(
+					FusionTraits.partsOf(leader.getRaceName(), leader.getActiveHeadBone(), leaderTail, true),
+					FusionTraits.partsOf(partnerRace, partnerHeadBone, partnerSaiyanTail, false),
+					partnerModel, partnerHeadBones);
 			planKey = key;
 		}
 		return plan;
@@ -213,7 +226,8 @@ public class FusedData {
 		Techniques baseTechniques = leader.getBaseTechniques();
 		int fusedReviveSlot = techniques.getReviveSlot();
 		if (fusedReviveSlot >= 0 && baseTechniques.getReviveSlot() < 0) baseTechniques.installRevive(fusedReviveSlot);
-		 else if (fusedReviveSlot < 0 && baseTechniques.hasRevive()) baseTechniques.uninstallRevive();
+		else if (fusedReviveSlot < 0 && baseTechniques.hasRevive()) baseTechniques.uninstallRevive();
+
 		for (Map.Entry<String, Integer> entry : techniqueExperienceAtStart.entrySet()) {
 			TechniqueData now = techniques.getUnlockedTechniques().get(entry.getKey());
 			if (now == null) continue;
@@ -223,6 +237,7 @@ public class FusedData {
 			if (target == null && partner != null) target = partner.getBaseTechniques().getUnlockedTechniques().get(entry.getKey());
 			if (target != null) target.addExperience(delta);
 		}
+
 		for (Map.Entry<String, Double> entry : formMasteries.entries().entrySet()) {
 			double delta = entry.getValue() - formMasteriesAtStart.getRaw(entry.getKey());
 			if (delta <= 0.0) continue;
@@ -232,6 +247,7 @@ public class FusedData {
 				leader.getCharacter().getBaseFormMasteries().addRaw(entry.getKey(), delta);
 			}
 		}
+
 		for (Map.Entry<String, Double> entry : stackFormMasteries.entries().entrySet()) {
 			double delta = entry.getValue() - stackFormMasteriesAtStart.getRaw(entry.getKey());
 			if (delta > 0.0) leader.getCharacter().getBaseStackFormMasteries().addRaw(entry.getKey(), delta);
@@ -275,7 +291,7 @@ public class FusedData {
 				if (style == null) continue;
 				HairStyleSlot first = written.putIfAbsent(style, slot);
 				if (first != null) tag.putString(slot.getNbtKey(), first.getNbtKey());
-				 else tag.put(slot.getNbtKey(), style.save());
+				else tag.put(slot.getNbtKey(), style.save());
 			}
 			hairTag = tag;
 		}
@@ -344,85 +360,5 @@ public class FusedData {
 
 	public FusedData copy() {
 		return fromTag(save());
-	}
-
-	public String getPartnerRace() {
-		return this.partnerRace;
-	}
-
-	public String getPartnerHeadBone() {
-		return this.partnerHeadBone;
-	}
-
-	public boolean isPartnerSaiyanTail() {
-		return this.partnerSaiyanTail;
-	}
-
-	public int getPartnerBodyType() {
-		return this.partnerBodyType;
-	}
-
-	public String getPartnerGender() {
-		return this.partnerGender;
-	}
-
-	public HairSource getHairSource() {
-		return this.hairSource;
-	}
-
-	public String getHairColor() {
-		return this.hairColor;
-	}
-
-	public boolean isHairBase() {
-		return this.hairBase;
-	}
-
-	public boolean isCrossRace() {
-		return this.crossRace;
-	}
-
-	public boolean isLeaderMutant() {
-		return this.leaderMutant;
-	}
-
-	public boolean isPartnerMutant() {
-		return this.partnerMutant;
-	}
-
-	public boolean isPartnerAndroid() {
-		return this.partnerAndroid;
-	}
-
-	public Skills getSkills() {
-		return this.skills;
-	}
-
-	public Skills getPartnerFormSkills() {
-		return this.partnerFormSkills;
-	}
-
-	public Techniques getTechniques() {
-		return this.techniques;
-	}
-
-	public FormMasteries getFormMasteries() {
-		return this.formMasteries;
-	}
-
-	public FormMasteries getStackFormMasteries() {
-		return this.stackFormMasteries;
-	}
-
-	public FormMasteries getFormMasteriesAtStart() {
-		return this.formMasteriesAtStart;
-	}
-
-	public FormMasteries getStackFormMasteriesAtStart() {
-		return this.stackFormMasteriesAtStart;
-	}
-
-	public Map<String, Integer> getTechniqueExperienceAtStart() {
-		return this.techniqueExperienceAtStart;
 	}
 }

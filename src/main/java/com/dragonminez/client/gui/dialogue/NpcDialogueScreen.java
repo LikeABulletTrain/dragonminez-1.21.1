@@ -1,5 +1,6 @@
 package com.dragonminez.client.gui.dialogue;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.gui.character.util.ScaledScreen;
 import com.dragonminez.client.gui.hud.HudRender;
@@ -29,7 +30,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
@@ -40,7 +41,7 @@ import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
 public class NpcDialogueScreen extends ScaledScreen {
-	public static final ResourceLocation FONT = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth");
+	public static final ResourceLocation FONT =ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth");
 
 	private static final int MARGIN = 16;
 	private static final int GAP = 14;
@@ -266,15 +267,15 @@ public class NpcDialogueScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		if (closingAt > 0L) return true;
 		double x = toUiX(mouseX);
 		double y = toUiY(mouseY);
-		if (inside(x, y, textX, textY, textW, textH) && textBar.scrollWheel(scrollY)) {
+		if (inside(x, y, textX, textY, textW, textH) && textBar.scrollWheel(delta)) {
 			followTyping = false;
 			return true;
 		}
-		return column.mouseScrolled(x, y, scrollY);
+		return column.mouseScrolled(x, y, delta);
 	}
 
 	@Override
@@ -655,7 +656,7 @@ public class NpcDialogueScreen extends ScaledScreen {
 	private record FooterButton(Component label, DialogueSkin.Row row, int x, Runnable action) {
 	}
 
-	@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+	@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 	public static final class HudVisibility {
 		private HudVisibility() {
 		}

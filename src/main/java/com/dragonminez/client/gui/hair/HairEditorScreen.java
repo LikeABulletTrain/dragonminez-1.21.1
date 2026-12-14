@@ -88,8 +88,10 @@ public class HairEditorScreen extends ScaledScreen {
 	private int viewportY0;
 	private int viewportY1;
 
-	public HairEditorScreen(Screen previousScreen, Character character) {
-		super(HairEditorUi.tr("gui.dragonminez.hair_editor.title"));
+    public HairEditorScreen(Screen previousScreen,Character character) { this(previousScreen,character,null); }
+
+    public HairEditorScreen(Screen previousScreen,Character character,String formId) {
+		super(formId==null?HairEditorUi.tr("gui.dragonminez.hair_editor.title"):HairEditorUi.tr("gui.dragonminez.hair_editor.title").copy().append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.3b2e8119b6")).append(com.dragonminez.api.forms.FormHair.name(character.getRaceName(),formId)));
 		this.previousScreen = previousScreen;
 		this.character = character;
 
@@ -97,11 +99,13 @@ public class HairEditorScreen extends ScaledScreen {
 		boolean fromPreset = character.getHairId() > 0;
 		for (HairStyleSlot slot : HairStyleSlot.values()) {
 			CustomHair source = fromPreset ? HairPresets.get(character.getHairId(), slot) : character.getOwnHairStyle(slot);
+            if(formId!=null && slot==HairStyleSlot.BASE) {var own=character.getFormHair(formId);source=own!=null?own:character.getHairStyle(HairStyleSlot.BASE);}
 			CustomHair copy = source != null ? source.copy() : new CustomHair();
-			if (character.getHairColor() != null) copy.setGlobalColor(character.getHairColor());
+			if (formId==null && character.getHairColor() != null) copy.setGlobalColor(character.getHairColor());
 			styles.put(slot, copy);
 		}
-		this.state = new HairEditorState(styles, character.isRenderHairBase(), character.getHairId());
+		this.state = new HairEditorState(styles, character.isRenderHairBase(), formId==null?character.getHairId():0);
+        this.state.formId=formId;
 		this.inspector = new HairInspectorPanel(state, Minecraft.getInstance().font, this::openColorPicker);
 		this.outliner = new HairOutlinerPanel(state, Minecraft.getInstance().font, new HairOutlinerPanel.Listener() {
 			public void onSelectionChanged() {
@@ -124,6 +128,10 @@ public class HairEditorScreen extends ScaledScreen {
 		layout();
 
 		int buttonY = viewportY1 - 24;
+        addRenderableWidget(HairEditorUi.button(viewportX1 - 152, buttonY - 22, 152, 20,
+                HairEditorUi.tr("gui.dragonminez.hair_editor.library"), button -> {
+                    inspector.commitTextEdit(); minecraft.setScreen(new HairLibraryScreen(this, state));
+                }));
 		addRenderableWidget(new TexturedTextButton.Builder()
 				.position(viewportX1 - 152, buttonY)
 				.size(74, 20)
@@ -159,7 +167,7 @@ public class HairEditorScreen extends ScaledScreen {
 	}
 
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		panorama.render(graphics, this.width, this.height, partialTick, 1.0f);
+		panorama.render(graphics, Minecraft.getInstance().getWindow().getGuiScaledWidth(), Minecraft.getInstance().getWindow().getGuiScaledHeight(), 1.0f, partialTick);
 		renderCinematicBars(graphics);
 		int uiMouseX = (int) Math.round(toUiX(mouseX));
 		int uiMouseY = (int) Math.round(toUiY(mouseY));
@@ -280,17 +288,17 @@ public class HairEditorScreen extends ScaledScreen {
 		return super.mouseReleased(mouseX, mouseY, button);
 	}
 
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		double uiX = toUiX(mouseX);
 		double uiY = toUiY(mouseY);
 		if (confirmClose || colorPicker.isOpen()) return true;
-		if (inspector.mouseScrolled(uiX, uiY, scrollY)) return true;
-		if (outliner.mouseScrolled(uiX, uiY, scrollY)) return true;
+		if (inspector.mouseScrolled(uiX, uiY, delta)) return true;
+		if (outliner.mouseScrolled(uiX, uiY, delta)) return true;
 		if (insideViewport(uiX, uiY)) {
-			targetZoom = Mth.clamp(targetZoom + (float) scrollY * ZOOM_STEP, MIN_ZOOM, MAX_ZOOM);
+			targetZoom = Mth.clamp(targetZoom + (float) delta * ZOOM_STEP, MIN_ZOOM, MAX_ZOOM);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -474,7 +482,7 @@ public class HairEditorScreen extends ScaledScreen {
 	private void renderTopBar(GuiGraphics graphics, int mouseX, int mouseY) {
 		int top = 6;
 		HairEditorUi.button(graphics, font, HairEditorUi.tr("gui.dragonminez.hair_editor.cancel"), MARGIN, top, 60, TOP_BAR_HEIGHT, HairEditorUi.inside(mouseX, mouseY, MARGIN, top, 60, TOP_BAR_HEIGHT), false, true);
-		Component title = state.isDirty() ? HairEditorUi.txt(getTitle().getString() + " *") : getTitle();
+		Component title = state.isDirty() ? HairEditorUi.tr("text.dragonminez.haireditorscreen.d77a71115c" , getTitle().getString()) : getTitle();
 		TextUtil.drawCenteredStringWithBorder(graphics, font, title, getUiWidth() / 2, top + 4, HairEditorUi.TITLE);
 
 		int x = getUiWidth() - MARGIN;
@@ -650,6 +658,10 @@ public class HairEditorScreen extends ScaledScreen {
 
 	private void save() {
 		inspector.commitTextEdit();
+        if(state.formId!=null) {
+            var hair=state.styles().get(HairStyleSlot.BASE).copy();character.setFormHair(state.formId,hair);
+            NetworkHandler.sendToServer(new UpdateCustomHairC2S(character.getRaceName()+":"+state.formId,hair));close();return;
+        }
 		character.setHairId(0);
 		for (HairStyleSlot slot : HairStyleSlot.values()) character.setHairStyle(slot, state.styles().get(slot).copy());
 		if (state.hairBaseChanged() || state.globalColorChanged()) {

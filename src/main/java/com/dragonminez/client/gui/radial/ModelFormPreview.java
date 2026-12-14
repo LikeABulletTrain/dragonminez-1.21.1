@@ -8,7 +8,7 @@ import com.dragonminez.common.stats.character.Character;
 import com.dragonminez.common.stats.character.Status;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.entity.LivingEntity;
 import org.joml.Quaternionf;
 
@@ -45,7 +45,7 @@ public final class ModelFormPreview {
 		graphics.pose().translate(0.0D, 0.0D, 150.0D);
 		DMZSkinLayer.PREVIEW_MODE = swap.applied();
 		try {
-			EntityPreviewRenderContext.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+			InventoryScreen.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
 		} finally {
 			DMZSkinLayer.PREVIEW_MODE = false;
 			graphics.pose().popPose();
@@ -85,10 +85,10 @@ public final class ModelFormPreview {
 		Character character = cap.get().getCharacter();
 		Status status = cap.get().getStatus();
 
-		String formGroup = character.getActiveFormGroup();
-		String form = character.getActiveForm();
-		String stackGroup = character.getActiveStackFormGroup();
-		String stackForm = character.getActiveStackForm();
+		String formGroup = character.slotGroup();
+		String form = character.slotForm();
+		String stackGroup = character.stackGroup();
+		String stackForm = character.stackForm();
 		boolean androidUpgraded = status.isAndroidUpgraded();
 
 		character.clearActiveForm();

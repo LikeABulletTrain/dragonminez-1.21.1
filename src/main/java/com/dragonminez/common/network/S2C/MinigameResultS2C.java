@@ -1,17 +1,22 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.function.Supplier;
 
+@Getter
 public class MinigameResultS2C {
 	public static final int CHALLENGE_NONE = 0;
 	public static final int CHALLENGE_STAGE_CLEARED = 1;
 	public static final int CHALLENGE_COMPLETED = 2;
 	public static final int CHALLENGE_FAILED = 3;
+
 	private final int sessionId;
 	private final boolean finalResult;
 	private final boolean invalid;
@@ -28,7 +33,9 @@ public class MinigameResultS2C {
 	private final int challengeOutcome;
 	private final boolean songLearned;
 
-	public MinigameResultS2C(int sessionId, boolean finalResult, boolean invalid, int tpEarned, int levelsCleared, int ticksPlayed, float performance, float rewardRate, boolean mentorBonus, int learnRuns, int learnRequiredRuns, boolean learnedNow, boolean learnRunCounted, int challengeOutcome, boolean songLearned) {
+	public MinigameResultS2C(int sessionId, boolean finalResult, boolean invalid, int tpEarned, int levelsCleared, int ticksPlayed,
+							 float performance, float rewardRate, boolean mentorBonus, int learnRuns, int learnRequiredRuns,
+							 boolean learnedNow, boolean learnRunCounted, int challengeOutcome, boolean songLearned) {
 		this.sessionId = sessionId;
 		this.finalResult = finalResult;
 		this.invalid = invalid;
@@ -85,65 +92,5 @@ public class MinigameResultS2C {
 	public void handle(Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleMinigameResult(this)));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public int getSessionId() {
-		return this.sessionId;
-	}
-
-	public boolean isFinalResult() {
-		return this.finalResult;
-	}
-
-	public boolean isInvalid() {
-		return this.invalid;
-	}
-
-	public int getTpEarned() {
-		return this.tpEarned;
-	}
-
-	public int getLevelsCleared() {
-		return this.levelsCleared;
-	}
-
-	public int getTicksPlayed() {
-		return this.ticksPlayed;
-	}
-
-	public float getPerformance() {
-		return this.performance;
-	}
-
-	public float getRewardRate() {
-		return this.rewardRate;
-	}
-
-	public boolean isMentorBonus() {
-		return this.mentorBonus;
-	}
-
-	public int getLearnRuns() {
-		return this.learnRuns;
-	}
-
-	public int getLearnRequiredRuns() {
-		return this.learnRequiredRuns;
-	}
-
-	public boolean isLearnedNow() {
-		return this.learnedNow;
-	}
-
-	public boolean isLearnRunCounted() {
-		return this.learnRunCounted;
-	}
-
-	public int getChallengeOutcome() {
-		return this.challengeOutcome;
-	}
-
-	public boolean isSongLearned() {
-		return this.songLearned;
 	}
 }

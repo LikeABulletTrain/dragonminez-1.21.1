@@ -1,19 +1,23 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
 import com.dragonminez.common.quest.QuestService;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+@Getter
 public class OpenQuestNPCDialogueS2C {
 	public static final int REFRESH_ENTITY_ID = -1;
+
 	private final String npcId;
 	private final List<String> offerableQuestIds;
 	private final List<String> turnInQuestIds;
@@ -39,14 +43,16 @@ public class OpenQuestNPCDialogueS2C {
 		this.offerableQuestIds = readIds(buffer);
 		this.turnInQuestIds = readIds(buffer);
 		this.inProgressQuestIds = readIds(buffer);
+
 		int lockedCount = buffer.readVarInt();
 		this.lockedQuests = new ArrayList<>(lockedCount);
 		for (int i = 0; i < lockedCount; i++) {
 			String questId = buffer.readUtf();
-			Component reason = buffer.readJsonWithCodec(ComponentSerialization.CODEC);
+			Component reason = buffer.readJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC);
 			long cooldownSeconds = buffer.readVarLong();
 			lockedQuests.add(new QuestService.LockedNpcQuest(questId, reason, cooldownSeconds));
 		}
+
 		this.masterNpc = buffer.readBoolean();
 		this.npcDisliked = buffer.readBoolean();
 		this.entityId = buffer.readVarInt();
@@ -69,12 +75,14 @@ public class OpenQuestNPCDialogueS2C {
 		writeIds(buffer, offerableQuestIds);
 		writeIds(buffer, turnInQuestIds);
 		writeIds(buffer, inProgressQuestIds);
+
 		buffer.writeVarInt(lockedQuests.size());
 		for (QuestService.LockedNpcQuest locked : lockedQuests) {
 			buffer.writeUtf(locked.questId());
-			buffer.writeJsonWithCodec(ComponentSerialization.CODEC, locked.reason());
+			buffer.writeJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC, locked.reason());
 			buffer.writeVarLong(locked.cooldownSeconds());
 		}
+
 		buffer.writeBoolean(masterNpc);
 		buffer.writeBoolean(npcDisliked);
 		buffer.writeVarInt(entityId);
@@ -82,39 +90,8 @@ public class OpenQuestNPCDialogueS2C {
 
 	public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
 		NetworkEvent.Context context = contextSupplier.get();
-		context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleOpenQuestNpcDialoguePacket(this)));
+		context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+				() -> () -> ClientPacketHandler.handleOpenQuestNpcDialoguePacket(this)));
 		context.setPacketHandled(true);
-	}
-
-	public String getNpcId() {
-		return this.npcId;
-	}
-
-	public List<String> getOfferableQuestIds() {
-		return this.offerableQuestIds;
-	}
-
-	public List<String> getTurnInQuestIds() {
-		return this.turnInQuestIds;
-	}
-
-	public List<String> getInProgressQuestIds() {
-		return this.inProgressQuestIds;
-	}
-
-	public List<QuestService.LockedNpcQuest> getLockedQuests() {
-		return this.lockedQuests;
-	}
-
-	public boolean isMasterNpc() {
-		return this.masterNpc;
-	}
-
-	public boolean isNpcDisliked() {
-		return this.npcDisliked;
-	}
-
-	public int getEntityId() {
-		return this.entityId;
 	}
 }

@@ -70,10 +70,9 @@ public class PunchMachineEntity extends Mob implements GeoEntity {
     }
 
     @Override
-    protected float getDamageAfterMagicAbsorb(DamageSource source, float amount) {
-        // The meter needs the original hit before CombatEvent's final health guard.
-        // Resistance would reduce it to zero before LivingDamageEvent.Pre.
-        return amount;
+    protected void actuallyHurt(DamageSource source, float amount) {
+        // Keep LivingIncomingDamageEvent (damage readings and training rewards),
+        // but never commit damage, including sources that bypass resistance.
     }
 
     @Override
@@ -119,8 +118,9 @@ public class PunchMachineEntity extends Mob implements GeoEntity {
 
 		spawnDamageIndicator(damage);
 
-		String msg = String.format("DMG: %.1f | DPS: %.1f", damage, dps);
-		attacker.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+		attacker.displayClientMessage(Component.translatable("message.dragonminez.training.damage",
+                String.format(java.util.Locale.ROOT,"%.1f",damage),String.format(java.util.Locale.ROOT,"%.1f",dps))
+                .withStyle(ChatFormatting.GOLD,ChatFormatting.BOLD),true);
 	}
 
 	private void spawnDamageIndicator(float damage) {
@@ -131,7 +131,7 @@ public class PunchMachineEntity extends Mob implements GeoEntity {
 		indicator.setWaitTime(0);
 
 		String dmgText = String.format("%.0f", damage);
-		indicator.setCustomName(Component.literal(dmgText).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+		indicator.setCustomName(com.dragonminez.api.lang.ConfigTranslations.text(dmgText).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
 		indicator.setCustomNameVisible(true);
 
 		this.level().addFreshEntity(indicator);

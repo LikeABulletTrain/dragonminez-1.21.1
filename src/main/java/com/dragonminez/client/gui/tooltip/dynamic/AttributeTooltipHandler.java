@@ -55,7 +55,7 @@ public class AttributeTooltipHandler {
 		if (attribute.equals(Attributes.MOVEMENT_SPEED.value()) || attribute.equals(Attributes.KNOCKBACK_RESISTANCE.value())) {
 			return true;
 		}
-		return attribute.equals(MainAttributes.CRIT_CHANCE.get()) || attribute.equals(MainAttributes.CRIT_DAMAGE.get());
+		return attribute.equals(MainAttributes.CRIT_CHANCE) || attribute.equals(MainAttributes.CRIT_DAMAGE);
 	}
 
 	public static boolean processVanillaAttributes(ItemStack stack, Consumer<Component> tooltip, @Nullable Player player) {
@@ -238,6 +238,6 @@ public class AttributeTooltipHandler {
 	}
 
 	public static MutableComponent listHeader() {
-		return Component.literal(" \u2507 ").withStyle(ChatFormatting.GRAY);
+		return net.minecraft.network.chat.Component.translatable("text.dragonminez.attributetooltiphandler.aaa53ed86c").withStyle(ChatFormatting.GRAY);
 	}
 }

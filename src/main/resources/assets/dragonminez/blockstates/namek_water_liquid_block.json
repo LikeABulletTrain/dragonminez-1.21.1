@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minecraft:block/water"
+      "model": "dragonminez:block/namek_water_liquid_block"
     }
   }
 }

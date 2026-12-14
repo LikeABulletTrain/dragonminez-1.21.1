@@ -1,8 +1,5 @@
 package com.dragonminez.common.network.C2S;
 
-import com.dragonminez.Env;
-import com.dragonminez.LogUtil;
-import com.dragonminez.common.compat.SableCompat;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.init.MainEffects;
 import com.dragonminez.common.init.entities.ki.KiBlastEntity;
@@ -17,8 +14,8 @@ import com.dragonminez.common.training.MinigameSessionManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
-import com.dragonminez.compat.network.NetworkEvent;
 import net.minecraft.world.phys.Vec3;
+import com.dragonminez.compat.network.NetworkEvent;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,30 +44,16 @@ public class KiBlastC2S {
 	private final boolean volley;
 	private final int colorMain;
 	private final int colorBorder;
-	private final float aimX;
-	private final float aimY;
-	private final float aimZ;
 
 	public KiBlastC2S(boolean isShooting, int colorMain, int colorBorder) {
-		this(isShooting, false, colorMain, colorBorder, Vec3.ZERO);
-	}
-
-	public KiBlastC2S(boolean isShooting, int colorMain, int colorBorder, Vec3 aim) {
-		this(isShooting, false, colorMain, colorBorder, aim);
+		this(isShooting, false, colorMain, colorBorder);
 	}
 
 	public KiBlastC2S(boolean isShooting, boolean volley, int colorMain, int colorBorder) {
-		this(isShooting, volley, colorMain, colorBorder, Vec3.ZERO);
-	}
-
-	public KiBlastC2S(boolean isShooting, boolean volley, int colorMain, int colorBorder, Vec3 aim) {
 		this.isShooting = isShooting;
 		this.volley = volley;
 		this.colorMain = colorMain;
 		this.colorBorder = colorBorder;
-		this.aimX = (float) aim.x;
-		this.aimY = (float) aim.y;
-		this.aimZ = (float) aim.z;
 	}
 
 	public KiBlastC2S(FriendlyByteBuf buffer) {
@@ -78,9 +61,6 @@ public class KiBlastC2S {
 		this.volley = buffer.readBoolean();
 		this.colorMain = buffer.readInt();
 		this.colorBorder = buffer.readInt();
-		this.aimX = buffer.readFloat();
-		this.aimY = buffer.readFloat();
-		this.aimZ = buffer.readFloat();
 	}
 
 	public void encode(FriendlyByteBuf buffer) {
@@ -88,9 +68,6 @@ public class KiBlastC2S {
 		buffer.writeBoolean(volley);
 		buffer.writeInt(colorMain);
 		buffer.writeInt(colorBorder);
-		buffer.writeFloat(aimX);
-		buffer.writeFloat(aimY);
-		buffer.writeFloat(aimZ);
 	}
 
 	public static void handle(KiBlastC2S msg, Supplier<NetworkEvent.Context> ctx) {
@@ -102,7 +79,8 @@ public class KiBlastC2S {
 			if (msg.isShooting) {
 				MinigameSessionManager.onPlayerAction(player, "ki blast");
 				StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> {
-					if (ACTIVE_VOLLEYS.containsKey(player.getUUID())) return;
+					if (!data.getRuntime().permits("ki")) return;
+                    if (ACTIVE_VOLLEYS.containsKey(player.getUUID())) return;
 					if (data.getCooldowns().hasCooldown(Cooldowns.KI_BLAST_CD)) return;
 					if (data.getStatus().isStunned()) return;
 					if (!data.getSkills().hasSkill("kicontrol")) return;
@@ -133,25 +111,13 @@ public class KiBlastC2S {
 					kiBlast.setup(player, damage, 0.5F, 1.5f, msg.colorMain, msg.colorBorder);
 					boolean leftHand = LEFT_HAND_NEXT.remove(player.getUUID());
 					if (!leftHand) LEFT_HAND_NEXT.add(player.getUUID());
-					Vec3 worldAim = new Vec3(msg.aimX, msg.aimY, msg.aimZ);
-					if (!Double.isFinite(worldAim.x) || !Double.isFinite(worldAim.y) || !Double.isFinite(worldAim.z)
-							|| worldAim.lengthSqr() < 1.0E-6D) {
-						worldAim = player.getLookAngle();
-					} else {
-						worldAim = worldAim.normalize();
-					}
-					Vec3 localAim = SableCompat.worldDirectionToEntitySpace(player, worldAim).normalize();
 					Vec3 right = Vec3.directionFromRotation(0.0F, player.getYRot() + 90.0F);
 					double side = (leftHand ? -1.0 : 1.0) * HAND_OFFSET;
-					Vec3 localSpawnOffset = SableCompat.worldDirectionToEntitySpace(
-							player, worldAim.scale(0.5D).add(0.0D, -0.4D, 0.0D)).add(right.scale(side));
-					Vec3 spawn = player.getEyePosition().add(localSpawnOffset);
-					kiBlast.setPos(spawn.x, spawn.y, spawn.z);
-					kiBlast.shoot(localAim.x, localAim.y, localAim.z, kiBlast.getKiSpeed(), 0.5F);
+					kiBlast.setPos(player.getX() + right.x * side, player.getEyeY() - 0.4, player.getZ() + right.z * side);
+					var aim=com.dragonminez.common.combat.aim.KiAim.direction(player,kiBlast.position());
+                    kiBlast.shoot(aim.x,aim.y,aim.z,kiBlast.getKiSpeed(),0);
 					player.level().addFreshEntity(kiBlast);
-					LogUtil.info(Env.SERVER,
-							"Basic ki blast spawn: sableSubLevel={}, player={}, worldAim={}, localAim={}, spawn={}",
-							SableCompat.isEntityInSubLevel(player), player.position(), worldAim, localAim, spawn);
+                    if (data.getStatus().isHasCreatedCharacter()) data.getRuntime().releaseAttack(data, "dmz:ki_blast", 100);
 
 					NetworkHandler.sendToTrackingEntityAndSelf(new TriggerAnimationS2C(player.getUUID(), TriggerAnimationS2C.AnimationType.KI_BLAST_SHOT, leftHand ? 2 : 0, player.getId()), player);
 					NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
@@ -163,6 +129,7 @@ public class KiBlastC2S {
 
 		ctx.get().setPacketHandled(true);
 	}
+
 	private static void setKiBlastCooldown(ServerPlayer player, StatsData data, int ticks) {
 		data.getCooldowns().setCooldown(Cooldowns.KI_BLAST_CD, ticks);
 		player.addEffect(new MobEffectInstance(MainEffects.KI_BLAST_CD, ticks, 0, false, false, true));
@@ -194,8 +161,10 @@ public class KiBlastC2S {
 		KiBlastEntity kiBlast = new KiBlastEntity(player.level(), player);
 		kiBlast.setup(player, volley.damage, 0.5F, 1.5f, volley.colorMain, volley.colorBorder);
 		kiBlast.setPos(player.getX() + right.x * side, player.getEyeY() - 0.4, player.getZ() + right.z * side);
-		kiBlast.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, kiBlast.getKiSpeed(), VOLLEY_SPREAD);
+		var aim=com.dragonminez.common.combat.aim.KiAim.direction(player,kiBlast.position());
+        kiBlast.shoot(aim.x,aim.y,aim.z,kiBlast.getKiSpeed(),0);
 		player.level().addFreshEntity(kiBlast);
+        StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> { if(data.getStatus().isHasCreatedCharacter())data.getRuntime().releaseAttack(data,"dmz:ki_volley",100); });
 		volley.shotsFired++;
 	}
 

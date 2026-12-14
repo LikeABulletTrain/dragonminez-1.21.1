@@ -33,7 +33,6 @@ import com.dragonminez.common.network.S2C.StatsSyncS2C;
 import com.dragonminez.common.network.S2C.TaiyokenBlindS2C;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
-import com.dragonminez.common.util.AttributeMods;
 import com.dragonminez.server.events.players.combat.HeldVictim;
 import com.dragonminez.server.events.players.combat.KnockbackHelper;
 import com.dragonminez.server.events.players.combat.StrikeCombos.MeteorBurstCombo;
@@ -81,9 +80,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -310,7 +306,7 @@ public class AllWorldBossesEntity {
             if (!(this.level() instanceof ServerLevel serverLevel)) return;
             if (this.tickCount % 4 != 0) return;
 
-            DeferredHolder<SoundEvent, ? extends SoundEvent> sound = switch (this.random.nextInt(3)) {
+            DeferredHolder<SoundEvent, SoundEvent> sound = switch (this.random.nextInt(3)) {
                 case 0 -> MainSounds.BLOCK1;
                 case 1 -> MainSounds.BLOCK2;
                 default -> MainSounds.BLOCK3;
@@ -877,7 +873,7 @@ public class AllWorldBossesEntity {
         private static final EntityDataAccessor<Boolean> MIGHT_EMPOWERED =
                 SynchedEntityData.defineId(Turles.class, EntityDataSerializers.BOOLEAN);
 
-        private static final UUID MIGHT_DAMAGE_ID = UUID.fromString("5f0b7a54-2c1e-4f5b-9a57-7d1c1f2a9e11");
+        private static final net.minecraft.resources.ResourceLocation MIGHT_DAMAGE_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/5f0b7a54-2c1e-4f5b-9a57-7d1c1f2a9e11");
         private static final double MIGHT_DAMAGE_BONUS = 0.5D;
         private static final int MIGHT_DURATION = 600;
         private static final int MIGHT_FIRST_DELAY = 900;
@@ -1000,7 +996,7 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             super.defineSynchedData(builder);
             builder.define(MIGHT_EMPOWERED, false);
         }
@@ -1245,9 +1241,9 @@ public class AllWorldBossesEntity {
         private void applyMightModifier(boolean active) {
             AttributeInstance damage = this.getAttribute(Attributes.ATTACK_DAMAGE);
             if (damage == null) return;
-            damage.removeModifier(AttributeMods.id(MIGHT_DAMAGE_ID));
+            damage.removeModifier(MIGHT_DAMAGE_ID);
             if (active) {
-                damage.addTransientModifier(AttributeMods.of(MIGHT_DAMAGE_ID, "Fruit of Might", MIGHT_DAMAGE_BONUS,
+                damage.addTransientModifier(new AttributeModifier(MIGHT_DAMAGE_ID, MIGHT_DAMAGE_BONUS,
                         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
         }
@@ -2665,12 +2661,9 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
-            super.dropCustomDeathLoot(level, source, recentlyHit);
-            int looting = source.getEntity() instanceof LivingEntity attacker
-                    ? EnchantmentHelper.getEnchantmentLevel(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING), attacker)
-                    : 0;
-            if (this.scout) this.spawnAtLocation(new ItemStack(MainItems.GETE_SCRAP.get(), 1 + this.random.nextInt(2 + looting)));
+        protected void dropCustomDeathLoot(ServerLevel serverLevel, DamageSource pSource, boolean pRecentlyHit) {
+            super.dropCustomDeathLoot(serverLevel, pSource, pRecentlyHit);
+            if (this.scout) this.spawnAtLocation(new ItemStack(MainItems.GETE_SCRAP.get(), 1 + this.random.nextInt(2 + net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentLevel(serverLevel.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LOOTING), pSource.getEntity() instanceof LivingEntity attacker ? attacker : this))));
         }
 
         @Override
@@ -2725,7 +2718,7 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             super.defineSynchedData(builder);
             builder.define(LATCHED, -1);
         }
@@ -2875,7 +2868,7 @@ public class AllWorldBossesEntity {
         private static final double FALL_LIMIT = 12.0D;
         private static final int DORMANT_NOTICE_INTERVAL = 40;
         private static final double BALL_DROP_DISTANCE = 2.5D;
-        private static final UUID FAST_HIT_ID = UUID.fromString("0d6b7f43-6a3e-4f6c-9b8e-2f3c1a5d7e91");
+        private static final net.minecraft.resources.ResourceLocation FAST_HIT_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/0d6b7f43-6a3e-4f6c-9b8e-2f3c1a5d7e91");
         private static final String DORMANT_KEY = "worldboss.dragonminez.tamagami.dormant";
         private static final String BALL_KEY = "worldboss.dragonminez.tamagami.ball_dropped";
 
@@ -3283,12 +3276,12 @@ public class AllWorldBossesEntity {
             float ratio = this.powered ? this.profile.poweredHitRatio() : this.profile.hitRatio();
             AttributeInstance damage = this.getAttribute(Attributes.ATTACK_DAMAGE);
             if (damage != null && ratio != 1.0F) {
-                damage.removeModifier(AttributeMods.id(FAST_HIT_ID));
-                damage.addTransientModifier(AttributeMods.of(FAST_HIT_ID, "Tamagami fast hit", ratio - 1.0F,
+                damage.removeModifier(FAST_HIT_ID);
+                damage.addTransientModifier(new AttributeModifier(FAST_HIT_ID, ratio - 1.0F,
                         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
             this.doHurtTarget(target);
-            if (damage != null) damage.removeModifier(AttributeMods.id(FAST_HIT_ID));
+            if (damage != null) damage.removeModifier(FAST_HIT_ID);
             this.onFastHit();
         }
 
@@ -3334,7 +3327,7 @@ public class AllWorldBossesEntity {
         private static final float THROW_DAMAGE_RATIO = 1.3F;
         private static final int HAMMER_RECALL_TICKS = 200;
         private static final float UNARMED_DAMAGE = 0.6F;
-        private static final UUID UNARMED_ID = UUID.fromString("5c2e8a71-3f4b-4d9e-a6c1-7b8d0e2f4a63");
+        private static final net.minecraft.resources.ResourceLocation UNARMED_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/5c2e8a71-3f4b-4d9e-a6c1-7b8d0e2f4a63");
 
         private static final int SLAM_LAUNCH = 8;
         private static final int SLAM_DROP = 31;
@@ -3562,12 +3555,12 @@ public class AllWorldBossesEntity {
             AttributeInstance damage = this.getAttribute(Attributes.ATTACK_DAMAGE);
             if (damage == null) return;
             boolean unarmed = this.hammerId != null;
-            if (unarmed == (damage.getModifier(AttributeMods.id(UNARMED_ID)) != null)) return;
+            if (unarmed == (damage.getModifier(UNARMED_ID) != null)) return;
             if (unarmed) {
-                damage.addTransientModifier(AttributeMods.of(UNARMED_ID, "Tamagami unarmed", UNARMED_DAMAGE - 1.0F,
+                damage.addTransientModifier(new AttributeModifier(UNARMED_ID, UNARMED_DAMAGE - 1.0F,
                         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             } else {
-                damage.removeModifier(AttributeMods.id(UNARMED_ID));
+                damage.removeModifier(UNARMED_ID);
             }
         }
 
@@ -5205,7 +5198,7 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             builder.define(OWNER_ID, -1);
             builder.define(RETURNING, false);
             builder.define(LODGED, false);
@@ -5379,7 +5372,7 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             builder.define(STATE, Blocks.STONE.defaultBlockState());
             builder.define(HEIGHT, 14.0F);
             builder.define(RADIUS, 2.5F);
@@ -5457,7 +5450,7 @@ public class AllWorldBossesEntity {
         public static final int BEAM_FIRE_TICK = 30;
 
         private static final EntityDataAccessor<Integer> EYE_STACKS = SynchedEntityData.defineId(Gomah.class, EntityDataSerializers.INT);
-        private static final UUID STACK_DAMAGE_ID = UUID.fromString("5b0f6f44-9a71-4c34-8f0e-6a2d1c7e3b52");
+        private static final net.minecraft.resources.ResourceLocation STACK_DAMAGE_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/5b0f6f44-9a71-4c34-8f0e-6a2d1c7e3b52");
         private static final String ESCORT_TAG = "dmz_gomah_escort";
 
         private static final float[] STACK_SCALES = {2.0F, 2.8F, 3.6F, 4.5F, 5.5F, 6.5F};
@@ -5654,7 +5647,7 @@ public class AllWorldBossesEntity {
         }
 
         @Override
-        protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
             super.defineSynchedData(builder);
             builder.define(EYE_STACKS, 0);
         }
@@ -5696,12 +5689,12 @@ public class AllWorldBossesEntity {
         @Override
         protected Component getBossBarName() {
             int stacks = this.getEyeStacks();
-            MutableComponent name = this.getDisplayName().copy().append(Component.literal("  "))
-                    .append(Component.literal("◉".repeat(stacks)).withStyle(ChatFormatting.DARK_RED));
+            MutableComponent name = this.getDisplayName().copy().append(net.minecraft.network.chat.Component.translatable("text.dragonminez.allworldbossesentity.6c179f21e6"))
+                    .append(com.dragonminez.api.lang.ConfigTranslations.text("◉".repeat(stacks)).withStyle(ChatFormatting.DARK_RED));
             if (stacks < MAX_STACKS) {
                 String next = this.stackProgress >= 0.75F ? "◕" : this.stackProgress >= 0.5F ? "◑" : this.stackProgress >= 0.25F ? "◔" : "○";
-                name.append(Component.literal(next).withStyle(ChatFormatting.RED))
-                        .append(Component.literal("○".repeat(MAX_STACKS - stacks - 1)).withStyle(ChatFormatting.DARK_GRAY));
+                name.append(com.dragonminez.api.lang.ConfigTranslations.text(next).withStyle(ChatFormatting.RED))
+                        .append(com.dragonminez.api.lang.ConfigTranslations.text("○".repeat(MAX_STACKS - stacks - 1)).withStyle(ChatFormatting.DARK_GRAY));
             }
             return name;
         }
@@ -5772,9 +5765,9 @@ public class AllWorldBossesEntity {
         private void applyStackPower() {
             AttributeInstance melee = this.getAttribute(Attributes.ATTACK_DAMAGE);
             if (melee != null) {
-                melee.removeModifier(AttributeMods.id(STACK_DAMAGE_ID));
+                melee.removeModifier(STACK_DAMAGE_ID);
                 if (this.getEyeStacks() > 0) {
-                    melee.addPermanentModifier(AttributeMods.of(STACK_DAMAGE_ID, "Gomah demon eye", this.stackMultiplier() - 1.0F,
+                    melee.addPermanentModifier(new AttributeModifier(STACK_DAMAGE_ID, this.stackMultiplier() - 1.0F,
                             AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 }
             }
@@ -6668,7 +6661,7 @@ public class AllWorldBossesEntity {
                 if (pressed) {
                     String bar = "|".repeat(this.grabPresses);
                     String empty = "|".repeat(Math.max(0, GRAB_ESCAPE_PRESSES - this.grabPresses));
-                    Component meter = Component.literal(bar).withStyle(ChatFormatting.GREEN).append(Component.literal(empty).withStyle(ChatFormatting.DARK_GRAY));
+                    Component meter = com.dragonminez.api.lang.ConfigTranslations.text(bar).withStyle(ChatFormatting.GREEN).append(com.dragonminez.api.lang.ConfigTranslations.text(empty).withStyle(ChatFormatting.DARK_GRAY));
                     player.displayClientMessage(Component.translatable("worldboss.dragonminez.metal_cooler_core.bind.progress", meter), true);
                     level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 1.0F,
                             0.8F + this.grabPresses * 0.05F);

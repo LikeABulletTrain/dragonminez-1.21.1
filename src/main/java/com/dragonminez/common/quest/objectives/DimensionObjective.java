@@ -1,7 +1,9 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.world.level.Level;
+@Getter
 
 public class DimensionObjective extends QuestObjective {
     private final String dimensionId;
@@ -20,9 +22,5 @@ public class DimensionObjective extends QuestObjective {
             }
         }
         return false;
-    }
-
-    public String getDimensionId() {
-        return this.dimensionId;
     }
 }

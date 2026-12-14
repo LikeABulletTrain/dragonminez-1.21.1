@@ -21,6 +21,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.jetbrains.annotations.NotNull;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +46,7 @@ public class SpacePodScreen extends ScaledScreen {
 	private static final int ICON_Y_STEP = 14;
 
 	private final List<PlanetDestination> destinations = new ArrayList<>();
+    private List<SpacePodDestinationDefinition> snapshot = List.of();
 	private int selectedIndex = -1;
 
 	private int guiLeft, guiTop;
@@ -52,7 +55,7 @@ public class SpacePodScreen extends ScaledScreen {
 	private TexturedTextButton travelButton;
 
 	public SpacePodScreen() {
-		super(Component.literal("Space Pod").withStyle(Style.EMPTY.withFont(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth"))));
+		super(net.minecraft.network.chat.Component.translatable("text.dragonminez.spacepodscreen.9757a79b6b").withStyle(Style.EMPTY.withFont(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth"))));
 	}
 
 	@Override
@@ -79,6 +82,7 @@ public class SpacePodScreen extends ScaledScreen {
 
 	private void loadDestinations() {
 		destinations.clear();
+        snapshot = SpacePodDestinationRegistry.getClientDestinations();
 		if (this.minecraft == null || this.minecraft.player == null) {
 			return;
 		}
@@ -117,6 +121,9 @@ public class SpacePodScreen extends ScaledScreen {
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		if (snapshot != SpacePodDestinationRegistry.getClientDestinations()) {
+            loadDestinations(); selectedIndex=-1; travelButton.visible=false;
+        }
 		this.renderBackground(graphics, mouseX, mouseY, partialTick);
 
 		int uiMouseX = (int) toUiX(mouseX);
@@ -179,7 +186,7 @@ public class SpacePodScreen extends ScaledScreen {
 					textToDraw = destinationName(dest).copy().withStyle(ChatFormatting.BOLD);
 					textColor = 0x20E0FF;
 				} else {
-					textToDraw = txt("???").withStyle(ChatFormatting.BOLD);
+					textToDraw = tr("text.dragonminez.spacepodscreen.a03b221c6c").withStyle(ChatFormatting.BOLD);
 					textColor = 0x747678;
 				}
 
@@ -249,9 +256,9 @@ public class SpacePodScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (listScroll.scrollWheel(scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (listScroll.scrollWheel(delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

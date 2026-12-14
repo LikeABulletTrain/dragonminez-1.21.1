@@ -6,6 +6,7 @@ import com.dragonminez.common.events.DMZEvent;
 import com.dragonminez.common.init.entities.MastersEntity;
 import com.dragonminez.common.init.entities.questnpc.QuestNPCEntity;
 import com.dragonminez.common.network.NetworkHandler;
+import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.network.S2C.ProgressionSyncS2C;
 import com.dragonminez.common.network.S2C.StoryToastS2C;
 import com.dragonminez.common.quest.PartyManager;
@@ -33,28 +34,32 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.character.Cooldowns;
-import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.server.storage.StorageManager;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.LinkedHashSet;
@@ -143,36 +148,9 @@ public class QuestEvents {
 		target.discard();
 	}
 
-	@SubscribeEvent
-	public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-		if (event.getEntity() instanceof ServerPlayer player) {
-			QuestFieldSessions.clearAll(player);
-			QuestService.clearPlayer(player.getUUID());
-			com.dragonminez.common.network.C2S.SetTrackedQuestC2S.clear(player.getUUID());
-			com.dragonminez.server.world.tournament.Tournament.Manager.onPlayerLogout(player);
-		}
-	}
-
-	@SubscribeEvent
-	public static void onEntityKill(LivingDeathEvent event) {
-		QuestFieldSessions.onEntityDeath(event.getEntity());
-
-		if (event.getEntity() instanceof ServerPlayer deadPlayer) {
-			handlePlayerQuestFailure(deadPlayer);
-			com.dragonminez.server.world.tournament.Tournament.Manager.onPlayerDeath(deadPlayer);
-		}
-
-		if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) {
-			return;
-		}
-
-		creditQuestKill(killer, event.getEntity());
-	}
-
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onSparDeath(LivingDeathEvent event) {
 		if (!(event.getEntity() instanceof ServerPlayer player)) return;
-		if (com.dragonminez.server.world.tournament.Tournament.Manager.isInNonLethalMatch(player)) return;
 		StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
 		if (data == null || !tryKnockOutSpar(player, data, event.getSource())) return;
 		event.setCanceled(true);
@@ -209,8 +187,35 @@ public class QuestEvents {
 			if (!questKey.equals(entity.getPersistentData().getString(QuestService.QUEST_KEY_TAG))) continue;
 			if (owner.equals(entity.getPersistentData().getString(QuestService.QUEST_OWNER_TAG))) entity.discard();
 		}
+
 		player.displayClientMessage(Component.translatable("message.dragonminez.quest.spar_lost", partner.getDisplayName()), true);
 		return true;
+	}
+
+	@SubscribeEvent
+	public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+		if (event.getEntity() instanceof ServerPlayer player) {
+			QuestFieldSessions.clearAll(player);
+			QuestService.clearPlayer(player.getUUID());
+			com.dragonminez.common.network.C2S.SetTrackedQuestC2S.clear(player.getUUID());
+			com.dragonminez.server.world.tournament.Tournament.Manager.onPlayerLogout(player);
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEntityKill(LivingDeathEvent event) {
+		QuestFieldSessions.onEntityDeath(event.getEntity());
+
+		if (event.getEntity() instanceof ServerPlayer deadPlayer) {
+			handlePlayerQuestFailure(deadPlayer);
+			com.dragonminez.server.world.tournament.Tournament.Manager.onPlayerDeath(deadPlayer);
+		}
+
+		if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) {
+			return;
+		}
+
+		creditQuestKill(killer, event.getEntity());
 	}
 
 	public static void creditQuestKill(ServerPlayer killer, LivingEntity killedEntity) {
@@ -225,6 +230,7 @@ public class QuestEvents {
 		if (acceptedQuestIds.isEmpty()) {
 			return;
 		}
+
 		long gameTime = player.serverLevel().getGameTime();
 		Set<String> failedQuestIds = new LinkedHashSet<>();
 		for (String questKey : acceptedQuestIds) {
@@ -681,7 +687,10 @@ public class QuestEvents {
 	}
 
 	static boolean isDeliverObjectiveUnlocked(PlayerQuestData pqd, String questKey, Quest quest, int objectiveIndex) {
-		if (quest.isParallelObjectives()) return true;
+		if (quest.isParallelObjectives()) {
+			return true;
+		}
+
 		int deliverBlockStart = objectiveIndex;
 		while (deliverBlockStart > 0 && quest.getObjectives().get(deliverBlockStart - 1) instanceof DeliverObjective) {
 			deliverBlockStart--;
@@ -767,9 +776,7 @@ public class QuestEvents {
 				quest,
 				QuestParty.allParticipants(player, questKey)
 		);
-		if (NeoForge.EVENT_BUS.post(completeEvent).isCanceled()) {
-			return;
-		}
+		NeoForge.EVENT_BUS.post(completeEvent);
 
 		pqd.completeQuest(questKey);
 		QuestFieldSessions.clearQuest(player, questKey);

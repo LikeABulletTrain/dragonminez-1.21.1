@@ -1,5 +1,6 @@
 package com.dragonminez.server.events;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.init.MainEntities;
 import com.dragonminez.common.init.entities.sagas.SagaMoviesEntity;
@@ -33,9 +34,13 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -199,7 +204,7 @@ public class GeteSpawnEvents {
 			if (ground.is(BlockTags.LOGS) || ground.is(BlockTags.LEAVES)) continue;
 			if (!ground.isFaceSturdy(level, pos.below(), Direction.UP)) continue;
 			if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()) continue;
-			if (!level.noCollision(MainEntities.SAGA_GETE_ROBOT.get().getSpawnAABB(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D))) continue;
+			if (!level.noCollision(MainEntities.SAGA_GETE_ROBOT.get().getDimensions().makeBoundingBox(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D))) continue;
 			if (level.getNearestPlayer(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, playerGap, false) != null) continue;
 			return pos;
 		}

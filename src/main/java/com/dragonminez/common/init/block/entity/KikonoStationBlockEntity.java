@@ -29,9 +29,13 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import com.dragonminez.compat.capabilities.Capability;
+
+import com.dragonminez.compat.util.LazyOptional;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -222,10 +226,7 @@ public class KikonoStationBlockEntity extends BlockEntity implements MenuProvide
 		var crafting = ConfigManager.getServerConfig().getCrafting();
 
 		if (crafting.getCopyEnchantmentsFromTemplate()) {
-			ItemEnchantments enchantments = template.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-			if (!enchantments.isEmpty()) {
-				output.set(DataComponents.ENCHANTMENTS, enchantments);
-			}
+			output.set(DataComponents.ENCHANTMENTS, template.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
 		}
 
 		if (crafting.getCopyWeaponLevelFromTemplate()) {

@@ -1,5 +1,6 @@
 package com.dragonminez.client.gui.quest;
 
+import lombok.*;
 import com.dragonminez.common.quest.Quest;
 import com.dragonminez.common.quest.QuestPrerequisites;
 import com.dragonminez.common.quest.QuestRegistry;
@@ -31,6 +32,7 @@ public class QuestTreeLayoutHelper {
 	/**
 	 * Computed position for a single quest node in the tree.
 	 */
+@Getter
 	public static class NodePosition {
 		private final Quest quest;
 		private final int gridCol;
@@ -51,38 +53,16 @@ public class QuestTreeLayoutHelper {
 			this.sidequest = sidequest;
 		}
 
-		public Quest getQuest() {
-			return this.quest;
-		}
-
-		public int getGridCol() {
-			return this.gridCol;
-		}
-
-		public int getGridRow() {
-			return this.gridRow;
-		}
-
-		public int getPixelX() {
-			return this.pixelX;
-		}
-
-		public int getPixelY() {
-			return this.pixelY;
-		}
-
 		/**
 		 * True if this node represents a sidequest rather than a main saga quest.
 		 */
-		public boolean isSidequest() {
-			return this.sidequest;
-		}
 	}
 
 
 	/**
 	 * Represents a connection (edge) between two quest nodes.
 	 */
+@Getter
 	public static class NodeConnection {
 		private final NodePosition from;
 		private final NodePosition to;
@@ -91,20 +71,13 @@ public class QuestTreeLayoutHelper {
 			this.from = from;
 			this.to = to;
 		}
-
-		public NodePosition getFrom() {
-			return this.from;
-		}
-
-		public NodePosition getTo() {
-			return this.to;
-		}
 	}
 
 
 	/**
 	 * Complete layout result for a saga.
 	 */
+@Getter
 	public static class TreeLayout {
 		private final List<NodePosition> nodes;
 		private final List<NodeConnection> connections;
@@ -116,22 +89,6 @@ public class QuestTreeLayoutHelper {
 			this.connections = connections;
 			this.totalWidth = totalWidth;
 			this.totalHeight = totalHeight;
-		}
-
-		public List<NodePosition> getNodes() {
-			return this.nodes;
-		}
-
-		public List<NodeConnection> getConnections() {
-			return this.connections;
-		}
-
-		public int getTotalWidth() {
-			return this.totalWidth;
-		}
-
-		public int getTotalHeight() {
-			return this.totalHeight;
 		}
 	}
 

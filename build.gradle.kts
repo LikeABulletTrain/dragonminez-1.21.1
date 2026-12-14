@@ -137,6 +137,10 @@ neoForge {
 
 repositories {
     maven {
+        url = uri("https://api.modrinth.com/maven")
+        content { includeGroup("maven.modrinth") }
+    }
+    maven {
         name = "GeckoLib"
         url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
         content {
@@ -172,6 +176,12 @@ val mariaRelocation by configurations.creating {
 }
 
 dependencies {
+    compileOnly("maven.modrinth:weapon-leveling:CtJKpcVS")
+    compileOnly("org.projectlombok:lombok:1.18.42")
+    annotationProcessor("org.projectlombok:lombok:1.18.42")
+    implementation("org.luaj:luaj-jse:3.0.1")
+    add("additionalRuntimeClasspath", "org.luaj:luaj-jse:3.0.1")
+    jarJar("org.luaj:luaj-jse:3.0.1")
     // Mandatory libraries — coordinates verified on official Maven metadata (HTTP 200).
     implementation("software.bernie.geckolib:geckolib-neoforge-1.21.1:$geckolibVersion")
     implementation("com.github.glitchfiend:TerraBlender-neoforge:$terrablenderVersion")
@@ -203,6 +213,14 @@ dependencies {
     if (includeClientOnlyDevMods.get()) {
         add("localRuntime", "mezz.jei:jei-$minecraftVersion-neoforge:$jeiVersion")
     }
+}
+
+// Keep editor declarations generated from the runtime's Lua vocabulary.
+tasks.register<JavaExec>("generateLuaBindings") {
+    dependsOn(tasks.named("classes"))
+    classpath = sourceSets.main.get().output.classesDirs
+    mainClass.set("com.dragonminez.api.script.LuaBindings")
+    args(layout.projectDirectory.dir("docs/api/lua").asFile.absolutePath)
 }
 
 sourceSets.main {
@@ -444,7 +462,10 @@ val optimizeResources by tasks.registering {
     }
 }
 
-tasks.named<Jar>("jar").configure { dependsOn(optimizeResources) }
+tasks.named<Jar>("jar").configure {
+    dependsOn(optimizeResources)
+    from(listOf("LICENSE", "THIRD_PARTY_LICENSES")) { into("META-INF") }
+}
 
 // Youer ships MariaDB packages inside LibrariesVault. Relocate our Connector/J
 // packages in-place before the normal jar is assembled so one artifact works on

@@ -13,8 +13,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.CommonHooks;
 
@@ -75,12 +73,12 @@ public class PatternStationMenu extends AbstractContainerMenu {
 		if (level.isClientSide) return;
 		ServerPlayer serverPlayer = (ServerPlayer) player;
 		ItemStack result = ItemStack.EMPTY;
-		CraftingInput input = CraftingInput.of(craftSlots.getWidth(), craftSlots.getHeight(), craftSlots.getItems());
-		Optional<RecipeHolder<PatternRecipe>> optional = level.getServer().getRecipeManager().getRecipeFor(MainRecipes.PATTERN_TYPE.get(), input, level);
+		Optional<net.minecraft.world.item.crafting.RecipeHolder<PatternRecipe>> optional = level.getServer().getRecipeManager().getRecipeFor(MainRecipes.PATTERN_TYPE.get(), craftSlots.asCraftInput(), level);
 		if (optional.isPresent()) {
-			RecipeHolder<PatternRecipe> recipe = optional.get();
-			if (resultSlots.setRecipeUsed(level, serverPlayer, recipe)) {
-				ItemStack assembled = recipe.value().assemble(input, level.registryAccess());
+			var holder = optional.get();
+            PatternRecipe recipe = holder.value();
+			if (resultSlots.setRecipeUsed(level, serverPlayer, holder)) {
+				ItemStack assembled = recipe.assemble(craftSlots.asCraftInput(), level.registryAccess());
 				if (assembled.isItemEnabled(level.enabledFeatures())) {
 					result = assembled;
 				}
@@ -176,9 +174,8 @@ public class PatternStationMenu extends AbstractContainerMenu {
 		public void onTake(Player player, ItemStack stack) {
 			this.checkTakeAchievements(stack);
 			CommonHooks.setCraftingPlayer(player);
-			CraftingInput input = CraftingInput.of(this.craftSlots.getWidth(), this.craftSlots.getHeight(), this.craftSlots.getItems());
 			NonNullList<ItemStack> remaining = player.level().getRecipeManager()
-					.getRemainingItemsFor(MainRecipes.PATTERN_TYPE.get(), input, player.level());
+					.getRemainingItemsFor(MainRecipes.PATTERN_TYPE.get(), this.craftSlots.asCraftInput(), player.level());
 			CommonHooks.setCraftingPlayer(null);
 
 			for (int i = 0; i < remaining.size(); ++i) {

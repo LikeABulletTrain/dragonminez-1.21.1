@@ -9,7 +9,8 @@ public class DragonBallBlockItem extends BlockItem {
 		super(block, properties);
 	}
 
-	public boolean canBeHurtBy(DamageSource source) {
+	@Override
+	public boolean canBeHurtBy(net.minecraft.world.item.ItemStack stack, DamageSource source) {
 		return false;
 	}
 }

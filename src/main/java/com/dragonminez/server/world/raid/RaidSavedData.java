@@ -25,7 +25,7 @@ public class RaidSavedData extends SavedData {
 
 	public static RaidSavedData get(MinecraftServer server) {
 		DimensionDataStorage storage = server.getLevel(Level.OVERWORLD).getDataStorage();
-		return storage.computeIfAbsent(new SavedData.Factory<>(RaidSavedData::new, RaidSavedData::load), FILE_NAME);
+		return storage.computeIfAbsent(new SavedData.Factory<>(RaidSavedData::new, (tag, registries) -> RaidSavedData.load(tag, registries)), FILE_NAME);
 	}
 
 	public static RaidSavedData load(CompoundTag tag, HolderLookup.Provider registries) {

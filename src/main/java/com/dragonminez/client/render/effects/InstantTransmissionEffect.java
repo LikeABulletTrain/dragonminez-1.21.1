@@ -1,12 +1,12 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.DMZRendererCache;
 import com.dragonminez.client.render.layer.DMZSkinLayer;
 import com.dragonminez.client.render.util.IrisCompat;
 import com.dragonminez.client.render.util.ModRenderTypes;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -21,8 +21,12 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -98,7 +102,6 @@ public final class InstantTransmissionEffect {
 		int light = mc.getEntityRenderDispatcher().getPackedLightCoords(entity, 1.0f);
 		try {
 			renderer.render(entity, entity.getYRot(), 1.0f, new PoseStack(), source, light);
-			source.finish();
 		} catch (Throwable ignored) {
 			return Map.of();
 		}
@@ -116,6 +119,7 @@ public final class InstantTransmissionEffect {
 
 	@SubscribeEvent
 	public static void onClientTick(ClientTickEvent.Post event) {
+
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
 		if (level == null) {
@@ -146,8 +150,8 @@ public final class InstantTransmissionEffect {
 
 		Vec3 cam = event.getCamera().getPosition();
 		PoseStack poseStack = event.getPoseStack();
-		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-		if (buffers == null) buffers = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
+		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+		if (buffers == null) buffers = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096));
 
 		for (Ghost ghost : GHOSTS) {
 			if (ghost.pos.distanceToSqr(cam) > MAX_RENDER_DISTANCE_SQR) continue;
@@ -157,18 +161,19 @@ public final class InstantTransmissionEffect {
 
 			poseStack.pushPose();
 			poseStack.translate(ghost.pos.x - cam.x, ghost.pos.y - cam.y, ghost.pos.z - cam.z);
-			PoseStack.Pose pose = poseStack.last();
+			Matrix4f pose = poseStack.last().pose();
+			Matrix3f normal = poseStack.last().normal();
 			for (Map.Entry<RenderType, List<Vertex>> mesh : ghost.meshes.entrySet()) {
 				RenderType sketch = ModRenderTypes.assimilationSketch(mesh.getKey());
 				if (sketch == null) continue;
 				VertexConsumer consumer = buffers.getBuffer(sketch);
 				for (Vertex v : mesh.getValue()) {
-					consumer.addVertex(pose, v.x(), v.y(), v.z())
+					com.dragonminez.client.render.util.RenderNormals.set(consumer.addVertex(pose, v.x(), v.y(), v.z())
 							.setColor(v.r(), v.g(), v.b(), v.a())
 							.setUv(v.u(), v.v())
-							.setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.pack(encoded, TELEPORT_MODE))
+							.setUv1(encoded, TELEPORT_MODE)
 							.setUv2(v.light() & 0xFFFF, v.light() >> 16 & 0xFFFF)
-							.setNormal(pose, v.nx(), v.ny(), v.nz())
+							, normal, v.nx(), v.ny(), v.nz())
 							;
 				}
 			}
@@ -179,18 +184,11 @@ public final class InstantTransmissionEffect {
 
 	private static final class CaptureSource implements MultiBufferSource {
 		final Map<RenderType, List<Vertex>> meshes = new LinkedHashMap<>();
-		final List<Recorder> recorders = new ArrayList<>();
 
 		@Override
 		public VertexConsumer getBuffer(RenderType type) {
 			if (ModRenderTypes.assimilationSketch(type) == null) return Recorder.DISCARD;
-			Recorder recorder = new Recorder(meshes.computeIfAbsent(type, t -> new ArrayList<>()));
-			recorders.add(recorder);
-			return recorder;
-		}
-
-		void finish() {
-			this.recorders.forEach(Recorder::finish);
+			return new Recorder(meshes.computeIfAbsent(type, t -> new ArrayList<>()));
 		}
 	}
 
@@ -200,7 +198,9 @@ public final class InstantTransmissionEffect {
 		private final List<Vertex> out;
 		private float x, y, z, u, v, nx, ny, nz;
 		private int r = 255, g = 255, b = 255, a = 255, light;
-		private boolean hasVertex;
+		private boolean colorSet;
+		private boolean defaultSet;
+		private int dr, dg, db, da;
 
 		Recorder(List<Vertex> out) {
 			this.out = out;
@@ -208,17 +208,9 @@ public final class InstantTransmissionEffect {
 
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
-			this.finish();
 			this.x = (float) x;
 			this.y = (float) y;
 			this.z = (float) z;
-			hasVertex = true;
-			r = 255;
-			g = 255;
-			b = 255;
-			a = 255;
-			light = 0;
-			nx = ny = nz = 0;
 			return this;
 		}
 
@@ -228,6 +220,7 @@ public final class InstantTransmissionEffect {
 			g = green;
 			b = blue;
 			a = alpha;
+			colorSet = true;
 			return this;
 		}
 
@@ -254,17 +247,17 @@ public final class InstantTransmissionEffect {
 			nx = x;
 			ny = y;
 			nz = z;
+            captureVertex();
 			return this;
 		}
 
-		@Override
-		public VertexConsumer setOverlay(int overlay) {
-			return this;
-		}
-
-		void finish() {
-			if (hasVertex && out != null) out.add(new Vertex(x, y, z, r, g, b, a, u, v, light, nx, ny, nz));
-			hasVertex = false;
+		public void captureVertex() {
+			if (out != null) {
+				boolean useDefault = !colorSet && defaultSet;
+				out.add(new Vertex(x, y, z, useDefault ? dr : r, useDefault ? dg : g, useDefault ? db : b, useDefault ? da : a,
+						u, v, light, nx, ny, nz));
+			}
+			colorSet = false;
 		}
 	}
 }

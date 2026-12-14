@@ -57,6 +57,7 @@ public class PothalaPairItem extends Item {
 
 	@Override
 	public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        net.minecraft.world.level.Level level = context.level();
 		tooltip.add(Component.translatable("item.dragonminez.pothala.pair.tooltip.split").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable("item.dragonminez.pothala.pair.tooltip.aura").withStyle(ChatFormatting.GRAY));
 		appendPairIdTooltip(stack, tooltip);

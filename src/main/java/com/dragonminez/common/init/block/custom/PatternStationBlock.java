@@ -4,7 +4,6 @@ import com.dragonminez.common.init.block.entity.PatternStationBlockEntity;
 import com.dragonminez.common.init.menu.menutypes.PatternStationMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -36,13 +35,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public class PatternStationBlock extends BaseEntityBlock {
-	public static final MapCodec<PatternStationBlock> CODEC = simpleCodec(PatternStationBlock::new);
-
-	@Override
-	protected MapCodec<? extends BaseEntityBlock> codec() {
-		return CODEC;
-	}
-
+    public static final com.mojang.serialization.MapCodec<PatternStationBlock> CODEC = simpleCodec(PatternStationBlock::new);
+    @Override protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
 	public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 	public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 	private static final Component CONTAINER_TITLE = Component.translatable("container.dragonminez.pattern_station");
@@ -135,7 +129,7 @@ public class PatternStationBlock extends BaseEntityBlock {
 	}
 
 	@Override
-	public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 		if (level.isClientSide) return InteractionResult.SUCCESS;
 		player.openMenu(state.getMenuProvider(level, pos));
 		return InteractionResult.CONSUME;

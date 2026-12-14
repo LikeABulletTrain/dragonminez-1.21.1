@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class TimeChamberPortalBlock extends BaseEntityBlock {
-	public static final MapCodec<TimeChamberPortalBlock> CODEC = simpleCodec(TimeChamberPortalBlock::new);
+	public static final MapCodec<TimeChamberPortalBlock> CODEC = MapCodec.unit(() -> { throw new UnsupportedOperationException("TimeChamberPortalBlock codec"); });
 
 	@Override
 	protected MapCodec<? extends BaseEntityBlock> codec() {
@@ -42,11 +42,7 @@ public class TimeChamberPortalBlock extends BaseEntityBlock {
 
 
 	public TimeChamberPortalBlock() {
-		this(BlockBehaviour.Properties.ofFullCopy(Blocks.QUARTZ_BLOCK).noLootTable().strength(-1.0F, 3600000.0F));
-	}
-
-	public TimeChamberPortalBlock(BlockBehaviour.Properties properties) {
-		super(properties);
+		super(BlockBehaviour.Properties.ofFullCopy(Blocks.QUARTZ_BLOCK).noLootTable().strength(-1.0F, 3600000.0F));
 	}
 
     @Override
@@ -87,8 +83,8 @@ public class TimeChamberPortalBlock extends BaseEntityBlock {
                         BlockPos kami = StructureLocator.locateStructure(targetLevel, DMZStructures.KAMILOOKOUT, BlockPos.ZERO);
                         backup = kami != null ? kami : targetLevel.getSharedSpawnPos();
                     } else {
-						BlockPos surface = targetLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.ZERO);
-						backup = new BlockPos(0, Math.min(surface.getY(), targetLevel.getMaxBuildHeight() - 2), 0);
+                        BlockPos surface = targetLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.ZERO);
+                        backup = new BlockPos(0, Math.min(surface.getY(), targetLevel.getMaxBuildHeight() - 2), 0);
                     }
                     teleportPlayer(pPlayer, targetLevel, backup, 90);
                 }

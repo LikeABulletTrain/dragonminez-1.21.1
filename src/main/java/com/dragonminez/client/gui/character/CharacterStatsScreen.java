@@ -43,7 +43,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -210,7 +210,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 		graphics.pose().pushPose();
 		graphics.pose().translate(0.0f, getCenterPanelSwitchOffset(partialTick), 0.0f);
-		renderPlayerModel(graphics, getUiWidth() / 2 + 5, getUiHeight() / 2 + 70, 75, uiMouseX, uiMouseY);
+		renderPlayerModel(graphics, getUiWidth() / 2, getUiHeight() / 2 + 70, 75, uiMouseX, uiMouseY);
 		graphics.pose().popPose();
 		renderMenuPanels(graphics, leftOffset, rightOffset, topOffset);
 
@@ -338,7 +338,6 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 	private double[] getDamageReductionPercentages() {
 		double baseDefense = statsData.getDefense();
-
 		double baseCap = ConfigManager.getCombatConfig().getBaseDamageReductionCap();
 		double baseReduction = Mth.clamp(statsData.getBaseDamageReduction(baseDefense), 0.0, baseCap);
 
@@ -499,12 +498,12 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		Component formComponent;
 		if (!isBase) {
 			if (hasActiveStack) formComponent = baseFormComponent.copy()
-					.append(" ")
+					.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9"))
 					.append(tr("race.dragonminez.stack.form." + activeStackGroup + "." + stackForm));
 			else formComponent = baseFormComponent;
 		} else if (hasActiveStack) {
 			formComponent = tr("race.dragonminez.stack.group." + activeStackGroup)
-					.append(" ")
+					.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9"))
 					.append(tr("race.dragonminez.stack.form." + activeStackGroup + "." + stackForm));
 		} else {
 			formComponent = baseFormComponent;
@@ -531,9 +530,9 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 							double mastery = statsData.getCharacter().getFormMasteries().getMastery(currentFormGroup, form);
 							double maxMastery = formData.getMaxMastery();
 
-							tooltip.add(txt(" ")
+							tooltip.add(tr("text.dragonminez.characterstatsscreen.36a9e7f1c9")
 									.append(baseFormComponent.copy().withStyle(ChatFormatting.GRAY))
-									.append(txt(": " + String.format(Locale.US, "%.2f", mastery) + " / " + String.format(Locale.US, "%.0f", maxMastery)).withStyle(ChatFormatting.AQUA)));
+									.append(tr("text.dragonminez.characterstatsscreen.5a8df62c4c" , String.format(Locale.US, "%.2f", mastery), String.format(Locale.US, "%.0f", maxMastery)).withStyle(ChatFormatting.AQUA)));
 						}
 					}
 				}
@@ -555,12 +554,12 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						double maxMastery = formData.getMaxMastery();
 
 						Component stackFormComponent = tr("race.dragonminez.stack.group." + currentStackGroup)
-								.append(" ")
+								.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9"))
 								.append(tr("race.dragonminez.stack.form." + currentStackGroup + "." + stackForm));
 
-						tooltip.add(txt(" ")
+						tooltip.add(tr("text.dragonminez.characterstatsscreen.36a9e7f1c9")
 								.append(stackFormComponent.copy().withStyle(ChatFormatting.GRAY))
-								.append(txt(": " + String.format(Locale.US, "%.2f", mastery) + " / " + String.format(Locale.US, "%.0f", maxMastery)).withStyle(ChatFormatting.AQUA)));
+								.append(tr("text.dragonminez.characterstatsscreen.5a8df62c4c" , String.format(Locale.US, "%.2f", mastery), String.format(Locale.US, "%.0f", maxMastery)).withStyle(ChatFormatting.AQUA)));
 					}
 				}
 			}
@@ -616,8 +615,8 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 				List<Component> extras = new ArrayList<>();
 				if (hasMult) {
-					extras.add(tr("gui.dragonminez.character_stats.base_value").append(": " + NumberFormattingUtil.formatNumber(baseValue)).withStyle(ChatFormatting.GRAY));
-					extras.add(tr("gui.dragonminez.character_stats.modified_value").append(": " + NumberFormattingUtil.formatNumber((int) modifiedValue)).withStyle(ChatFormatting.YELLOW));
+					extras.add(tr("gui.dragonminez.character_stats.base_value").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.554eb89451", NumberFormattingUtil.formatNumber(baseValue))).withStyle(ChatFormatting.GRAY));
+					extras.add(tr("gui.dragonminez.character_stats.modified_value").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.554eb89451", NumberFormattingUtil.formatNumber((int) modifiedValue))).withStyle(ChatFormatting.YELLOW));
 
 					if (statNamesUpper[i].equals("RES")) {
 						double formDef = statsData.getFormMultiplier("DEF");
@@ -637,29 +636,29 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 							extras.add(tr("gui.dragonminez.character_stats.multipliers").withStyle(ChatFormatting.AQUA));
 							if (hasForm) {
 								extras.add(tr("gui.dragonminez.character_stats.form_multiplier")
-										.append(txt(" ("))
-										.append(tr("gui.dragonminez.character_stats.def")).append(txt(": x" + String.format(Locale.US, "%.2f", formDef) + ", "))
-										.append(tr("gui.dragonminez.character_stats.stm")).append(txt(": x" + String.format(Locale.US, "%.2f", formStm) + ")"))
+										.append(tr("text.dragonminez.characterstatsscreen.4f5a2ada11"))
+										.append(tr("gui.dragonminez.character_stats.def")).append(tr("text.dragonminez.characterstatsscreen.e9632740fe" , String.format(Locale.US, "%.2f", formDef)))
+										.append(tr("gui.dragonminez.character_stats.stm")).append(tr("text.dragonminez.characterstatsscreen.cc0e6931b5" , String.format(Locale.US, "%.2f", formStm)))
 										.withStyle(ChatFormatting.GOLD));
 							}
 							if (hasStack) {
 								extras.add(tr("gui.dragonminez.character_stats.stack_multiplier")
-										.append(txt(" ("))
-										.append(tr("gui.dragonminez.character_stats.def")).append(txt(": x" + String.format(Locale.US, "%.2f", stackDef) + ", "))
-										.append(tr("gui.dragonminez.character_stats.stm")).append(txt(": x" + String.format(Locale.US, "%.2f", stackStm) + ")"))
+										.append(tr("text.dragonminez.characterstatsscreen.4f5a2ada11"))
+										.append(tr("gui.dragonminez.character_stats.def")).append(tr("text.dragonminez.characterstatsscreen.e9632740fe" , String.format(Locale.US, "%.2f", stackDef)))
+										.append(tr("gui.dragonminez.character_stats.stm")).append(tr("text.dragonminez.characterstatsscreen.cc0e6931b5" , String.format(Locale.US, "%.2f", stackStm)))
 										.withStyle(ChatFormatting.RED));
 							}
 							if (hasEffects) {
 								extras.add(tr("gui.dragonminez.character_stats.effects_multiplier")
-										.append(txt(" ("))
-										.append(tr("gui.dragonminez.character_stats.def")).append(txt(": x" + String.format(Locale.US, "%.2f", effectsDef) + ", "))
-										.append(tr("gui.dragonminez.character_stats.stm")).append(txt(": x" + String.format(Locale.US, "%.2f", effectsStm) + ")"))
+										.append(tr("text.dragonminez.characterstatsscreen.4f5a2ada11"))
+										.append(tr("gui.dragonminez.character_stats.def")).append(tr("text.dragonminez.characterstatsscreen.e9632740fe" , String.format(Locale.US, "%.2f", effectsDef)))
+										.append(tr("gui.dragonminez.character_stats.stm")).append(tr("text.dragonminez.characterstatsscreen.cc0e6931b5" , String.format(Locale.US, "%.2f", effectsStm)))
 										.withStyle(ChatFormatting.LIGHT_PURPLE));
 							}
 							if (hasSecondary) {
 								extras.add(tr("gui.dragonminez.character_stats.secondary_multiplier")
-										.append(txt(" ("))
-										.append(tr("gui.dragonminez.character_stats.def")).append(txt(": x" + String.format(Locale.US, "%.2f", secondaryDef) + ")"))
+										.append(tr("text.dragonminez.characterstatsscreen.4f5a2ada11"))
+										.append(tr("gui.dragonminez.character_stats.def")).append(tr("text.dragonminez.characterstatsscreen.cc0e6931b5" , String.format(Locale.US, "%.2f", secondaryDef)))
 										.withStyle(ChatFormatting.DARK_AQUA));
 							}
 						}
@@ -675,10 +674,10 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 						if (hasForm || hasStack || hasEffects || hasSecondary) {
 							extras.add(tr("gui.dragonminez.character_stats.multipliers").withStyle(ChatFormatting.AQUA));
-							if (hasForm) extras.add(tr("gui.dragonminez.character_stats.form_multiplier").append(" x" + String.format(Locale.US, "%.2f", formMultiplier)).withStyle(ChatFormatting.GOLD));
-							if (hasStack) extras.add(tr("gui.dragonminez.character_stats.stack_multiplier").append(" x" + String.format(Locale.US, "%.2f", stackMultiplier)).withStyle(ChatFormatting.RED));
-							if (hasEffects) extras.add(tr("gui.dragonminez.character_stats.effects_multiplier").append(" x" + String.format(Locale.US, "%.2f", effectsMultiplier)).withStyle(ChatFormatting.LIGHT_PURPLE));
-							if (hasSecondary) extras.add(tr("gui.dragonminez.character_stats.secondary_multiplier").append(" x" + String.format(Locale.US, "%.2f", secondaryMultiplier)).withStyle(ChatFormatting.DARK_AQUA));
+							if (hasForm) extras.add(tr("gui.dragonminez.character_stats.form_multiplier").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.32ee601f92", String.format(Locale.US, "%.2f", formMultiplier))).withStyle(ChatFormatting.GOLD));
+							if (hasStack) extras.add(tr("gui.dragonminez.character_stats.stack_multiplier").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.32ee601f92", String.format(Locale.US, "%.2f", stackMultiplier))).withStyle(ChatFormatting.RED));
+							if (hasEffects) extras.add(tr("gui.dragonminez.character_stats.effects_multiplier").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.32ee601f92", String.format(Locale.US, "%.2f", effectsMultiplier))).withStyle(ChatFormatting.LIGHT_PURPLE));
+							if (hasSecondary) extras.add(tr("gui.dragonminez.character_stats.secondary_multiplier").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.32ee601f92", String.format(Locale.US, "%.2f", secondaryMultiplier))).withStyle(ChatFormatting.DARK_AQUA));
 						}
 					}
 				}
@@ -700,7 +699,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 					for (var bonus : bonuses) {
 						String opDisplay = bonus.operation.equals("*") ? "x" : bonus.operation;
 						String bonusText = BonusNameFormatter.display(bonus.name) + ": " + opDisplay + (bonus.operation.equals("*") ? String.format(Locale.US, "%.2f", bonus.value) : String.format(Locale.US, "%.0f", bonus.value));
-						extras.add(txt("  " + bonusText).withStyle(ChatFormatting.GREEN));
+						extras.add(tr("text.dragonminez.characterstatsscreen.3ecfa9c461" , bonusText).withStyle(ChatFormatting.GREEN));
 					}
 				}
 
@@ -724,7 +723,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		Component bottomValue = showAP ? txt(NumberFormattingUtil.formatNumber(pendingAP)) : txt(NumberFormattingUtil.formatNumber(displayedTpCost));
 		int valueColor = showAP ? 0xFFFF00 : 0xFFCE41;
 		TextUtil.drawStringWithBorder(graphics, this.font, bottomValue, bottomValueX, bottomY, valueColor, 0x000000);
-		TextUtil.drawStringWithBorder(graphics, this.font, txt("x" + tpMultiplier), bottomValueX, bottomY + 10, 0x2BFFE2, 0x000000);
+		TextUtil.drawStringWithBorder(graphics, this.font, tr("text.dragonminez.characterstatsscreen.f819e4bc8e" , tpMultiplier), bottomValueX, bottomY + 10, 0x2BFFE2, 0x000000);
 
 		if (mouseX >= 42 && mouseX <= bottomValueX + font.width(bottomValue) && mouseY >= bottomY && mouseY <= bottomY + font.lineHeight) {
 			List<Component> desc = new ArrayList<>();
@@ -769,7 +768,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			return;
 		}
 		if (statsData.getMaxAllowedIncreaseForStat(statName, 1) <= 0) {
-			extras.add(txt("  ").append(tr("dynamicgrowth.dragonminez.maxed")).withStyle(ChatFormatting.GREEN));
+			extras.add(tr("text.dragonminez.characterstatsscreen.6c179f21e6").append(tr("dynamicgrowth.dragonminez.maxed")).withStyle(ChatFormatting.GREEN));
 			return;
 		}
 
@@ -778,8 +777,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		double percent = requiredXp <= 0 ? 100.0 : currentXp / requiredXp * 100.0;
 		if (!Double.isFinite(percent)) percent = 0.0;
 		percent = Math.max(0.0, Math.min(100.0, percent));
-		extras.add(txt("  " + String.format(Locale.US, "%.1f", currentXp) + " / " + requiredXp + " XP ("
-				+ String.format(Locale.US, "%.1f", percent) + "%)").withStyle(ChatFormatting.GREEN));
+		extras.add(tr("text.dragonminez.characterstatsscreen.b081aa3d67" , String.format(Locale.US, "%.1f", currentXp), requiredXp, String.format(Locale.US, "%.1f", percent)).withStyle(ChatFormatting.GREEN));
 	}
 
 	private void renderStatisticsInfo(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -802,7 +800,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		String displayedBp = androidUpgraded ? "???" : NumberFormattingUtil.formatLargeNumber(bp);
 
 		Component label = tr("gui.dragonminez.character_stats.power_level");
-		Component separator = txt(": ");
+		Component separator = tr("text.dragonminez.characterstatsscreen.45822f54a0");
 		Component value = txt(displayedBp);
 
 		TextUtil.drawStringWithBorder(graphics, this.font, label, labelX, y, 0x7CFDD6, 0x000000);
@@ -881,26 +879,26 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						desc.add(tr("gui.dragonminez.character_stats.melee_damage.tooltip2", NumberFormattingUtil.formatUpToOneDecimal(strScaling)).withStyle(ChatFormatting.YELLOW));
 						desc.add(tr("gui.dragonminez.character_stats.max_value", NumberFormattingUtil.formatUpToOneDecimal(maxMeleeDamage)).withStyle(ChatFormatting.GREEN));
 						double defensePen = getDefensePenetrationPercentage();
-						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(txt(": " + NumberFormattingUtil.formatUpToOneDecimal(defensePen) + "%")).withStyle(ChatFormatting.RED));
+						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(tr("text.dragonminez.characterstatsscreen.327bfa6e54" , NumberFormattingUtil.formatUpToOneDecimal(defensePen))).withStyle(ChatFormatting.RED));
 					}
 					case 1 -> {
 						desc.add(tr("gui.dragonminez.character_stats.strike_damage.tooltip1"));
 						desc.add(tr("gui.dragonminez.character_stats.strike_damage.tooltip2", NumberFormattingUtil.formatUpToOneDecimal(skpScaling)).withStyle(ChatFormatting.YELLOW));
 						desc.add(tr("gui.dragonminez.character_stats.max_value", NumberFormattingUtil.formatUpToOneDecimal(maxStrikeDamage)).withStyle(ChatFormatting.GREEN));
 						double defensePen = getDefensePenetrationPercentage();
-						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(txt(": " + NumberFormattingUtil.formatUpToOneDecimal(defensePen) + "%")).withStyle(ChatFormatting.RED));
+						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(tr("text.dragonminez.characterstatsscreen.327bfa6e54" , NumberFormattingUtil.formatUpToOneDecimal(defensePen))).withStyle(ChatFormatting.RED));
 					}
 					case 2 -> {
 						desc.add(tr("gui.dragonminez.character_stats.stamina.tooltip1"));
 						desc.add(tr("gui.dragonminez.character_stats.stamina.tooltip2", NumberFormattingUtil.formatUpToOneDecimal(stmScaling)).withStyle(ChatFormatting.YELLOW));
 						if (classStats != null) {
 							double currentRegenSec = statsData.getStaminaRegenPerSecond();
-							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.stm").append(": ")
-									.append(txt(String.format(Locale.US, "%.1f/s", currentRegenSec)))
+							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.stm").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+									.append(txt(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", currentRegenSec)).getString()))
 									.append(txt(RegenScalingFormat.stamina(classStats)).withStyle(ChatFormatting.DARK_GRAY))
 									.withStyle(ChatFormatting.AQUA));
 						}
-						extras.add(tr("gui.dragonminez.character_stats.stamina_per_hit").append(": ")
+						extras.add(tr("gui.dragonminez.character_stats.stamina_per_hit").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 								.append(txt(NumberFormattingUtil.formatUpToOneDecimal(getDisplayedStaminaPerHit())))
 								.withStyle(ChatFormatting.GOLD));
 						if (isTransformed) {
@@ -922,13 +920,13 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						desc.add(tr("gui.dragonminez.character_stats.max_value", NumberFormattingUtil.formatUpToOneDecimal(maxDefense)).withStyle(ChatFormatting.GREEN));
 
 						double flatMitigation = statsData.getFlatMitigation();
-						extras.add(tr("gui.dragonminez.character_stats.flat_mitigation").append(": ")
+						extras.add(tr("gui.dragonminez.character_stats.flat_mitigation").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 								.append(txt(NumberFormattingUtil.formatUpToOneDecimal(flatMitigation)))
 								.withStyle(ChatFormatting.AQUA));
 
 						double[] pcts = getDamageReductionPercentages();
-						extras.add(tr("gui.dragonminez.character_stats.defense").append(": ")
-								.append(txt(NumberFormattingUtil.formatUpToTwoDecimals(pcts[0]) + "% "))
+						extras.add(tr("gui.dragonminez.character_stats.defense").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+								.append(tr("text.dragonminez.characterstatsscreen.e1a44393b1" , NumberFormattingUtil.formatUpToTwoDecimals(pcts[0])))
 								.append(tr("gui.dragonminez.character_stats.dmg_reduction"))
 								.withStyle(ChatFormatting.AQUA));
 
@@ -942,8 +940,8 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						}
 
 						if (pcts[1] > 0) {
-							extras.add(tr("gui.dragonminez.character_stats.protection").append(": ")
-									.append(txt(NumberFormattingUtil.formatUpToTwoDecimals(pcts[1]) + "% "))
+							extras.add(tr("gui.dragonminez.character_stats.protection").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+									.append(tr("text.dragonminez.characterstatsscreen.e1a44393b1" , NumberFormattingUtil.formatUpToTwoDecimals(pcts[1])))
 									.append(tr("gui.dragonminez.character_stats.dmg_reduction"))
 									.withStyle(ChatFormatting.LIGHT_PURPLE));
 						}
@@ -954,8 +952,8 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						appendVitalityCurveInfo(desc);
 						if (classStats != null) {
 							double currentRegenSec = (classStats.getBaseHp5() + (statsData.getStats().getVitality() * statsData.getTotalMultiplier("VIT") * classStats.getHp5VitScaling())) * 0.2;
-							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.hp").append(": ")
-									.append(txt(String.format(Locale.US, "%.1f/s", currentRegenSec)))
+							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.hp").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+									.append(txt(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", currentRegenSec)).getString()))
 									.withStyle(ChatFormatting.AQUA));
 						}
 						if (isTransformed) {
@@ -969,15 +967,15 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 						desc.add(tr("gui.dragonminez.character_stats.ki_damage.tooltip2", NumberFormattingUtil.formatUpToOneDecimal(pwrScaling)).withStyle(ChatFormatting.YELLOW));
 						desc.add(tr("gui.dragonminez.character_stats.max_value", NumberFormattingUtil.formatUpToOneDecimal(maxKiDamage)).withStyle(ChatFormatting.GREEN));
 						double defensePen = getDefensePenetrationPercentage();
-						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.ki_damage").append(txt(": ")).append(txt(NumberFormattingUtil.formatUpToOneDecimal(kiDamage))).withStyle(ChatFormatting.AQUA));
+						if (defensePen > 0) extras.add(tr("gui.dragonminez.character_stats.ki_damage").append(tr("text.dragonminez.characterstatsscreen.45822f54a0")).append(txt(NumberFormattingUtil.formatUpToOneDecimal(kiDamage))).withStyle(ChatFormatting.AQUA));
 					}
 					case 6 -> {
 						desc.add(tr("gui.dragonminez.character_stats.max_energy.tooltip1"));
 						desc.add(tr("gui.dragonminez.character_stats.max_energy.tooltip2", NumberFormattingUtil.formatUpToOneDecimal(eneScaling)).withStyle(ChatFormatting.YELLOW));
 						if (classStats != null) {
 							double currentRegenSec = (classStats.getBaseEp5() + (statsData.getStats().getEnergy() * statsData.getTotalMultiplier("ENE") * classStats.getEp5EneScaling())) * 0.2;
-							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.ki").append(": ")
-									.append(txt(String.format(Locale.US, "%.1f/s", currentRegenSec)))
+							extras.add(Component.translatable("gui.dragonminez.customization.stat.regen.ki").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+									.append(txt(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.2a959b04d3", String.format(Locale.ROOT, "%.1f", currentRegenSec)).getString()))
 									.withStyle(ChatFormatting.AQUA));
 						}
 						if (isTransformed) {
@@ -1059,7 +1057,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		desc.add(tr("gui.dragonminez.character_stats.speed.tooltip2",
 				NumberFormattingUtil.formatLargeNumber(ConfigManager.getCombatConfig().getSpeedReferenceStat())).withStyle(ChatFormatting.YELLOW));
 
-		extras.add(tr("gui.dragonminez.character_stats.speed.movement").append(": ")
+		extras.add(tr("gui.dragonminez.character_stats.speed.movement").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 				.append(txt(formatSpeedPercent(Math.min(movementCap, speed))))
 				.withStyle(ChatFormatting.AQUA));
 
@@ -1214,12 +1212,12 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 					NumberFormattingUtil.formatUpToOneDecimal(maxMeleeDamage)).withStyle(ChatFormatting.GREEN));
 
 			List<Component> extras = new ArrayList<>();
-			extras.add(tr("gui.dragonminez.character_stats.melee_damage").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.melee_damage").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(meleeDamage)))
 					.withStyle(ChatFormatting.AQUA));
 			double defensePen = getDefensePenetrationPercentage();
 			if (defensePen > 0) {
-				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(txt(": " + NumberFormattingUtil.formatUpToOneDecimal(defensePen) + "%"))
+				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(tr("text.dragonminez.characterstatsscreen.327bfa6e54" , NumberFormattingUtil.formatUpToOneDecimal(defensePen)))
 						.withStyle(ChatFormatting.RED));
 			}
 			appendAttackSkillInfo(extras);
@@ -1237,12 +1235,12 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 					NumberFormattingUtil.formatUpToOneDecimal(maxStrikeDamage)).withStyle(ChatFormatting.GREEN));
 
 			List<Component> extras = new ArrayList<>();
-			extras.add(tr("gui.dragonminez.character_stats.strike_damage").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.strike_damage").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(strikeDamage)))
 					.withStyle(ChatFormatting.AQUA));
 			double defensePen = getDefensePenetrationPercentage();
 			if (defensePen > 0) {
-				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(txt(": " + NumberFormattingUtil.formatUpToOneDecimal(defensePen) + "%"))
+				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(tr("text.dragonminez.characterstatsscreen.327bfa6e54" , NumberFormattingUtil.formatUpToOneDecimal(defensePen)))
 						.withStyle(ChatFormatting.RED));
 			}
 			appendAttackSkillInfo(extras);
@@ -1267,17 +1265,17 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			List<Component> extras = new ArrayList<>();
 
 			double flatMitigation = statsData.getFlatMitigation();
-			extras.add(tr("gui.dragonminez.character_stats.flat_mitigation").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.flat_mitigation").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(flatMitigation)))
 					.withStyle(ChatFormatting.AQUA));
 
-			extras.add(tr("gui.dragonminez.character_stats.defense").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.defense").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(defense)))
 					.withStyle(ChatFormatting.AQUA));
-			extras.add(tr("gui.dragonminez.character_stats.stamina").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.stamina").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(stamina)))
 					.withStyle(ChatFormatting.AQUA));
-			extras.add(tr("gui.dragonminez.character_stats.stamina_per_hit").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.stamina_per_hit").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(getDisplayedStaminaPerHit())))
 					.withStyle(ChatFormatting.GOLD));
 
@@ -1296,14 +1294,14 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			double[] pcts = getDamageReductionPercentages();
 			extras.add(txt(""));
 
-			extras.add(tr("gui.dragonminez.character_stats.defense").append(": ")
-					.append(txt(NumberFormattingUtil.formatUpToTwoDecimals(pcts[0]) + "% "))
+			extras.add(tr("gui.dragonminez.character_stats.defense").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+					.append(tr("text.dragonminez.characterstatsscreen.e1a44393b1" , NumberFormattingUtil.formatUpToTwoDecimals(pcts[0])))
 					.append(tr("gui.dragonminez.character_stats.dmg_reduction"))
 					.withStyle(ChatFormatting.AQUA));
 
 			if (pcts[1] > 0) {
-				extras.add(tr("gui.dragonminez.character_stats.protection").append(": ")
-						.append(txt(NumberFormattingUtil.formatUpToTwoDecimals(pcts[1]) + "% "))
+				extras.add(tr("gui.dragonminez.character_stats.protection").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+						.append(tr("text.dragonminez.characterstatsscreen.e1a44393b1" , NumberFormattingUtil.formatUpToTwoDecimals(pcts[1])))
 						.append(tr("gui.dragonminez.character_stats.dmg_reduction"))
 						.withStyle(ChatFormatting.LIGHT_PURPLE));
 			}
@@ -1323,12 +1321,12 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 					NumberFormattingUtil.formatUpToOneDecimal(maxKiDamage)).withStyle(ChatFormatting.GREEN));
 
 			List<Component> extras = new ArrayList<>();
-			extras.add(tr("gui.dragonminez.character_stats.ki_damage").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.ki_damage").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(kiDamage)))
 					.withStyle(ChatFormatting.AQUA));
 			double defensePen = getDefensePenetrationPercentage();
 			if (defensePen > 0) {
-				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(txt(": " + NumberFormattingUtil.formatUpToOneDecimal(defensePen) + "%"))
+				extras.add(tr("gui.dragonminez.character_stats.defense_penetration").append(tr("text.dragonminez.characterstatsscreen.327bfa6e54" , NumberFormattingUtil.formatUpToOneDecimal(defensePen)))
 						.withStyle(ChatFormatting.RED));
 			}
 			appendAdvancedHint(extras, false);
@@ -1343,7 +1341,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 					NumberFormattingUtil.formatUpToOneDecimal(eneScaling)).withStyle(ChatFormatting.YELLOW));
 
 			List<Component> extras = new ArrayList<>();
-			extras.add(tr("gui.dragonminez.character_stats.max_energy").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.max_energy").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(energy)))
 					.withStyle(ChatFormatting.AQUA));
 
@@ -1367,7 +1365,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			appendVitalityCurveInfo(desc);
 
 			List<Component> extras = new ArrayList<>();
-			extras.add(tr("gui.dragonminez.character_stats.health").append(": ")
+			extras.add(tr("gui.dragonminez.character_stats.health").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 					.append(txt(NumberFormattingUtil.formatUpToOneDecimal(health)))
 					.withStyle(ChatFormatting.AQUA));
 
@@ -1383,7 +1381,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 		double speed = statsData.getSpeed();
 		int speedY = hexCenterY + (int) maxRadius + 26;
-		Component speedComponent = tr("gui.dragonminez.character_stats.speed").append(": ")
+		Component speedComponent = tr("gui.dragonminez.character_stats.speed").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
 				.append(txt(formatSpeedPercent(speed)));
 		int speedTextWidth = font.width(speedComponent);
 		int speedColor = Math.abs(speed - 1.0) > 0.01 ? 0xFFFF00 : 0xFFD7AB;
@@ -1406,13 +1404,17 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 
 		int adjustedScale = getAdjustedModelScale(scale);
 
-		float xRotation = (float) Math.atan((double) ((float) y - mouseY) / 40.0F);
+		float headY = y - player.getBbHeight() * adjustedScale * 0.85f;
+		float xRotation = (float) Math.atan((double) (headY - mouseY) / 40.0F);
 		float yRotation = (float) Math.atan((double) ((float) x - mouseX) / 40.0F);
 
 		Quaternionf pose = (new Quaternionf()).rotateZ((float) Math.PI);
 		Quaternionf cameraOrientation = (new Quaternionf()).rotateX(xRotation * 20.0F * ((float) Math.PI / 180F));
 		pose.mul(cameraOrientation);
 
+		float bodyOld = player.yBodyRotO;
+		float yawOld = player.yRotO;
+		float pitchOld = player.xRotO;
 		float yBodyRotO = player.yBodyRot;
 		float yRotO = player.getYRot();
 		float xRotO = player.getXRot();
@@ -1425,11 +1427,18 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		player.yHeadRot = player.getYRot();
 		player.yHeadRotO = player.getYRot();
 
+		player.yBodyRotO = player.yBodyRot;
+		player.yRotO = player.getYRot();
+		player.xRotO = player.getXRot();
+
 		graphics.pose().pushPose();
 		graphics.pose().translate(0.0D, 0.0D, 150.0D);
-		EntityPreviewRenderContext.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+		InventoryScreen.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
 		graphics.pose().popPose();
 
+		player.yBodyRotO = bodyOld;
+		player.yRotO = yawOld;
+		player.xRotO = pitchOld;
 		player.yBodyRot = yBodyRotO;
 		player.setYRot(yRotO);
 		player.setXRot(xRotO);
@@ -1482,8 +1491,8 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 				? " -" + NumberFormattingUtil.formatUpToOneDecimal((1.0 - gravityStatMult) * 100.0) + "%"
 				: "";
 		Component valueComp = hasGravity
-				? txt(NumberFormattingUtil.formatUpToOneDecimal(netGravity) + "g" + penStr)
-				: txt("--");
+				? tr("text.dragonminez.characterstatsscreen.dbdb38a438" , NumberFormattingUtil.formatUpToOneDecimal(netGravity), penStr)
+				: tr("text.dragonminez.characterstatsscreen.d8156bae0c");
 		int valueColor = hasGravity ? 0xFF9944 : 0xFFD7AB;
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, valueComp, valueX, y, valueColor, 0x000000);
 
@@ -1586,23 +1595,14 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.htc", NumberFormattingUtil.formatUpToTwoDecimals(htc)).withStyle(ChatFormatting.GOLD));
 		}
 
-		double gravity = ClientGravityState.getTpGravityMult();
-		if (boosts.contains(TpBoost.GRAVITY) && ConfigManager.getServerConfig().getGameplay().getGravityBonusEnabled() && Math.abs(gravity - 1.0) > eps) {
-			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.gravity", NumberFormattingUtil.formatUpToTwoDecimals(gravity)).withStyle(ChatFormatting.GREEN));
-		}
-
 		double otherworld = statsData.getTpOtherworldMultiplier();
 		if (boosts.contains(TpBoost.OTHERWORLD) && Math.abs(otherworld - 1.0) > eps) {
 			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.otherworld", NumberFormattingUtil.formatUpToTwoDecimals(otherworld)).withStyle(ChatFormatting.DARK_AQUA));
 		}
 
-		double difficultyTp = statsData.getDifficultyTpMultiplier();
-		if (Math.abs(difficultyTp - 1.0) > eps) {
-			if (boosts.contains(TpBoost.DIFFICULTY)) {
-				extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.difficulty", NumberFormattingUtil.formatUpToTwoDecimals(difficultyTp)).withStyle(ChatFormatting.RED));
-			} else if (ConfigManager.getServerConfig().getGameplay().getTpGainBoosts(TpSource.STORY).contains(TpBoost.DIFFICULTY)) {
-				extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.difficulty_story", NumberFormattingUtil.formatUpToTwoDecimals(difficultyTp)).withStyle(ChatFormatting.DARK_GRAY));
-			}
+		double gravity = ClientGravityState.getTpGravityMult();
+		if (boosts.contains(TpBoost.GRAVITY) && ConfigManager.getServerConfig().getGameplay().getGravityBonusEnabled() && Math.abs(gravity - 1.0) > eps) {
+			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.gravity", NumberFormattingUtil.formatUpToTwoDecimals(gravity)).withStyle(ChatFormatting.GREEN));
 		}
 
 		double weightBell = ClientGravityState.getWeightTpMult();
@@ -1620,6 +1620,15 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.mutant", NumberFormattingUtil.formatUpToTwoDecimals(mutantTp)).withStyle(ChatFormatting.DARK_PURPLE));
 		}
 
+		double difficultyTp = statsData.getDifficultyTpMultiplier();
+		if (Math.abs(difficultyTp - 1.0) > eps) {
+			if (boosts.contains(TpBoost.DIFFICULTY)) {
+				extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.difficulty", NumberFormattingUtil.formatUpToTwoDecimals(difficultyTp)).withStyle(ChatFormatting.RED));
+			} else if (ConfigManager.getServerConfig().getGameplay().getTpGainBoosts(TpSource.STORY).contains(TpBoost.DIFFICULTY)) {
+				extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.difficulty_story", NumberFormattingUtil.formatUpToTwoDecimals(difficultyTp)).withStyle(ChatFormatting.DARK_GRAY));
+			}
+		}
+
 		double progressionTp = statsData.getProgressionTpGainMultiplier();
 		if (Math.abs(progressionTp - 1.0) > eps) {
 			extras.add(tr("gui.dragonminez.character_stats.tp_multiplier.tooltip.progression", NumberFormattingUtil.formatUpToTwoDecimals(progressionTp)).withStyle(ChatFormatting.GOLD));
@@ -1629,8 +1638,8 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		String totalMult = NumberFormattingUtil.formatUpToTwoDecimals(totalMultiplier);
 
 		Component label = tr("gui.dragonminez.character_stats.tp_multiplier");
-		Component separator = txt(": ");
-		Component value = txt("x" + totalMult);
+		Component separator = tr("text.dragonminez.characterstatsscreen.45822f54a0");
+		Component value = tr("text.dragonminez.characterstatsscreen.f819e4bc8e" , totalMult);
 
 		TextUtil.drawStringWithBorder(graphics, this.font, label, labelX, y, 0x7CFDD6, 0x000000);
 		int separatorX = labelX + font.width(label);
@@ -1675,7 +1684,7 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 	}
 
 	private MutableComponent skillBonusLine(String labelKey, String valuePart, boolean active) {
-		MutableComponent line = tr(labelKey).append(": ").append(txt(valuePart))
+		MutableComponent line = tr(labelKey).append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0")).append(txt(valuePart))
 				.withStyle(active ? ChatFormatting.AQUA : ChatFormatting.GRAY);
 		if (!active) line.append(tr("gui.dragonminez.character_stats.inactive_suffix").withStyle(ChatFormatting.DARK_GRAY));
 		return line;
@@ -1713,11 +1722,11 @@ public class CharacterStatsScreen extends BaseMenuScreen {
 		if (!skills.hasSkill("kiprotection") || level <= 0) return;
 		double pct = level * ConfigManager.getCombatConfig().getKiProtectionMitigationPerLevel() * 100.0;
 		boolean active = skills.isSkillActive("kiprotection");
-		MutableComponent line = tr("gui.dragonminez.character_stats.ki_protection").append(": ")
-				.append(txt(NumberFormattingUtil.formatUpToOneDecimal(pct) + "% "))
+		MutableComponent line = tr("gui.dragonminez.character_stats.ki_protection").append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.45822f54a0"))
+				.append(tr("text.dragonminez.characterstatsscreen.e1a44393b1" , NumberFormattingUtil.formatUpToOneDecimal(pct)))
 				.append(tr("gui.dragonminez.character_stats.dmg_reduction"))
 				.withStyle(active ? ChatFormatting.AQUA : ChatFormatting.GRAY);
-		if (!active) line.append(" ").append(tr("gui.dragonminez.character_stats.inactive_suffix").withStyle(ChatFormatting.DARK_GRAY));
+		if (!active) line.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.36a9e7f1c9")).append(tr("gui.dragonminez.character_stats.inactive_suffix").withStyle(ChatFormatting.DARK_GRAY));
 		extras.add(line);
 	}
 

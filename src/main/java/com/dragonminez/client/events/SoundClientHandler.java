@@ -42,15 +42,9 @@ public class SoundClientHandler {
         }
 
         if (mc.isPaused()) return;
-        for (Player player : mc.level.players()) {
-            updatePlayerAuraSound(player, mc);
-        }
-
-        ACTIVE_AURA_SOUNDS.values().removeIf(AuraLoopSound::isStopped);
-
-        if (mc.level.getGameTime() % 200 == 0) { // Cada 10 segundos
-            LIGHTNING_TIMERS.keySet().removeIf(uuid -> mc.level.getPlayerByUUID(uuid) == null);
-        }
+        for (Player player : mc.level.players()) updatePlayerAuraSound(player, mc);
+        ACTIVE_AURA_SOUNDS.entrySet().removeIf(entry -> entry.getValue().isStopped() || !mc.getSoundManager().isActive(entry.getValue()));
+        if (mc.level.getGameTime() % 200 == 0) LIGHTNING_TIMERS.keySet().removeIf(uuid -> mc.level.getPlayerByUUID(uuid) == null);
     }
 
     private static void updatePlayerAuraSound(Player player, Minecraft mc) {
@@ -61,12 +55,10 @@ public class SoundClientHandler {
 
         if (stats == null) return;
 
-        boolean hasAura = stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura();
+        boolean hasAura = com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 
         AuraLoopSound existing = ACTIVE_AURA_SOUNDS.get(playerId);
-        // SoundManager queues new instances before isActive() becomes true. Treating that short
-        // window as "not playing" allocated another loop every tick until the sound pool filled.
-        boolean isPlaying = existing != null && !existing.isStopped();
+        boolean isPlaying = existing != null && !existing.isStopped() && mc.getSoundManager().isActive(existing);
 
         if (hasAura) {
             if (!isPlaying) {

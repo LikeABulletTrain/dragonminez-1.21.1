@@ -16,7 +16,6 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -27,7 +26,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -44,6 +42,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 public class KiWeaponRenderer {
+    private static final com.mojang.blaze3d.vertex.ByteBufferBuilder BLOOM_VERTICES = new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096);
 	public static final float BLADE_WRIST_OFFSET = 3.0f / 16.0f;
 	public static final float BLADE_REACH = 24.0f / 16.0f;
 	public static final float BLADE_ARM_SHIFT = 2.0f / 16.0f;
@@ -95,7 +94,7 @@ public class KiWeaponRenderer {
 	private static final List<EntityBladeEntry> ENTITY_BLADES = new ArrayList<>();
 
 	public static void queueEntityBlade(Entity entity, BakedGeoModel model, PoseStack poseStack, float[] color, float partialTick) {
-		ENTITY_BLADES.add(new EntityBladeEntry(entity, model, new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose()), color, partialTick));
+		ENTITY_BLADES.add(new EntityBladeEntry(entity, model, new Matrix4f(poseStack.last().pose()), color, partialTick));
 	}
 
 	private static void processEntityBlades(MultiBufferSource.BufferSource buffers) {
@@ -192,9 +191,9 @@ public class KiWeaponRenderer {
 
 					DMZPlayerRenderer rawRenderer = renderer;
 
-						rawRenderer.renderRecursively(poseStack, (AbstractClientPlayer) player, targetBone, renderType, buffers, vertexConsumer, true,
+					rawRenderer.renderRecursively(poseStack, player, targetBone, renderType, buffers, vertexConsumer, true,
 							entry.partialTick(), 15728880, OverlayTexture.NO_OVERLAY,
-							com.dragonminez.client.render.util.RenderBufferUtil.packColor(entry.color()[0], entry.color()[1], entry.color()[2], 0.65f));
+							net.minecraft.util.FastColor.ARGB32.colorFromFloat(0.65f, entry.color()[0], entry.color()[1], entry.color()[2]));
 
 					poseStack.popPose();
 				});
@@ -360,9 +359,8 @@ public class KiWeaponRenderer {
 			return;
 		}
 
-		com.mojang.blaze3d.vertex.ByteBufferBuilder byteBufferBuilder = new com.mojang.blaze3d.vertex.ByteBufferBuilder(256 * 1024);
-		MultiBufferSource.BufferSource source = MultiBufferSource.immediate(byteBufferBuilder);
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		MultiBufferSource.BufferSource source = MultiBufferSource.immediate(BLOOM_VERTICES);
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
 		RenderSystem.applyModelViewMatrix();
@@ -375,7 +373,6 @@ public class KiWeaponRenderer {
 			shader.safeGetUniform("bloomMode").set(0.0f);
 			modelView.popMatrix();
 			RenderSystem.applyModelViewMatrix();
-			byteBufferBuilder.close();
 			draws.clear();
 		}
 	}
@@ -418,18 +415,12 @@ public class KiWeaponRenderer {
 		Vector3f dir = new Vector3f(axis).normalize();
 		Vector3f mid = new Vector3f(head).add(butt).mul(0.5f);
 		Vector3f toCamera = new Vector3f(camera).sub(mid);
-		// An asymmetric scythe blade must keep its orientation relative to the arm.
-		// Camera-facing rods can rotate freely, but doing that here swings the hook.
-		Vector3f side = sideRef != null
-				? new Vector3f(sideRef).sub(new Vector3f(dir).mul(sideRef.dot(dir)))
-				: new Vector3f(dir).cross(toCamera);
+		Vector3f side = new Vector3f(dir).cross(toCamera);
 		if (side.lengthSquared() < 1.0E-10f) return;
 		side.normalize();
+		if (sideRef != null && side.dot(sideRef) < 0.0f) side.negate();
 
-		Vector3f front = sideRef != null
-				? new Vector3f(dir).cross(side)
-				: new Vector3f(toCamera).sub(new Vector3f(dir).mul(toCamera.dot(dir)));
-		if (sideRef != null && front.dot(toCamera) < 0.0f) front.negate();
+		Vector3f front = new Vector3f(toCamera).sub(new Vector3f(dir).mul(toCamera.dot(dir)));
 		if (front.lengthSquared() > 1.0E-10f) front.normalize(frontOffset);
 		if (fixedFront != null) front.set(fixedFront);
 		Vector3f origin = new Vector3f(head).add(front);

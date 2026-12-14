@@ -1,6 +1,5 @@
 package com.dragonminez.common.init.entities.ki;
 
-import com.dragonminez.common.compat.CameraAimHelper;
 import com.dragonminez.common.combat.util.KiTerrainDestruction;
 import com.dragonminez.common.combat.util.MultipartTargeting;
 
@@ -112,13 +111,16 @@ public class KiDiskEntity extends AbstractKiProjectile {
         this.setFireTick(this.tickCount);
 
         if (this.getOwner() instanceof LivingEntity livingOwner) {
-            Vec3 lookDir = CameraAimHelper.resolve(livingOwner);
+            Vec3 lookDir = com.dragonminez.common.combat.aim.KiAim.direction(livingOwner,livingOwner.getEyePosition());
             Vec3 spawnPos = livingOwner.getEyePosition().add(lookDir.scale(0.5D));
 
             this.setPos(spawnPos.x, spawnPos.y - 0.2D, spawnPos.z);
-            this.shoot(lookDir.x, lookDir.y, lookDir.z, this.getKiSpeed(), 0.0F);
-            this.setYRot(CameraAimHelper.yaw(livingOwner, lookDir));
-            this.setXRot(CameraAimHelper.pitch(lookDir));
+            this.shootFromRotation(livingOwner, livingOwner.getXRot(), livingOwner.getYRot(), 0.0F, this.getKiSpeed(), 0.0F);
+
+            lookDir=com.dragonminez.common.combat.aim.KiAim.direction(livingOwner,this.position());
+            this.setDeltaMovement(lookDir.scale(this.getKiSpeed()));
+            this.setYRot((float) (Mth.atan2(lookDir.z, lookDir.x) * Mth.RAD_TO_DEG) + 90.0F);
+            this.setXRot((float) (Mth.atan2(lookDir.horizontalDistance(), lookDir.y) * Mth.RAD_TO_DEG) - 90.0F);
             this.yRotO = this.getYRot();
             this.xRotO = this.getXRot();
             this.cutFrom = this.position();
@@ -132,7 +134,7 @@ public class KiDiskEntity extends AbstractKiProjectile {
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide && !this.isFiring() && this.getMaxLife() != 99999 && this.tickCount >= this.getCastTime()) {
+        if (!this.isFiring() && this.getMaxLife() != 99999 && this.tickCount >= this.getCastTime()) {
             this.fireHability(this.getMaxLife() - this.tickCount);
         }
 
@@ -156,10 +158,8 @@ public class KiDiskEntity extends AbstractKiProjectile {
         }
     }
     private void updatePositionRelativeToOwner(LivingEntity owner) {
-        Vec3 look = owner.getLookAngle();
-        Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = right.cross(look).normalize();
-        Vec3 offset = castOffset(owner, right, up, look,
+        com.dragonminez.common.stats.techniques.KiPose.apply(this, owner);
+        Vec3 offset = heldCastOffset(owner,
                 this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z));
         Vec3 newPos = owner.getEyePosition().add(offset);
         this.setPos(newPos.x, newPos.y, newPos.z);

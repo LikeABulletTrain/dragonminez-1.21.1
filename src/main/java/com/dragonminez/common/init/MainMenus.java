@@ -24,11 +24,11 @@ public class MainMenus {
 	public static final DeferredHolder<MenuType<?>, MenuType<KikonoStationMenu>> KIKONO_STATION_MENU =
 			registerMenuType("kikono_station_menu", KikonoStationMenu::new);
 
-	public static final DeferredHolder<MenuType<?>, MenuType<GravityDeviceMenu>> GRAVITY_DEVICE_MENU =
-			registerMenuType("gravity_device_menu", GravityDeviceMenu::new);
-
 	public static final DeferredHolder<MenuType<?>, MenuType<PatternStationMenu>> PATTERN_STATION_MENU =
 			registerMenuType("pattern_station_menu", PatternStationMenu::new);
+
+	public static final DeferredHolder<MenuType<?>, MenuType<GravityDeviceMenu>> GRAVITY_DEVICE_MENU =
+			registerMenuType("gravity_device_menu", GravityDeviceMenu::new);
 
 	private static <T extends AbstractContainerMenu> DeferredHolder<MenuType<?>, MenuType<T>> registerMenuType(String name, IContainerFactory<T> factory) {
 		return MENUS.register(name, () -> IMenuTypeExtension.create(factory));

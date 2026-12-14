@@ -2,6 +2,7 @@ package com.dragonminez.client.render.effects;
 
 import com.dragonminez.Reference;
 import com.dragonminez.client.events.FlySkillEvent;
+import com.dragonminez.client.flight.FlightOrientationHandler;
 import com.dragonminez.client.render.HelmetFormLook;
 import com.dragonminez.client.render.shader.DMZShaders;
 import com.dragonminez.client.render.util.AuraMeshFactory;
@@ -16,11 +17,9 @@ import com.dragonminez.common.stats.extras.ActionMode;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
-import com.dragonminez.common.compat.SableCompat;
 import com.dragonminez.common.util.GodRitualHelper;
 import com.dragonminez.common.util.TransformationsHelper;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -50,10 +49,44 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+@net.neoforged.fml.common.EventBusSubscriber(modid=Reference.MOD_ID,value=net.neoforged.api.distmarker.Dist.CLIENT)
 public class AuraRenderer {
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void emitters(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        var mc=Minecraft.getInstance();
+        if(mc.level==null||mc.player==null||mc.isPaused())return;
+        int budget=128;
+        for(var entry:AURA_CACHE.entrySet()){
+            var data=entry.getValue();
+            if(data.lastLayers==null||data.alphaProgress<=.001||data.seal.factor()<=.001)continue;
+            var entity=mc.level.getEntity(entry.getKey());
+            if(!(entity instanceof Player player)||!player.isAlive()||!player.getUUID().equals(data.typeOwner)||player.distanceToSqr(mc.player)>128*128)continue;
+            if(!com.dragonminez.common.util.VisualTiming.aura(StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null)))continue;
+            int count=0;
+            for(var layer:data.lastLayers){
+                var emitter=layer.emitter;
+                if(emitter==null||layer.alpha<=.001||layer.absorption<=.001||player.tickCount%emitter.getInterval()!=0)continue;
+                for(int i=0;i<emitter.getCount()&&count<32&&budget>0;i++,count++,budget--){
+                    double angle=player.getRandom().nextDouble()*Math.PI*2;
+                    double radius=emitter.getRadius()*data.auraScaleX*layer.boost()*layer.absorption;
+                    double x=Math.cos(angle),z=Math.sin(angle);
+                    double height=emitter.getHeight()*data.auraScaleY*layer.absorption;
+                    var particle=mc.particleEngine.createParticle(com.dragonminez.common.init.MainParticles.AURA.get(),
+                            player.getX()+x*radius,player.getY()+player.getRandom().nextDouble()*height,player.getZ()+z*radius,
+                            layer.color[0],layer.color[1],layer.color[2]);
+                    if(particle instanceof com.dragonminez.common.init.particles.AuraParticle aura){
+                        aura.resize(emitter.getSize());aura.setLifetime(emitter.getLifetime());
+                        aura.opacity(layer.alpha*data.alphaProgress*(float)data.seal.factor());
+                        aura.setParticleSpeed(x*emitter.getSpeed(),emitter.getRise(),z*emitter.getSpeed());
+                    }
+                }
+            }
+            if(budget<=0)return;
+        }
+    }
 	private static final float HALF_SQRT_3 = (float) (Math.sqrt(3.0D) / 2.0D);
-	private static final float FADE_SPEED = 0.005f;
-	private static final float PULSE_SPEED = 0.01f;
+	private static final float FADE_SPEED = 0.3f;
+	private static final float PULSE_SPEED = 0.03f;
 	private static final Vec3 AURA_2D_UP = new Vec3(0.0, 1.0, 0.0);
 	private static final float AURA_2D_GROUND_LIFT = 0.05f;
 	private static final float AURA_2D_BASE_MULTIPLIER = 2.2f;
@@ -71,7 +104,7 @@ public class AuraRenderer {
 	private static final float AURA_BASE_SCALE = 1.05f;
 	private static final float SPARKING_LAYER_WIDTH = 0.26f;
 	private static final float AURA_RELEASE_LERP_PER_TICK = 0.02f;
-	private static final float AURA_3D_FLIGHT_LEAD = 1.10f;
+	private static final float AURA_3D_FLIGHT_LEAD = 0.0f;
 	private static final float AURA_TRAIL_ALPHA = 0.55f;
 	public static final float AURA_2D_FLIGHT_OFFSET = 0.31f;
 	private static final float AURA_3D_BACKFACE = 0.02f;
@@ -83,7 +116,7 @@ public class AuraRenderer {
 	private static final float SMOOTH_SHRINK_RATE = 3.0f;
 	private static final float SMOOTH_STYLE_BLEND_RATE = 6.0f;
 	private static final float SMOOTH_FIRST_PERSON_ALPHA = 0.45f;
-	private static final float SMOOTH_FLIGHT_LEAD = 0.25f;
+	private static final float SMOOTH_FLIGHT_LEAD = 0.0f;
 	private static final float GOD_CENTER = 1.28f;
 	private static final float GOD_FIRST_PERSON_ALPHA = 0.35f;
 	private static final float GOD_WORLD_DROP = 0.15f;
@@ -100,8 +133,6 @@ public class AuraRenderer {
 	private static final Map<Integer, Boolean> WAS_FUSED_CACHE = new ConcurrentHashMap<>();
 	private static final Map<Integer, Boolean> WAS_GOD_RITUAL_CACHE = new ConcurrentHashMap<>();
 	private static final Set<Integer> GOD_RITUAL_FLASH = ConcurrentHashMap.newKeySet();
-	private static final Map<Integer, Float> PULSE_PROGRESS = new ConcurrentHashMap<>();
-	private static final Map<Integer, Long> PULSE_LAST_RENDER_TIME = new ConcurrentHashMap<>();
 	private static final Map<Integer, Float> RELEASE_SCALE_PROGRESS = new ConcurrentHashMap<>();
 	private static final Map<Integer, Long> RELEASE_SCALE_TICK = new ConcurrentHashMap<>();
 	private static final Map<Integer, CachedAuraData> AURA_CACHE = new ConcurrentHashMap<>();
@@ -113,13 +144,6 @@ public class AuraRenderer {
 		return IrisCompat.isShaderPackInUse() ? ModRenderTypes.getCustomAuraCompat(texture) : ModRenderTypes.getCustomAura(texture);
 	}
 
-	private static RenderType auraType(ResourceLocation texture, boolean localThirdPerson) {
-		return localThirdPerson ? ModRenderTypes.getCustomAuraCompat(texture) : auraType(texture);
-	}
-
-	public static RenderType lightningType(ResourceLocation texture) {
-		return IrisCompat.isShaderPackInUse() ? ModRenderTypes.getCustomLightningCompat(texture) : ModRenderTypes.getCustomLightning(texture);
-	}
 	public static void customSetup(RenderType type, ResourceLocation texture, ShaderInstance shader) {
 		if (IrisCompat.isShaderPackInUse()) {
 			RenderSystem.enableBlend();
@@ -133,12 +157,6 @@ public class AuraRenderer {
 			RenderSystem.setShader(() -> shader);
 		} else {
 			type.setupRenderState();
-		}
-		if (shader == DMZShaders.auraShader || shader == DMZShaders.auraSparking3DShader) {
-			// 1.20 applied these factors from the shader JSON to RGB and alpha.
-			// 1.21 ignores that JSON state; bloom needs the original mask coverage.
-			RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-					GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 		}
 	}
 
@@ -154,40 +172,10 @@ public class AuraRenderer {
 	}
 
 	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
-									 ResourceLocation texture, float[] color, float alpha, float speed, boolean ground, boolean ignoreSceneDepth) {
+									 ResourceLocation texture, float[] color, float alpha, float speed, boolean ground) {
 		captureAuraBloom(mesh, texture, poseStack.last().pose(), projectionMatrix, color, alpha, speed);
 		mesh.bind();
-		// Both flags are captured and restored exactly. An earlier version disabled the stencil
-		// test and never re-enabled it, so after the local third-person aura drew, stencil testing
-		// stayed off for everything rendered afterwards — including DMZ's own stencil effects,
-		// which clear GL_STENCIL_BUFFER_BIT and then rely on the test being live. Restoring the
-		// prior value rather than forcing "enabled" matters because this runs mid-frame and the
-		// caller's state is not ours to assume.
-		boolean hadDepthTest = false;
-		boolean hadStencilTest = false;
-		if (ignoreSceneDepth) {
-			// RenderType state can be reapplied by VertexBuffer.drawWithShader on 1.21.
-			// Force this at the actual draw boundary for the local third-person aura.
-			hadDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-			hadStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
-			GL11.glDisable(GL11.GL_DEPTH_TEST);
-			GL11.glDisable(GL11.GL_STENCIL_TEST);
-		}
 		mesh.drawWithShader(poseStack.last().pose(), projectionMatrix, shader);
-		if (ignoreSceneDepth) {
-			if (hadDepthTest) {
-				GL11.glEnable(GL11.GL_DEPTH_TEST);
-				GL11.glDepthFunc(GL11.GL_LEQUAL);
-			}
-			if (hadStencilTest) {
-				GL11.glEnable(GL11.GL_STENCIL_TEST);
-			}
-		}
-	}
-
-	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
-									 ResourceLocation texture, float[] color, float alpha, float speed, boolean ground) {
-		applyAndDraw(mesh, poseStack, projectionMatrix, shader, texture, color, alpha, speed, ground, false);
 	}
 
 	private static final List<Runnable> BLOOM_DRAWS = new ArrayList<>();
@@ -268,9 +256,19 @@ public class AuraRenderer {
 	public static class AuraLayer {
 		public String type;
 		public int layerId;
+        public String identity = "";
+        public Float scale;
+        public int order() { return layerId; }
+        public float boost() { return scale == null ? 1.0f + layerId * 0.15f : scale; }
+        public String identity() { return identity.isEmpty() ? "legacy:" + layerId : identity; }
 		public float[] color;
 		public float alpha;
 		public AuraStyle style;
+        public String variant="";
+        public boolean sealed;
+        public double sealSeconds = 0.4;
+        public float absorption = 1;
+        public com.dragonminez.common.config.AuraLayers.Emitter emitter;
 
 		public AuraLayer(String type, int layerId, float[] color) {
 			this(type, layerId, color, 1.0f);
@@ -293,9 +291,87 @@ public class AuraRenderer {
 		BakedGeoModel playerModel;
 		List<AuraLayer> lastLayers;
 		float growth;
+        final AuraSeal seal = new AuraSeal();
 		long motionNanos;
-		Map<Integer, LayerMotion> motions = new HashMap<>();
+		Map<LayerKey, LayerMotion> motions = new HashMap<>();
+        final AuraTypeBlend<LayerKey> typeBlend = new AuraTypeBlend<>();
+        final Map<LayerKey, AuraLayer> typeLayers = new HashMap<>();
+        final Map<LayerKey, AuraSeal> layerSeals = new HashMap<>();
+        long typeNanos;
+        boolean type3D;
+        java.util.UUID typeOwner;
 	}
+
+    private record LayerKey(String identity, String type, String variant) {}
+
+    private static LayerKey layerKey(AuraLayer layer) {
+        return new LayerKey(layer.identity(), layer.type == null ? "" : layer.type.toLowerCase(java.util.Locale.ROOT),layer.variant);
+    }
+
+    private static List<AuraLayer> transitionLayers(Player player, CachedAuraData data, List<AuraLayer> desired) {
+        long now = Util.getNanos();
+        if (!player.getUUID().equals(data.typeOwner) || data.type3D != data.use3D) {
+            data.typeBlend.clear();
+            data.typeLayers.clear();
+            data.layerSeals.clear();
+            data.motions.clear();
+            data.typeNanos = 0;
+            data.typeOwner = player.getUUID();
+            data.type3D = data.use3D;
+        }
+        double dt = data.typeNanos == 0 || Minecraft.getInstance().isPaused() ? 0 : (now - data.typeNanos) / 1.0e9;
+        data.typeNanos = now;
+        var stats=StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null);
+        String variant=stats==null?"":stats.getCharacter().getActiveFormGroup()+"."+stats.getCharacter().getActiveForm()+"|"+
+                stats.getCharacter().getActiveStackFormGroup()+"."+stats.getCharacter().getActiveStackForm();
+        var configured=stats==null?null:stats.getCharacter().getActiveStackFormData();
+        if(configured==null&&stats!=null)configured=stats.getCharacter().getActiveFormData();
+        double duration=configured==null||configured.getAuraTransitionSeconds()==null?0.4:configured.getAuraTransitionSeconds();
+        List<LayerKey> keys = new ArrayList<>();
+        for (AuraLayer layer : desired) {
+            layer.variant=variant;
+            LayerKey key = layerKey(layer);
+            keys.add(key);
+            data.typeLayers.put(key, layer);
+        }
+        Map<LayerKey, Double> weights = data.typeBlend.update(keys, dt,duration);
+        Map<String,AuraStyle> morphStyles=new HashMap<>();
+        Map<String,Double> styleWeights=new HashMap<>();
+        Map<String,float[]> profiles=new HashMap<>();
+        weights.forEach((key,weight)->{
+            float[] profile=profiles.computeIfAbsent(key.identity(),ignored->new float[3]);
+            int index=Aura3DRenderer.isGod(key.type())?2:Aura3DRenderer.isSparking(key.type())?1:0;
+            profile[index]+=weight.floatValue();
+            var source=data.typeLayers.get(key);
+            if(source!=null&&source.style!=null&&weight>0){
+                double total=styleWeights.getOrDefault(key.identity(),0d)+weight;
+                var mixed=morphStyles.get(key.identity());
+                if(mixed==null)morphStyles.put(key.identity(),new AuraStyle().copyFrom(source.style));
+                else mixed.blendTowards(source.style,(float)(weight/total));
+                styleWeights.put(key.identity(),total);
+            }
+        });
+        List<AuraLayer> result = new ArrayList<>();
+        weights.forEach((key, weight) -> {
+            if (weight <= 0) return;
+            AuraLayer source = data.typeLayers.get(key);
+            AuraLayer layer = new AuraLayer(source.type, source.layerId, source.color, source.alpha * weight.floatValue());
+            layer.style = source.style==null?null:new AuraStyle().copyFrom(morphStyles.get(key.identity()));
+            if(layer.style!=null){var profile=profiles.get(key.identity());float total=profile[0]+profile[1]+profile[2];
+                for(int i=0;i<3;i++)layer.style.meshWeights[i]=total>0?profile[i]/total:0;}
+
+            layer.variant=source.variant; layer.identity=source.identity; layer.scale=source.scale; layer.emitter=source.emitter;
+            var seal = data.layerSeals.computeIfAbsent(key, ignored -> new AuraSeal(source.sealed));
+            layer.absorption = (float)seal.update(source.sealed, Math.min(MAX_MOTION_STEP, dt), source.sealSeconds);
+            layer.alpha *= layer.absorption;
+            result.add(layer);
+        });
+        data.typeLayers.keySet().retainAll(weights.keySet());
+        data.layerSeals.keySet().retainAll(weights.keySet());
+        data.motions.keySet().retainAll(weights.keySet());
+        result.sort(Comparator.comparingInt(layer -> layer.layerId));
+        return result;
+    }
 
 	private static final class LayerMotion {
 		final AuraStyle style = new AuraStyle();
@@ -321,6 +397,7 @@ public class AuraRenderer {
 		data.bodyScaleX = body[0]; data.bodyScaleY = body[1]; data.bodyScaleZ = body[2];
 		data.auraScaleX = auraScale[0]; data.auraScaleY = auraScale[1]; data.auraScaleZ = auraScale[2];
 		data.use3D = use3D;
+        activeLayers = transitionLayers(player, data, activeLayers);
 		data.alphaProgress = 1.0f;
 		data.lastLayers = activeLayers;
 		advanceMotions(player, data, activeLayers, true);
@@ -338,6 +415,10 @@ public class AuraRenderer {
 		poseStack.translate(0.0f, 0.0f, -GUI_AURA_EYE_DISTANCE);
 
 		for (AuraLayer layer : activeLayers) {
+            if (layer.absorption <= 0.001f) continue;
+            poseStack.pushPose();
+            poseStack.translate(0, player.getBbHeight()*0.5*(1-layer.absorption), 0);
+            poseStack.scale(layer.absorption, layer.absorption, layer.absorption);
 			if (!use3D) {
 				drawGuiAura2D(player, data, layer, poseStack, auraProjection, partialTick);
 			} else if (Aura3DRenderer.isGod(layer.type)) {
@@ -347,6 +428,7 @@ public class AuraRenderer {
 			} else {
 				executeAura3DDraw(player, data, layer, poseStack, auraProjection, partialTick, false, true);
 			}
+            poseStack.popPose();
 		}
 
 		poseStack.popPose();
@@ -367,7 +449,7 @@ public class AuraRenderer {
 
 		float animSpeed = auraPhase(player, partialTick);
 		float alpha = layer.alpha;
-		float boost = 1.0f + layer.layerId * 0.15f;
+		float boost = layer.boost();
 		float finalScaleX = data.auraScaleX * AURA_2D_BASE_MULTIPLIER * boost;
 		float finalScaleY = data.auraScaleY * AURA_2D_BASE_MULTIPLIER * boost;
 		float finalScaleZ = data.auraScaleZ * AURA_2D_BASE_MULTIPLIER * boost;
@@ -456,11 +538,26 @@ public class AuraRenderer {
 			boolean isLocalPlayer = player == mc.player;
 
 			if (!isFirstPerson || isCameraColliding || !isLocalPlayer) {
-				if (!currentFramePlayers.add(player.getId())) continue;
+				currentFramePlayers.add(player.getId());
 				PreparedAura aura = prepareShaderAura(entry);
 				if (aura != null) prepared.add(aura);
 			}
 		}
+
+        // Aura shells can extend into view when the player's own bounds are culled (especially in flight).
+        // Keep their lifecycle driven by synced aura state, not by whether the player model rendered.
+        for (var player : mc.level.players()) {
+            if (currentFramePlayers.contains(player.getId()) || (isFirstPerson && player == mc.player)) continue;
+            if (!player.isAlive() || player.isSpectator() || player.distanceToSqr(mc.player) > 256.0 * 256.0) continue;
+            var stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
+            if (stats == null || !com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",
+                    stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura())) continue;
+            var entry = new PlayerEffectQueue.AuraRenderEntry(player, null, new Matrix4f(),
+                    mc.getTimer().getGameTimeDeltaPartialTick(false), 15728880);
+            PreparedAura aura = prepareShaderAura(entry);
+            currentFramePlayers.add(player.getId());
+            if (aura != null) prepared.add(aura);
+        }
 
 		Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
 		List<List<PreparedAura>> groups = groupTouchingAuras(prepared);
@@ -489,18 +586,28 @@ public class AuraRenderer {
 		if (isFirstPerson && localPlayer != null && !currentFramePlayers.contains(localPlayer.getId())) {
 			var stats = StatsProvider.get(StatsCapability.INSTANCE, localPlayer).orElse(null);
 			if (stats != null) {
-				boolean isAuraActive = stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura();
+				boolean isAuraActive = com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 				boolean hasLightning = AuraFxState.hasLightning(stats);
 
 				if (isAuraActive || hasLightning) {
-					currentFramePlayers.add(localPlayer.getId());
-
 					if (isAuraActive) {
+                        currentFramePlayers.add(localPlayer.getId());
 						renderShaderFirstPersonAura(localPlayer, partialTick, poseStack, mc, projectionMatrix);
 					}
 
 					if (hasLightning) {
-						renderSparksImpl(localPlayer, poseStack, projectionMatrix, partialTick, true);
+						PoseStack fpStack = new PoseStack();
+						Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
+						double lerpX = Mth.lerp(partialTick, localPlayer.xo, localPlayer.getX());
+						double lerpY = Mth.lerp(partialTick, localPlayer.yo, localPlayer.getY());
+						double lerpZ = Mth.lerp(partialTick, localPlayer.zo, localPlayer.getZ());
+
+						fpStack.translate(lerpX - cameraPos.x, lerpY - cameraPos.y, lerpZ - cameraPos.z);
+						float bodyRot = Mth.lerp(partialTick, localPlayer.yBodyRotO, localPlayer.yBodyRot);
+						fpStack.mulPose(Axis.YP.rotationDegrees(-bodyRot + 180f));
+						fpStack.scale(-1.0F, 1.0F, 1.0F);
+
+						renderSparksImpl(localPlayer, fpStack.last().pose(), poseStack, projectionMatrix, partialTick, true);
 					}
 				}
 			}
@@ -521,7 +628,7 @@ public class AuraRenderer {
 				}
 
 				var stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
-				boolean isAuraActive = stats != null && (stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
+				boolean isAuraActive = stats != null && com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 
 				if (isAuraActive) continue;
 
@@ -539,7 +646,8 @@ public class AuraRenderer {
 			for (var entry : sparks) {
 				if (entry != null) {
 					boolean isFirstLocal = isFirstPerson && entry.player() == Minecraft.getInstance().player;
-					renderSparksImpl(entry.player(), poseStack, projectionMatrix, entry.partialTick(), isFirstLocal);
+					Matrix4f viewPose = new Matrix4f(poseStack.last().pose()).mul(entry.poseMatrix());
+					renderSparksImpl(entry.player(), viewPose, poseStack, projectionMatrix, entry.partialTick(), isFirstLocal);
 				}
 			}
 		}
@@ -554,8 +662,6 @@ public class AuraRenderer {
 		RenderSystem.stencilMask(0x00);
 
 		LAST_RENDER_TIME.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
-		PULSE_LAST_RENDER_TIME.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
-		PULSE_PROGRESS.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
 		RELEASE_SCALE_PROGRESS.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
 		RELEASE_SCALE_TICK.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
 		AURA_PHASE.keySet().removeIf(id -> !currentFramePlayers.contains(id) && !AURA_CACHE.containsKey(id));
@@ -717,6 +823,8 @@ public class AuraRenderer {
 			putShifting(layerMap, fd.getExtraAuraLayer(), extraLayer(fd, use3D));
 		}
 
+        List<AuraLayer> baseLayers = new ArrayList<>(layerMap.values());
+
 		if (character.hasActiveStackForm() && character.getActiveStackFormData() != null) {
 			var fd = character.getActiveStackFormData();
 			String stackHex = fd.getAuraColor() != null && !fd.getAuraColor().isEmpty() ? fd.getAuraColor() : "#FFFFFF";
@@ -761,6 +869,22 @@ public class AuraRenderer {
 		}
 
 		List<AuraLayer> activeLayers = new ArrayList<>(layerMap.values());
+        var baseForm = character.getActiveFormData();
+        var stackForm = character.getActiveStackFormData();
+        var baseDefinitions = baseForm != null && baseForm.getAuraLayers() != null ? baseForm.getAuraLayers() : raceCharacter == null ? null : raceCharacter.getAuraLayers();
+        var stackDefinitions = stackForm == null ? null : stackForm.getAuraLayers();
+        if (baseDefinitions != null || stackDefinitions != null) {
+            activeLayers = baseDefinitions == null ? new ArrayList<>(baseLayers) : new ArrayList<>();
+            if (baseDefinitions != null) configuredLayers(stats, baseDefinitions, "base", use3D, activeLayers);
+            if (stackDefinitions != null) configuredLayers(stats, stackDefinitions, "stack", use3D, activeLayers);
+            else if (stackForm != null) {
+                var layer = new AuraLayer(formAuraType(stackForm, use3D), stackForm.getAuraLayer(), stackForm.getRgbAuraColor());
+                if (use3D) layer.style = AuraStyle.resolve(stackForm.getAura3DStyle(), layer.color);
+                activeLayers.add(layer);
+                if (stackForm.hasExtraAura()) activeLayers.add(extraLayer(stackForm, use3D));
+            }
+        }
+
 		activeLayers.sort(Comparator.comparingInt(l -> l.layerId));
 
 		if (use3D) {
@@ -771,6 +895,26 @@ public class AuraRenderer {
 		}
 		return activeLayers;
 	}
+
+    private static void configuredLayers(StatsData stats, List<com.dragonminez.common.config.AuraLayers.Layer> definitions, String origin, boolean use3D, List<AuraLayer> result) {
+        Map<String,Double> context=null;
+        for (var definition : definitions) {
+            if (!com.dragonminez.api.rules.Conditions.test(new com.dragonminez.api.rules.Conditions.Context(stats, null), definition.getWhen())) continue;
+            if (definition.getOperation().equals("remove")) {
+                com.dragonminez.common.config.AuraLayers.apply(result, definition, null, AuraLayer::identity);
+                continue;
+            }
+            if(!definition.getDynamic().isEmpty()&&context==null)context=stats.getRuntime().numbers(stats);
+            var appearance=definition.values(context==null?Map.of():context);
+            var layer = new AuraLayer(use3D ? definition.getType3d() : definition.getType2d(), definition.getOrder(), ColorUtils.hexToRgb(definition.getColor()), appearance.opacity());
+            layer.identity = origin + "/" + definition.getId(); layer.scale = appearance.scale();
+            layer.sealed = definition.getSealedWhen() != null && com.dragonminez.api.rules.Conditions.test(new com.dragonminez.api.rules.Conditions.Context(stats, null), definition.getSealedWhen());
+            layer.sealSeconds = definition.getSealSeconds();
+            layer.emitter = definition.getEmitter();
+            if (use3D) layer.style = AuraStyle.resolve(definition.getStyle(), layer.color);
+            com.dragonminez.common.config.AuraLayers.apply(result, definition, layer, AuraLayer::identity);
+        }
+    }
 
 	private static void putLayer(Map<Integer, AuraLayer> layerMap, int layerId, AuraLayer layer) {
 		if (layerId < 0) return;
@@ -798,14 +942,6 @@ public class AuraRenderer {
 		return new float[]{r, g, b};
 	}
 
-	private static PoseStack shaderpackViewStack(Minecraft mc) {
-		PoseStack stack = new PoseStack();
-		var cam = mc.gameRenderer.getMainCamera();
-		stack.mulPose(Axis.XP.rotationDegrees(cam.getXRot()));
-		stack.mulPose(Axis.YP.rotationDegrees(cam.getYRot() + 180.0F));
-		return stack;
-	}
-
 	public static void renderShaderFirstPersonAura(Player player, float partialTick, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix) {
 		var stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
 		if (stats == null) return;
@@ -814,16 +950,7 @@ public class AuraRenderer {
 		CachedAuraData data = AURA_CACHE.computeIfAbsent(playerId, k -> new CachedAuraData());
 		long gameTime = player.level().getGameTime();
 
-		if (gameTime - LAST_RENDER_TIME.getOrDefault(playerId, 0L) > 2) {
-			data.alphaProgress = 0.0f;
-			data.growth = 0.0f;
-		}
 		LAST_RENDER_TIME.put(playerId, gameTime);
-
-		if (data.alphaProgress < 1.0f) {
-			data.alphaProgress += FADE_SPEED;
-			if (data.alphaProgress > 1.0f) data.alphaProgress = 1.0f;
-		}
 
 		float[] modelScale = getModelScale(stats);
 		float[] body = getBodyScale(stats);
@@ -834,27 +961,17 @@ public class AuraRenderer {
 		data.auraScaleX = auraScale[0]; data.auraScaleY = auraScale[1]; data.auraScaleZ = auraScale[2];
 
 		data.use3D = useAura3D(player);
-		List<AuraLayer> activeLayers = getAuraLayers(player, stats, partialTick, data.use3D);
+		List<AuraLayer> activeLayers = transitionLayers(player, data, getAuraLayers(player, stats, partialTick, data.use3D));
 		if (activeLayers.isEmpty()) return;
 		data.lastLayers = activeLayers;
 		advanceMotions(player, data, activeLayers, true);
-
-		if (IrisCompat.isShaderPackInUse()) {
-			poseStack = shaderpackViewStack(mc);
-		}
 
 		Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
 		double lerpX = Mth.lerp(partialTick, player.xo, player.getX());
 		double lerpY = Mth.lerp(partialTick, player.yo, player.getY());
 		double lerpZ = Mth.lerp(partialTick, player.zo, player.getZ());
 
-		if (player.onGround()) {
-			AuraLayer topLayer = activeLayers.get(activeLayers.size() - 1);
-			poseStack.pushPose();
-			poseStack.translate(lerpX - cameraPos.x, lerpY - cameraPos.y + 0.05, lerpZ - cameraPos.z);
-			renderShaderPulseAura(player, data, topLayer, poseStack, mc, projectionMatrix, partialTick, data.alphaProgress);
-			poseStack.popPose();
-		}
+		drawGroundPulse(player, data, activeLayers, new Vec3(lerpX, lerpY, lerpZ), poseStack, mc, projectionMatrix, partialTick);
 
 		drawFlightTrail(player, data, activeLayers, poseStack, projectionMatrix, partialTick);
 
@@ -878,16 +995,7 @@ public class AuraRenderer {
 		CachedAuraData data = AURA_CACHE.computeIfAbsent(playerId, k -> new CachedAuraData());
 		long gameTime = player.level().getGameTime();
 
-		if (gameTime - LAST_RENDER_TIME.getOrDefault(playerId, 0L) > 2) {
-			data.alphaProgress = 0.0f;
-			data.growth = 0.0f;
-		}
 		LAST_RENDER_TIME.put(playerId, gameTime);
-
-		if (data.alphaProgress < 1.0f) {
-			data.alphaProgress += FADE_SPEED;
-			if (data.alphaProgress > 1.0f) data.alphaProgress = 1.0f;
-		}
 
 		float[] modelScale = getModelScale(stats);
 		float[] body = getBodyScale(stats);
@@ -899,7 +1007,7 @@ public class AuraRenderer {
 		data.playerModel = entry.playerModel();
 
 		data.use3D = useAura3D(player);
-		List<AuraLayer> activeLayers = getAuraLayers(player, stats, entry.partialTick(), data.use3D);
+		List<AuraLayer> activeLayers = transitionLayers(player, data, getAuraLayers(player, stats, entry.partialTick(), data.use3D));
 		if (activeLayers.isEmpty()) return null;
 		data.lastLayers = activeLayers;
 		advanceMotions(player, data, activeLayers, true);
@@ -916,10 +1024,6 @@ public class AuraRenderer {
 
 	private static void drawShaderAura(Player player, CachedAuraData data, List<AuraLayer> activeLayers, Vec3 position,
 									   float partialTick, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix) {
-		if (IrisCompat.isShaderPackInUse()) {
-			poseStack = shaderpackViewStack(mc);
-		}
-
 		// Match DMZ 1.20.1: the deferred stage starts from the world-render base pose,
 		// so position the aura with the interpolated camera-relative entity position.
 		Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
@@ -927,13 +1031,7 @@ public class AuraRenderer {
 		double offsetY = position.y - cameraPos.y;
 		double offsetZ = position.z - cameraPos.z;
 
-		if (player.onGround()) {
-			AuraLayer topLayer = activeLayers.get(activeLayers.size() - 1);
-			poseStack.pushPose();
-			poseStack.translate(offsetX, offsetY + 0.05, offsetZ);
-			renderShaderPulseAura(player, data, topLayer, poseStack, mc, projectionMatrix, partialTick, data.alphaProgress);
-			poseStack.popPose();
-		}
+		drawGroundPulse(player, data, activeLayers, position, poseStack, mc, projectionMatrix, partialTick);
 
 		drawFlightTrail(player, data, activeLayers, poseStack, projectionMatrix, partialTick);
 
@@ -944,6 +1042,21 @@ public class AuraRenderer {
 			poseStack.popPose();
 		}
 	}
+
+	private static void drawGroundPulse(Player player, CachedAuraData data, List<AuraLayer> layers, Vec3 feet,
+                                        PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix, float partialTick) {
+        var ground = com.dragonminez.common.util.GroundProjection.below(player, feet);
+        if (ground.isEmpty()) return;
+        Vec3 offset = ground.get().subtract(mc.gameRenderer.getMainCamera().getPosition());
+        poseStack.pushPose();
+        try {
+            poseStack.translate(offset.x, offset.y + 0.05, offset.z);
+            renderShaderPulseAura(player, data, layers, poseStack, mc,
+                    projectionMatrix, partialTick, data.alphaProgress);
+        } finally {
+            poseStack.popPose();
+        }
+    }
 
 	private static List<List<PreparedAura>> groupTouchingAuras(List<PreparedAura> auras) {
 		int count = auras.size();
@@ -987,14 +1100,14 @@ public class AuraRenderer {
 
 	private static float auraMergeRadius(PreparedAura aura) {
 		AuraLayer top = aura.layers().get(aura.layers().size() - 1);
-		float boost = 1.0f + top.layerId * 0.15f;
+		float boost = top.boost();
 		float width = aura.data().use3D ? Aura3DRenderer.widthFactor(top.type) : AURA_2D_MERGE_WIDTH;
 		return aura.data().auraScaleX * width * boost;
 	}
 
 	private static float auraMergeHeight(PreparedAura aura) {
 		AuraLayer top = aura.layers().get(aura.layers().size() - 1);
-		float boost = 1.0f + top.layerId * 0.15f;
+		float boost = top.boost();
 		float height = aura.data().use3D ? Aura3DRenderer.heightFactor(top.type) * AURA_3D_VISIBLE_HEIGHT : AURA_2D_MERGE_HEIGHT;
 		return aura.data().auraScaleY * height * boost;
 	}
@@ -1051,16 +1164,16 @@ public class AuraRenderer {
 				totalWeight += weight;
 			}
 
-			blended.add(new AuraLayer(base.type, base.layerId, new float[]{r / totalWeight, g / totalWeight, b / totalWeight}, base.alpha));
+            AuraLayer layer=new AuraLayer(base.type,base.layerId,new float[]{r/totalWeight,g/totalWeight,b/totalWeight},base.alpha);
+            layer.identity=base.identity; layer.scale=base.scale;
+            layer.variant=base.variant;layer.style=base.style;layer.absorption=base.absorption;blended.add(layer);
 		}
 		return blended;
 	}
 
 	private static boolean renderShaderGhostAura(Player player, CachedAuraData data, PoseStack poseStack, Minecraft mc, float partialTick, Matrix4f projectionMatrix) {
-		if (data.alphaProgress > 0.0f) {
-			data.alphaProgress -= FADE_SPEED;
-			if (data.alphaProgress < 0.0f) data.alphaProgress = 0.0f;
-		}
+        var sealStats=StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null);
+        boolean sealed=com.dragonminez.api.forms.FormVisuals.sealed(sealStats);
 
 		var stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
 		if (stats == null) return false;
@@ -1068,31 +1181,22 @@ public class AuraRenderer {
 		List<AuraLayer> activeLayers = data.lastLayers;
 		if (activeLayers == null || activeLayers.isEmpty()) return false;
 
-		advanceMotions(player, data, activeLayers, false);
+		advanceMotions(player, data, activeLayers, sealed);
+        if (sealed && data.seal.factor() <= 0.001) return false;
 		boolean shellVisible = data.use3D && data.growth > 0.001f;
 		if (data.alphaProgress <= 0.001f && !shellVisible) return false;
-
-		if (IrisCompat.isShaderPackInUse()) {
-			poseStack = shaderpackViewStack(mc);
-		}
 
 		Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
 		double lerpX = Mth.lerp(partialTick, player.xo, player.getX());
 		double lerpY = Mth.lerp(partialTick, player.yo, player.getY());
 		double lerpZ = Mth.lerp(partialTick, player.zo, player.getZ());
 
-		if (player.onGround()) {
-			AuraLayer topLayer = activeLayers.get(activeLayers.size() - 1);
-			poseStack.pushPose();
-			poseStack.translate(lerpX - cameraPos.x, lerpY - cameraPos.y + 0.05, lerpZ - cameraPos.z);
-			renderShaderPulseAura(player, data, topLayer, poseStack, mc, projectionMatrix, partialTick, data.alphaProgress);
-			poseStack.popPose();
-		}
+		if(!sealed)drawGroundPulse(player, data, activeLayers, new Vec3(lerpX, lerpY, lerpZ), poseStack, mc, projectionMatrix, partialTick);
 
 		boolean isLocalPlayer = player == mc.player;
 		boolean isFirstPerson = isLocalPlayer && mc.options.getCameraType().isFirstPerson();
 
-		drawFlightTrail(player, data, activeLayers, poseStack, projectionMatrix, partialTick);
+		if(!sealed)drawFlightTrail(player, data, activeLayers, poseStack, projectionMatrix, partialTick);
 
 		for (AuraLayer layer : activeLayers) {
 			poseStack.pushPose();
@@ -1106,8 +1210,12 @@ public class AuraRenderer {
 
 	private static void executeAuraShaderDraw(Player player, CachedAuraData data, AuraLayer layer, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix, Vec3 cameraOffset, float partialTick, float alphaMultiplier, boolean isFirstPerson) {
 		boolean isLocalPlayer = player == mc.player;
-		boolean localThirdPerson = isLocalPlayer && !isFirstPerson;
+        float seal=(float)data.seal.factor() * layer.absorption;
+        if(seal<=0.001f)return;
 		if (data.use3D) {
+            poseStack.pushPose();
+            poseStack.translate(0,player.getBbHeight()*0.5*(1-seal),0);
+            poseStack.scale(seal,seal,seal);
 			if (Aura3DRenderer.isGod(layer.type)) {
 				executeGodDraw(player, data, layer, poseStack, projectionMatrix, partialTick, isLocalPlayer && isFirstPerson, false);
 			} else if (Aura3DRenderer.isSmooth(layer.type)) {
@@ -1115,6 +1223,7 @@ public class AuraRenderer {
 			} else {
 				executeAura3DDraw(player, data, layer, poseStack, projectionMatrix, partialTick, isLocalPlayer && isFirstPerson, false);
 			}
+            poseStack.popPose();
 			return;
 		}
 		if (alphaMultiplier <= 0.001f) return;
@@ -1123,7 +1232,7 @@ public class AuraRenderer {
 		if (shader == null) return;
 
 		float maxAlpha = (isLocalPlayer && isFirstPerson) ? 0.5f : 1.0f;
-		float finalAlpha = maxAlpha * alphaMultiplier * layer.alpha;
+		float finalAlpha = maxAlpha * alphaMultiplier * layer.alpha * seal;
 
 		String typeStr = layer.type != null && !layer.type.isEmpty() ? layer.type.toLowerCase() : "kakarot";
 		ResourceLocation mainTex = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/entity/races/aura/" + typeStr + "_aura.png");
@@ -1136,9 +1245,9 @@ public class AuraRenderer {
 		shader.safeGetUniform("ProjMat").set(projectionMatrix);
 		applyAuraColors(shader, layer.color);
 
-		float finalScaleX = data.auraScaleX * AURA_2D_BASE_MULTIPLIER * (1.0f + layer.layerId * 0.15f);
-		float finalScaleY = data.auraScaleY * AURA_2D_BASE_MULTIPLIER * (1.0f + layer.layerId * 0.15f);
-		float finalScaleZ = data.auraScaleZ * AURA_2D_BASE_MULTIPLIER * (1.0f + layer.layerId * 0.15f);
+		float finalScaleX = seal * data.auraScaleX * AURA_2D_BASE_MULTIPLIER * layer.boost();
+		float finalScaleY = seal * data.auraScaleY * AURA_2D_BASE_MULTIPLIER * layer.boost();
+		float finalScaleZ = seal * data.auraScaleZ * AURA_2D_BASE_MULTIPLIER * layer.boost();
 
 		VertexBuffer mesh = AuraMeshFactory.getBillboardQuad();
 
@@ -1155,16 +1264,16 @@ public class AuraRenderer {
 
 			shader.safeGetUniform("alp1").set(finalAlpha * 0.45f);
 			shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-			RenderType mainRender = auraType(mainTex, localThirdPerson);
+			RenderType mainRender = auraType(mainTex);
 			customSetup(mainRender, mainTex, shader);
-			applyAndDraw(mesh, poseStack, projectionMatrix, shader, mainTex, layer.color, finalAlpha * 0.45f, animSpeed, false, false);
+			applyAndDraw(mesh, poseStack, projectionMatrix, shader, mainTex, layer.color, finalAlpha * 0.45f, animSpeed, false);
 			customClear(mainRender);
 
-			RenderType sparkingRender = auraType(sparkingTex, localThirdPerson);
+			RenderType sparkingRender = auraType(sparkingTex);
 			customSetup(sparkingRender, sparkingTex, shader);
 			poseStack.scale(0.6f, 0.45f, 0.6f);
 			shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-			applyAndDraw(mesh, poseStack, projectionMatrix, shader, sparkingTex, layer.color, finalAlpha * 0.45f, animSpeed, false, false);
+			applyAndDraw(mesh, poseStack, projectionMatrix, shader, sparkingTex, layer.color, finalAlpha * 0.45f, animSpeed, false);
 			customClear(sparkingRender);
 
 			poseStack.popPose();
@@ -1177,7 +1286,7 @@ public class AuraRenderer {
 		boolean flightBillboard = isFastFlying(player) && !isFirstPerson;
 
 		Vec3 auraUp = flightBillboard ? flightAxis(player, partialTick) : AURA_2D_UP;
-		double baseLift = flightBillboard ? player.getBbHeight() * 0.5f : AURA_2D_GROUND_LIFT;
+		double baseLift = (flightBillboard ? player.getBbHeight() * 0.5f : AURA_2D_GROUND_LIFT) + player.getBbHeight()*0.5*(1-seal);
 		double axisLift = (flightBillboard ? AURA_2D_FLIGHT_OFFSET : AURA_2D_GROUND_OFFSET) * finalScaleY;
 		Vec3 centre = cameraOffset.add(0.0, baseLift, 0.0).add(auraUp.scale(axisLift));
 
@@ -1251,13 +1360,13 @@ public class AuraRenderer {
 				if (!flightBillboard && centre.dot(auraUp) > 0.0) poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
 				poseStack.scale(finalScaleX, 1.0f, finalScaleZ);
 
-			shader.safeGetUniform("alp1").set(crossFactor * finalAlpha);
-			shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-			RenderType crossRender = auraType(crossTex, localThirdPerson);
-			customSetup(crossRender, crossTex, shader);
-			VertexBuffer groundMesh = AuraMeshFactory.getGroundQuad();
-			applyAndDraw(groundMesh, poseStack, projectionMatrix, shader, crossTex, layer.color, crossFactor * finalAlpha, animSpeed, true, localThirdPerson);
-			customClear(crossRender);
+				shader.safeGetUniform("alp1").set(crossFactor * finalAlpha);
+				shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
+				RenderType crossRender = auraType(crossTex);
+				customSetup(crossRender, crossTex, shader);
+				VertexBuffer groundMesh = AuraMeshFactory.getGroundQuad();
+				applyAndDraw(groundMesh, poseStack, projectionMatrix, shader, crossTex, layer.color, crossFactor * finalAlpha, animSpeed, true);
+				customClear(crossRender);
 			}
 
 			poseStack.popPose();
@@ -1306,11 +1415,11 @@ public class AuraRenderer {
 		}
 
 		poseStack.translate(up.x * pivot, up.y * pivot, up.z * pivot);
-		poseStack.mulPose(new org.joml.Quaternionf().setFromUnnormalized(new Matrix4f(
+		poseStack.mulPose(new Matrix4f(
 				(float) right.x, (float) right.y, (float) right.z, 0.0f,
 				(float) cardUp.x, (float) cardUp.y, (float) cardUp.z, 0.0f,
 				(float) forward.x, (float) forward.y, (float) forward.z, 0.0f,
-				0.0f, 0.0f, 0.0f, 1.0f)));
+				0.0f, 0.0f, 0.0f, 1.0f));
 		poseStack.translate(0.0, -pivot, 0.0);
 		return true;
 	}
@@ -1338,6 +1447,18 @@ public class AuraRenderer {
 		poseStack.translate(0.0f, -center * scaleY - lead * bodyScale, 0.0f);
 	}
 
+	private static void applyLean(Player player, PoseStack poseStack, float partialTick) {
+		if (isFastFlying(player) && player == Minecraft.getInstance().player && FlightOrientationHandler.isActive()) {
+			float yaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+			// Remove the yaw applied by the shell, then use the same attitude as the player.
+			poseStack.mulPose(Axis.YP.rotationDegrees(-(180.0f - yaw)));
+			poseStack.mulPose(FlightOrientationHandler.getModelRotation());
+			poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+		} else {
+			poseStack.mulPose(Axis.XP.rotationDegrees(auraLeanDegrees(player, partialTick)));
+		}
+	}
+
 	private static float auraLeanDegrees(Player player, float partialTick) {
 		if (isFastFlying(player)) return 90.0f - player.getViewXRot(partialTick);
 
@@ -1358,8 +1479,14 @@ public class AuraRenderer {
 		long now = Util.getNanos();
 		float dt = data.motionNanos == 0L ? 0.0f : Math.min(MAX_MOTION_STEP, (now - data.motionNanos) / 1.0e9f);
 		data.motionNanos = now;
+        var sealStats=StatsProvider.get(StatsCapability.INSTANCE,player).orElse(null);
+        var sealForm=sealStats==null?null:sealStats.getCharacter().getActiveStackFormData();
+        if(sealForm==null&&sealStats!=null)sealForm=sealStats.getCharacter().getActiveFormData();
+        double sealSeconds=sealForm==null||sealForm.getAuraSealSeconds()==null?0.4:sealForm.getAuraSealSeconds();
+        data.seal.update(com.dragonminez.api.forms.FormVisuals.sealed(sealStats),Minecraft.getInstance().isPaused()?0:dt,sealSeconds);
 		if (Minecraft.getInstance().isPaused()) dt = 0.0f;
 
+		data.alphaProgress = Mth.clamp(data.alphaProgress + (active ? 1.0f : -1.0f) * dt * FADE_SPEED, 0.0f, 1.0f);
 		data.growth = active
 				? Math.min(1.0f, data.growth + dt * SMOOTH_GROWTH_RATE)
 				: Math.max(0.0f, data.growth - dt * SMOOTH_SHRINK_RATE);
@@ -1369,7 +1496,7 @@ public class AuraRenderer {
 		float blend = 1.0f - (float) Math.exp(-dt * SMOOTH_STYLE_BLEND_RATE);
 		for (AuraLayer layer : layers) {
 			if (layer.style == null) continue;
-			LayerMotion motion = data.motions.computeIfAbsent(layer.layerId, k -> new LayerMotion());
+			LayerMotion motion = data.motions.computeIfAbsent(layerKey(layer), k -> new LayerMotion());
 			if (!motion.ready) {
 				motion.style.copyFrom(layer.style);
 				motion.ready = true;
@@ -1382,16 +1509,16 @@ public class AuraRenderer {
 	}
 
 	private static float smoothFade(CachedAuraData data) {
-		return Mth.clamp(data.growth * 3.0f, 0.0f, 1.0f);
+		return Mth.clamp(data.growth * 3.0f, 0.0f, 1.0f) * (float)data.seal.factor();
 	}
 
 	private static void executeSmoothDraw(Player player, CachedAuraData data, AuraLayer layer, PoseStack poseStack,
 										  Matrix4f projectionMatrix, float partialTick, boolean firstPerson, boolean upright) {
-		LayerMotion motion = data.motions.get(layer.layerId);
+		LayerMotion motion = data.motions.get(layerKey(layer));
 		if (motion == null || !motion.ready) return;
 
-		float bodyRot = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot);
-		float boost = (1.0f + layer.layerId * 0.15f) / Aura3DRenderer.SMOOTH_SCALE_REFERENCE;
+		float bodyRot = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+		float boost = layer.boost() / Aura3DRenderer.SMOOTH_SCALE_REFERENCE;
 		float scaleX = data.auraScaleX * boost;
 		float scaleY = data.auraScaleY * boost;
 		float scaleZ = data.auraScaleZ * boost;
@@ -1403,7 +1530,7 @@ public class AuraRenderer {
 		poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyRot));
 		if (laidDown) {
 			poseStack.translate(0.0f, player.getBbHeight() * 0.5f, 0.0f);
-			poseStack.mulPose(Axis.XP.rotationDegrees(auraLeanDegrees(player, partialTick)));
+			applyLean(player, poseStack, partialTick);
 			poseStack.translate(0.0f, -Aura3DRenderer.SMOOTH_CENTER * scaleY, 0.0f);
 			if (fastFlying) poseStack.translate(0.0f, -SMOOTH_FLIGHT_LEAD, 0.0f);
 		}
@@ -1418,11 +1545,11 @@ public class AuraRenderer {
 
 	private static void executeGodDraw(Player player, CachedAuraData data, AuraLayer layer, PoseStack poseStack,
 									   Matrix4f projectionMatrix, float partialTick, boolean firstPerson, boolean upright) {
-		LayerMotion motion = data.motions.get(layer.layerId);
+		LayerMotion motion = data.motions.get(layerKey(layer));
 		if (motion == null || !motion.ready) return;
 
-		float bodyRot = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot);
-		float boost = (1.0f + layer.layerId * 0.15f) / Aura3DRenderer.SMOOTH_SCALE_REFERENCE;
+		float bodyRot = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+		float boost = layer.boost() / Aura3DRenderer.SMOOTH_SCALE_REFERENCE;
 		float scaleX = data.auraScaleX * boost;
 		float scaleY = data.auraScaleY * boost;
 		float scaleZ = data.auraScaleZ * boost;
@@ -1434,7 +1561,7 @@ public class AuraRenderer {
 		poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyRot));
 		if (laidDown) {
 			poseStack.translate(0.0f, player.getBbHeight() * 0.5f, 0.0f);
-			poseStack.mulPose(Axis.XP.rotationDegrees(auraLeanDegrees(player, partialTick)));
+			applyLean(player, poseStack, partialTick);
 			poseStack.translate(0.0f, -GOD_CENTER * scaleY, 0.0f);
 			if (fastFlying) poseStack.translate(0.0f, -SMOOTH_FLIGHT_LEAD, 0.0f);
 		} else {
@@ -1451,16 +1578,16 @@ public class AuraRenderer {
 
 	private static void executeAura3DDraw(Player player, CachedAuraData data, AuraLayer layer, PoseStack poseStack,
 										  Matrix4f projectionMatrix, float partialTick, boolean firstPerson, boolean upright) {
-		LayerMotion motion = data.motions.get(layer.layerId);
+		LayerMotion motion = data.motions.get(layerKey(layer));
 		if (motion == null || !motion.ready) return;
 
-		float bodyRot = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot);
-		float boost = 1.0f + layer.layerId * 0.15f;
+		float bodyRot = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
+		float boost = layer.boost();
 		float time = auraPhase(player, partialTick) / 10.0f;
 
 		float widthBoost = Aura3DRenderer.isSmooth(layer.type)
 				? boost
-				: 1.0f + layer.layerId * SPARKING_LAYER_WIDTH;
+				: layer.scale == null ? 1.0f + layer.layerId * SPARKING_LAYER_WIDTH : layer.scale;
 		float width = Aura3DRenderer.widthFactor(layer.type) * widthBoost;
 		float height = Aura3DRenderer.heightFactor(layer.type) * boost;
 		float scaleX = data.auraScaleX * width;
@@ -1478,7 +1605,7 @@ public class AuraRenderer {
 
 		if (laidDown) {
 			poseStack.translate(0.0f, player.getBbHeight() * 0.5f, 0.0f);
-			poseStack.mulPose(Axis.XP.rotationDegrees(auraLeanDegrees(player, partialTick)));
+			applyLean(player, poseStack, partialTick);
 			poseStack.translate(0.0f, -Aura3DRenderer.coreFactor(layer.type) * scaleY, 0.0f);
 			if (fastFlying) poseStack.translate(0.0f, -AURA_3D_FLIGHT_LEAD, 0.0f);
 		}
@@ -1505,12 +1632,12 @@ public class AuraRenderer {
 
 	private static void drawSinglePulse3D(Player player, CachedAuraData data, AuraLayer topLayer, PoseStack poseStack,
 										  Matrix4f projectionMatrix, float partialTick, float progress) {
-		LayerMotion motion = data.motions.get(topLayer.layerId);
+		LayerMotion motion = data.motions.get(layerKey(topLayer));
 		if (motion == null || !motion.ready) return;
 
 		float expansion = 1.0f + (3.0f * progress);
 		float alphaCurve = (float) Math.sin(progress * Math.PI);
-		float boost = 1.0f + topLayer.layerId * 0.15f;
+		float boost = topLayer.boost();
 		float alpha = alphaCurve * 0.5f * topLayer.alpha * smoothFade(data);
 		float spin = (player.level().getGameTime() + partialTick) * 2.5f;
 
@@ -1529,27 +1656,16 @@ public class AuraRenderer {
 				auraPhase(player, partialTick) / 10.0f, radius, data.auraScaleY * 0.22f, spin);
 	}
 
-	private static void renderShaderPulseAura(Player player, CachedAuraData data, AuraLayer topLayer, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix, float partialTick, float alphaMultiplier) {
-		int playerId = player.getId();
-		long gameTime = player.level().getGameTime();
+	private static void renderShaderPulseAura(Player player, CachedAuraData data, List<AuraLayer> layers, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix, float partialTick, float alphaMultiplier) {
+        // Tick time keeps the pulse continuous across slow frames and camera/frustum changes.
+        float currentProgress = (float) ((player.level().getGameTime() + partialTick) * PULSE_SPEED % 1.0);
 
-		if (gameTime - PULSE_LAST_RENDER_TIME.getOrDefault(playerId, 0L) > 2) {
-			PULSE_PROGRESS.put(playerId, 0.0f);
-		}
-		PULSE_LAST_RENDER_TIME.put(playerId, gameTime);
-
-		float currentProgress = PULSE_PROGRESS.getOrDefault(playerId, 0.0f);
-
-		if (!mc.isPaused()) {
-			currentProgress += PULSE_SPEED;
-			if (currentProgress >= 1.0f) currentProgress -= 1.0f;
-			PULSE_PROGRESS.put(playerId, currentProgress);
-		}
-
-		drawSinglePulseInstance(player, data, topLayer, poseStack, mc, projectionMatrix, partialTick, alphaMultiplier, currentProgress);
-
-		float progressPhase2 = (currentProgress + 0.5f) % 1.0f;
-		drawSinglePulseInstance(player, data, topLayer, poseStack, mc, projectionMatrix, partialTick, alphaMultiplier, progressPhase2);
+        int topId = layers.get(layers.size() - 1).layerId;
+        for (AuraLayer layer : layers) {
+            if (layer.layerId != topId) continue;
+            drawSinglePulseInstance(player, data, layer, poseStack, mc, projectionMatrix, partialTick, alphaMultiplier, currentProgress);
+            drawSinglePulseInstance(player, data, layer, poseStack, mc, projectionMatrix, partialTick, alphaMultiplier, (currentProgress + 0.5f) % 1.0f);
+        }
 	}
 
 	private static void drawSinglePulseInstance(Player player, CachedAuraData data, AuraLayer topLayer, PoseStack poseStack, Minecraft mc, Matrix4f projectionMatrix, float partialTick, float alphaMultiplier, float progress) {
@@ -1574,7 +1690,7 @@ public class AuraRenderer {
 			poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
 		}
 
-		float layerScaleBoost = 1.0f + (topLayer.layerId * 0.15f);
+		float layerScaleBoost = topLayer.boost();
 		float scaleMultiplier = 0.5f;
 		float sX = data.auraScaleX * expansion * scaleMultiplier * layerScaleBoost;
 		float sZ = data.auraScaleZ * expansion * scaleMultiplier * layerScaleBoost;
@@ -1592,11 +1708,11 @@ public class AuraRenderer {
 		shader.safeGetUniform("alp1").set(alphaCurve * 0.6f * alphaMultiplier * topLayer.alpha);
 
 		boolean localThirdPerson = player == mc.player && !mc.options.getCameraType().isFirstPerson();
-		RenderType pulseRender = auraType(crossTex, localThirdPerson);
+		RenderType pulseRender = auraType(crossTex);
 		customSetup(pulseRender, crossTex, shader);
 
 		VertexBuffer mesh = AuraMeshFactory.getGroundQuad();
-		applyAndDraw(mesh, poseStack, projectionMatrix, shader, crossTex, topLayer.color, alphaCurve * 0.6f * alphaMultiplier * topLayer.alpha, animSpeed, true, localThirdPerson);
+		applyAndDraw(mesh, poseStack, projectionMatrix, shader, crossTex, topLayer.color, alphaCurve * 0.6f * alphaMultiplier * topLayer.alpha, animSpeed, true);
 
 		customClear(pulseRender);
 		VertexBuffer.unbind();
@@ -1638,13 +1754,13 @@ public class AuraRenderer {
 		return cachedLightningMesh;
 	}
 
-	private static void renderSparksImpl(Player player, PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, boolean isFirstPersonLocal) {
+	private static void renderSparksImpl(Player player, Matrix4f basePose, PoseStack poseStack, Matrix4f projectionMatrix, float partialTick, boolean isFirstPersonLocal) {
 		var stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
 		if (stats == null) return;
 
 		if (!AuraFxState.hasLightning(stats)) return;
 
-		boolean isAuraActive = stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura();
+		boolean isAuraActive = com.dragonminez.api.forms.FormVisuals.flag(stats,"aura",stats.getStatus().isAuraActive() || stats.getStatus().isPermanentAura() || stats.getStatus().isForcedAura());
 		float[] colorRgb = ColorUtils.hexToRgb(AuraFxState.lightningColor(stats));
 		float alpha = isFirstPersonLocal ? LIGHTNING_FIRST_PERSON_ALPHA : 1.0f;
 
@@ -1654,100 +1770,9 @@ public class AuraRenderer {
 			return;
 		}
 
-		ShaderInstance shader = DMZShaders.lightningShader;
-		if (shader == null) return;
-
-		float speedMod = isAuraActive ? 1.0f : 0.20f;
-		int maxBranches = isAuraActive ? 5 : 3;
-		float maxScale = isAuraActive ? 0.5f : 0.25f;
-
-		float time = (player.tickCount + partialTick) / 20.0f;
-
-		shader.safeGetUniform("projectionMatrix").set(projectionMatrix);
-		shader.safeGetUniform("time").set(time);
-		shader.safeGetUniform("speedModifier").set(speedMod);
-
-		boolean isLocalPlayer = player == Minecraft.getInstance().player;
-		boolean isFirstPerson = isLocalPlayer && Minecraft.getInstance().options.getCameraType().isFirstPerson();
-		float cameraAlpha = (isLocalPlayer && isFirstPerson) ? 0.25f : 1.0f;
-
-		shader.safeGetUniform("color1").set(
-				Mth.lerp(0.8f, colorRgb[0], 1.0f),
-				Mth.lerp(0.8f, colorRgb[1], 1.0f),
-				Mth.lerp(0.8f, colorRgb[2], 1.0f)
-		);
-		shader.safeGetUniform("color2").set(colorRgb[0], colorRgb[1], colorRgb[2]);
-		shader.safeGetUniform("alp1").set(cameraAlpha);
-		shader.safeGetUniform("alp2").set(0.1f * cameraAlpha);
-		shader.safeGetUniform("power").set(3.0f);
-		shader.safeGetUniform("divis").set(1.0f);
-
-		ResourceLocation lightningTex = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/entity/races/null.png");
-		RenderType renderType = lightningType(lightningTex);
-		customSetup(renderType, lightningTex, shader);
-
-		shader.apply();
-		VertexBuffer mesh = getLightningMesh();
-		mesh.bind();
-
-		poseStack.pushPose();
-		if (isFirstPersonLocal) {
-			// First-person effects are view-space, matching the aura path.
-			poseStack.last().pose().identity();
-			poseStack.last().normal().identity();
-			poseStack.translate(0.0, -0.65, -0.8);
-		} else {
-			// The Geo render-layer pose was captured during entity rendering and contains
-			// a frame-specific camera/player transform. Reusing it in the deferred final
-			// pass makes sparks lag or orbit the player, especially with third-person
-			// camera mods and Sable sublevels. Rebuild from the current interpolated world
-			// position on the same model-view base used by auras.
-			Minecraft mc = Minecraft.getInstance();
-			Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
-			Vec3 playerPos = new Vec3(
-					Mth.lerp(partialTick, player.xo, player.getX()),
-					Mth.lerp(partialTick, player.yo, player.getY()),
-					Mth.lerp(partialTick, player.zo, player.getZ()));
-			playerPos = SableCompat.projectToWorld(player.level(), playerPos);
-			poseStack.translate(playerPos.x - cameraPos.x, playerPos.y - cameraPos.y, playerPos.z - cameraPos.z);
-		}
-
-		long tickInterval = isAuraActive ? 2L : 20L;
-		long timeHash = player.level().getGameTime() / tickInterval;
-		Random seededRand = new Random(player.getId() + timeHash);
-		float[] bScale = getBodyScale(stats);
-		float bbHeight = player.getBbHeight() * bScale[1];
-
-		for (int i = 0; i < maxBranches; i++) {
-			poseStack.pushPose();
-
-			float spread = isAuraActive ? 1.8f : 1.2f;
-			float randomY = seededRand.nextFloat() * bbHeight;
-
-			if (isFirstPersonLocal) {
-				randomY *= 0.4f;
-				poseStack.translate(0.0, -0.15f, 0.0f);
-			}
-
-			poseStack.translate((seededRand.nextFloat() - 0.5f) * spread, randomY, (seededRand.nextFloat() - 0.5f) * spread);
-			poseStack.mulPose(Axis.YP.rotationDegrees(seededRand.nextFloat() * 360));
-			poseStack.mulPose(Axis.ZP.rotationDegrees(90f + (seededRand.nextFloat() - 0.5f) * 40f));
-
-			float scale = 0.15f + seededRand.nextFloat() * maxScale;
-			poseStack.scale(scale, scale, scale);
-
-			shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-			shader.safeGetUniform("normalMatrix").set(poseStack.last().normal());
-			shader.apply();
-
-			mesh.drawWithShader(poseStack.last().pose(), projectionMatrix, shader);
-			poseStack.popPose();
-		}
-
-		poseStack.popPose();
-		VertexBuffer.unbind();
-		shader.clear();
-		customClear(renderType);
+		LightningBoltRenderer.draw(basePose, projectionMatrix, player.getId(), player.tickCount + partialTick,
+				LightningBoltRenderer.PLAYER_HEIGHT, LightningBoltRenderer.PLAYER_RADIUS, colorRgb, isAuraActive,
+				AuraFxState.lightningSpeedMultiplier(stats), alpha);
 	}
 
 	private static void renderFusionFlash(Player player, float time, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int r, int g, int b) {

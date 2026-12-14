@@ -1,7 +1,7 @@
 package com.dragonminez.server.world.structure.processor;
 
 import com.dragonminez.server.world.structure.fitted.TemplateShape;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -12,7 +12,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import javax.annotation.Nullable;
 
 public class ExteriorAirProcessor extends StructureProcessor {
-	public static final MapCodec<ExteriorAirProcessor> CODEC = MapCodec.unit(() -> new ExteriorAirProcessor(null));
+	public static final com.mojang.serialization.MapCodec<ExteriorAirProcessor> CODEC = com.mojang.serialization.MapCodec.unit(() -> new ExteriorAirProcessor(null));
 
 	@Nullable
 	private final TemplateShape shape;

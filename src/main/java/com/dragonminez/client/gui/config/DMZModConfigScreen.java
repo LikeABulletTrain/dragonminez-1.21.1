@@ -1,12 +1,12 @@
 package com.dragonminez.client.gui.config;
 
-import com.dragonminez.client.gui.UnblurredScreen;
 import com.dragonminez.client.util.ScrollbarState;
 import com.dragonminez.common.config.ConfigManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -18,7 +18,7 @@ import java.util.Locale;
 
 
 @OnlyIn(Dist.CLIENT)
-public class DMZModConfigScreen extends UnblurredScreen {
+public class DMZModConfigScreen extends Screen {
 
 	private static final int ROW_HEIGHT = 12;
 	private static final int LIST_TOP = 40;
@@ -116,7 +116,10 @@ public class DMZModConfigScreen extends UnblurredScreen {
 
 		scrollBar.renderBar(graphics, mouseX, mouseY);
 
-		super.render(graphics, mouseX, mouseY, partialTick);
+		// Screen.render also draws the background in 1.21.1; it would blur the list again.
+		for (Renderable renderable : this.renderables) {
+			renderable.render(graphics, mouseX, mouseY, partialTick);
+		}
 	}
 
 	@Override
@@ -150,9 +153,9 @@ public class DMZModConfigScreen extends UnblurredScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (scrollBar.scrollWheel(scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (scrollBar.scrollWheel(delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

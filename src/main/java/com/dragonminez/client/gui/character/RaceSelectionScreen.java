@@ -6,12 +6,12 @@ import com.dragonminez.client.gui.buttons.CustomTextureButton;
 import com.dragonminez.client.gui.buttons.TexturedTextButton;
 import com.dragonminez.client.gui.character.util.RacialSkillParts;
 import com.dragonminez.client.gui.character.util.ScaledScreen;
-import com.dragonminez.client.render.shader.UtilityMenuBlur;
 import com.dragonminez.client.gui.tutorial.TutorialButton;
 import com.dragonminez.client.gui.tutorial.TutorialManager;
 import com.dragonminez.client.gui.tutorial.TutorialRect;
 import com.dragonminez.client.gui.tutorial.TutorialStep;
 import com.dragonminez.client.util.ScrollbarState;
+import com.dragonminez.client.render.shader.UtilityMenuBlur;
 import com.dragonminez.client.util.TextUtil;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.RaceCharacterConfig;
@@ -27,7 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import com.dragonminez.client.render.EntityPreviewRenderContext;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 import net.minecraft.network.chat.Component;
@@ -380,7 +380,7 @@ public class RaceSelectionScreen extends ScaledScreen {
 		for (RacialSkillParts.Part part : RacialSkillParts.forRace(racialSkill)) {
 			paragraphs.add(Component.empty().withStyle(Style.EMPTY.withFont(DMZ_FONT))
 					.append(part.name().withStyle(ChatFormatting.GOLD))
-					.append(Component.literal(": "))
+					.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.raceselectionscreen.45822f54a0"))
 					.append(part.description()));
 		}
 
@@ -435,7 +435,7 @@ public class RaceSelectionScreen extends ScaledScreen {
 
 		graphics.pose().pushPose();
 		graphics.pose().translate(0.0D, 0.0D, 150.0D);
-		EntityPreviewRenderContext.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
+		InventoryScreen.renderEntityInInventory(graphics, x, y, adjustedScale, new org.joml.Vector3f(0.0F, 0.0F, 0.0F), pose, cameraOrientation, player);
 		graphics.pose().popPose();
 
 		player.yBodyRot = yBodyRotO;
@@ -605,10 +605,10 @@ public class RaceSelectionScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		if (transitionState == TransitionState.CLOSING) return true;
-		if (racialBar.mouseScrolled(toUiX(mouseX), toUiY(mouseY), scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		if (racialBar.mouseScrolled(toUiX(mouseX), toUiY(mouseY), delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

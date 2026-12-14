@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players.combat;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.config.CombatConfig;
 import com.dragonminez.common.config.ConfigManager;
@@ -26,7 +27,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 import java.util.Map;
 import java.util.UUID;
@@ -63,6 +64,7 @@ public class SpeedDodgeHandler {
 
 		StatsProvider.get(StatsCapability.INSTANCE, defender).ifPresent(data -> {
 			if (!data.getStatus().isHasCreatedCharacter()) return;
+            if (ReactionEvents.handles(data, source)) return;
 			if (data.getStatus().isStunned()) return;
 			if (defender.hasEffect(MainEffects.STUN)) return;
 			if (defender.isSpectator()) return;

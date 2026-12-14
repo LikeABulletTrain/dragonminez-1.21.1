@@ -56,8 +56,8 @@ public class JEIDragonMineZPlugin implements IModPlugin {
 		}
 
 		List<PatternRecipe> patternRecipes = new ArrayList<>();
-		for (net.minecraft.world.item.crafting.RecipeHolder<?> holder : recipeManager.getRecipes()) {
-			Recipe<?> recipe = holder.value();
+		for (var holder : recipeManager.getRecipes()) {
+            Recipe<?> recipe = holder.value();
 			if (recipe instanceof PatternRecipe patternRecipe) {
 				patternRecipes.add(patternRecipe);
 			}

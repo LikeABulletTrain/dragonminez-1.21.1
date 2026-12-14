@@ -11,6 +11,29 @@ class QuestBiomeTagMigrationTest {
     @TempDir Path directory;
 
     @Test
+    void repairsSchemaWrappedQuestsInsideTheValidatedMigrationTransaction() throws Exception {
+        var kind = com.dragonminez.common.config.schema.ContentSchema.Kind.QUEST;
+        var flat = JsonParser.parseString("""
+                {"defaultsVersion":"2.2.1","custom":{"keep":42},
+                 "objectives":[{"type":"BIOME","biome":"#neoforge:is_snowy"}]}
+                """).getAsJsonObject();
+        String original = com.dragonminez.common.config.schema.ContentSchema.encode(kind, flat).toString();
+        Path file = directory.resolve("wrapped.json");
+        Files.writeString(file, original);
+        com.dragonminez.common.config.schema.ContentMigration.begin();
+        var loaded = com.dragonminez.common.config.schema.ContentMigration.load(file, kind, json -> {});
+        assertEquals("#c:is_snowy", loaded.getAsJsonArray("objectives").get(0).getAsJsonObject().get("biome").getAsString());
+        assertEquals(original, Files.readString(file));
+        com.dragonminez.common.config.schema.ContentMigration.commitPending();
+        assertEquals(original, Files.readString(directory.resolve("oldBackup/wrapped.json.legacy.bak")));
+        var again = com.dragonminez.common.config.schema.ContentMigration.load(file, kind, json -> {});
+        assertEquals(loaded, again);
+        assertEquals(42, again.getAsJsonObject("custom").get("keep").getAsInt());
+        com.dragonminez.common.config.schema.ContentMigration.commitPending();
+        try (var backups = Files.list(directory.resolve("oldBackup"))) { assertEquals(1, backups.count()); }
+    }
+
+    @Test
     void repairsCurrentCustomQuestsAndNestedConditionsWithExactBackup() throws Exception {
         Path file = directory.resolve("custom.json");
         String original = """

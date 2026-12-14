@@ -1,5 +1,6 @@
 package com.dragonminez.common.events;
 
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import com.dragonminez.Env;
@@ -93,22 +94,22 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.*;
 import net.neoforged.neoforge.event.village.VillagerTradesEvent;
 import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.*;
 
@@ -116,6 +117,26 @@ import static com.dragonminez.common.diagnostics.JsonLoadReport.logConsoleReport
 
 @EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
 public class ForgeCommonEvents {
+    @SubscribeEvent
+    public static void onRegisterBrewing(net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent event) {
+
+			net.minecraft.world.item.ItemStack waterBottle = net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER);
+			net.minecraft.world.item.ItemStack curativePotion = com.dragonminez.common.init.MainPotions.createCurativeFlask();
+			event.getBuilder().addRecipe(new net.neoforged.neoforge.common.brewing.BrewingRecipe(
+					net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(true, waterBottle),
+					net.minecraft.world.item.crafting.Ingredient.of(com.dragonminez.common.init.MainItems.NAMEK_MOSS.get()),
+					curativePotion));
+
+			net.minecraft.world.item.ItemStack heartMedicine = new net.minecraft.world.item.ItemStack(com.dragonminez.common.init.MainItems.HEART_MEDICINE.get());
+			for (var regeneration : java.util.List.of(net.minecraft.world.item.alchemy.Potions.REGENERATION, net.minecraft.world.item.alchemy.Potions.LONG_REGENERATION, net.minecraft.world.item.alchemy.Potions.STRONG_REGENERATION)) {
+				event.getBuilder().addRecipe(new net.neoforged.neoforge.common.brewing.BrewingRecipe(
+						net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(true, net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, regeneration)),
+						net.minecraft.world.item.crafting.Ingredient.of(com.dragonminez.common.init.MainItems.SENZU_BEAN.get()),
+						heartMedicine));
+			}
+
+    }
+
 
 	@SubscribeEvent
 	public static void onVillagerTrades(VillagerTradesEvent event) {
@@ -199,16 +220,16 @@ public class ForgeCommonEvents {
 			if (!BetaWhitelist.isAllowed(username)) {
 				LogUtil.error(Env.SERVER, "User {} tried to join but is not in the beta whitelist.", username);
 				if (player instanceof ServerPlayer serverPlayer) {
-					serverPlayer.connection.disconnect(Component.literal("""
+					serverPlayer.connection.disconnect(com.dragonminez.api.lang.ConfigTranslations.text("""
 							§c[DragonMine Z]
-
+							
 							§7You are not allowed to play this Beta/Alpha version.
 							§fAre you a §cPatreon§f? Use the §cVerify here§f button to connect Discord and request access automatically.
-
+							
 							§7If you have been recently whitelisted, restart Minecraft to apply the changes!
 							§7Your Minecraft nickname is: §f""" + username + """
-
-
+							
+							
 							§eAn active internet connection is required to play, even in singleplayer, since your access is checked online.
 							§8We only check your Minecraft username. No other data is collected."""));
 				} else {
@@ -421,14 +442,14 @@ public class ForgeCommonEvents {
 	}
 
 	@SubscribeEvent
-	public static void onRangedCriticalHit(LivingDamageEvent.Pre event) {
+	public static void onRangedCriticalHit(LivingIncomingDamageEvent event) {
 		if (event.getSource().getDirectEntity() instanceof AbstractArrow && event.getSource().getEntity() instanceof Player player) {
 			if (player.level().isClientSide) return;
 
 			double chance = getCriticalChance(player);
 			boolean isCrit = ((Player_DMZ) player).rollAndGetCriticalStatus(chance);
 
-			if (isCrit) event.setNewDamage((float) (event.getNewDamage() * getCriticalDamage(player)));
+			if (isCrit) event.setAmount((float) (event.getAmount() * getCriticalDamage(player)));
 		}
 	}
 
@@ -437,8 +458,8 @@ public class ForgeCommonEvents {
 		if (event.getSound() == SoundEvents.PLAYER_ATTACK_CRIT) event.setCanceled(true);
 	}
 
-	private static final UUID WEAPON_CRIT_CHANCE_UUID = UUID.fromString("c37e2055-7783-4559-b18a-1b3e6f5a0410");
-	private static final UUID WEAPON_CRIT_DAMAGE_UUID = UUID.fromString("496f2714-a61f-41e2-aed5-265e7fa0e0fa");
+	private static final net.minecraft.resources.ResourceLocation WEAPON_CRIT_CHANCE_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/c37e2055-7783-4559-b18a-1b3e6f5a0410");
+	private static final net.minecraft.resources.ResourceLocation WEAPON_CRIT_DAMAGE_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/496f2714-a61f-41e2-aed5-265e7fa0e0fa");
 
 	@SubscribeEvent
 	public static void attachDynamicWeaponAttributes(ItemAttributeModifierEvent event) {
@@ -474,13 +495,13 @@ public class ForgeCommonEvents {
 	@SubscribeEvent
 	public static void onPlayerNameFormat(PlayerEvent.NameFormat event) {
 		String fusionName = fusionDisplayName(event.getEntity());
-		if (fusionName != null) event.setDisplayname(Component.literal(fusionName));
+		if (fusionName != null) event.setDisplayname(com.dragonminez.api.lang.ConfigTranslations.text(fusionName));
 	}
 
 	@SubscribeEvent
 	public static void onPlayerTabListNameFormat(PlayerEvent.TabListNameFormat event) {
 		String fusionName = fusionDisplayName(event.getEntity());
-		if (fusionName != null) event.setDisplayName(Component.literal(fusionName));
+		if (fusionName != null) event.setDisplayName(com.dragonminez.api.lang.ConfigTranslations.text(fusionName));
 	}
 
 	@SubscribeEvent
@@ -491,6 +512,8 @@ public class ForgeCommonEvents {
 	@SubscribeEvent
 	public static void onServerAboutToStart(net.neoforged.neoforge.event.server.ServerAboutToStartEvent event) {
 		if (!event.getServer().isDedicatedServer()) ConfigManager.reload();
+        try {com.dragonminez.server.world.gen.WorldgenBridge.install(event.getServer().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.NOISE_SETTINGS),ConfigManager.getServerConfig().getWorldGen().sources());}
+        catch(RuntimeException ex){com.dragonminez.server.world.gen.WorldgenBridge.clear();LogUtil.error(Env.SERVER,"Invalid noise source bindings: {}. Native samplers retained; configuration left untouched.",ex.getMessage());}
 		com.dragonminez.server.world.worldboss.WorldBossManager.detectWipedDimensions(event.getServer());
 		if (ConfigManager.getServerConfig().getWorldGen().getOtherworldActive()) {
 			OtherworldRegionLoader.loadPreGeneratedRegions(event.getServer());
@@ -613,6 +636,7 @@ public class ForgeCommonEvents {
 
 	@SubscribeEvent
 	public static void onServerStopping(ServerStoppingEvent event) {
+        com.dragonminez.server.world.gen.WorldgenBridge.clear();
 		StorageManager.shutdown();
 		com.dragonminez.server.world.structure.placement.StructureSpawnPlanner.reset();
 		com.dragonminez.server.world.tournament.Tournament.Manager.reset();
@@ -701,9 +725,6 @@ public class ForgeCommonEvents {
 			event.setCanceled(true);
 			return;
 		}
-		if (victim.hasEffect(MainEffects.MEDI_SHELL)) {
-			event.setAmount(event.getAmount() * MEDI_SHELL_DAMAGE_TAKEN);
-		}
 		if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
 		if (!(victim instanceof Player) && !(victim instanceof DBSagasEntity)) return;
 
@@ -722,8 +743,14 @@ public class ForgeCommonEvents {
 	}
 
 	@SubscribeEvent
-	public static void onLivingDamage(LivingDamageEvent.Post event) {
-		// Post is not cancellable in 1.21; protection handled in LivingIncomingDamageEvent above.
+	public static void onLivingDamage(LivingDamageEvent.Pre event) {
+		if (isCharacterCreationProtected(event.getEntity())) {
+			event.setNewDamage(0.0F);
+			return;
+		}
+		if (event.getEntity().hasEffect(MainEffects.MEDI_SHELL)) {
+			event.setNewDamage(event.getNewDamage() * MEDI_SHELL_DAMAGE_TAKEN);
+		}
 	}
 
 	private static boolean isCharacterCreationProtected(LivingEntity entity) {

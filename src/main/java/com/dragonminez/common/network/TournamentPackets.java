@@ -1,16 +1,18 @@
 package com.dragonminez.common.network;
 
+import lombok.*;
 import com.dragonminez.client.gui.tournament.TournamentBracketScreen;
 import com.dragonminez.client.gui.tournament.TournamentOverlay;
 import com.dragonminez.server.world.tournament.Tournament;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
 import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,32 +21,23 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class TournamentPackets {
-	private TournamentPackets() {
-	}
 
+	private TournamentPackets() {}
 
+	@Getter
 	public static class OpenBracketS2C {
 
-		public enum Phase {
-			NONE, RULES, INTERMISSION, PREVIEW, BOUT;
-		}
+		public enum Phase { NONE, RULES, INTERMISSION, PREVIEW, BOUT }
 
+		public enum MemberState { PENDING, ACCEPTED, DECLINED, OUT, ALIVE }
 
-		public enum MemberState {
-			PENDING, ACCEPTED, DECLINED, OUT, ALIVE;
-		}
+		public record Member(String name, MemberState state, boolean leader, boolean active, boolean ready) {}
 
+		public record FighterStats(int health, int melee, int ki) {}
 
-		public record Member(String name, MemberState state, boolean leader, boolean active, boolean ready) {
-		}
-
-
-		public record FighterStats(int health, int melee, int ki) {
-		}
-
-
-		public record Rules(int seedCount, int matchTimeoutSeconds, int reentryCooldownSeconds, int returnSeconds, int rulesAcceptSeconds, int nextRoundSeconds, int rewardTrainingPoints, int rewardAlignment, int exclusionRadius, int forfeitDistance) {
-		}
+		public record Rules(int seedCount, int matchTimeoutSeconds, int reentryCooldownSeconds, int returnSeconds,
+							int rulesAcceptSeconds, int nextRoundSeconds, int rewardTrainingPoints, int rewardAlignment,
+							int exclusionRadius, int forfeitDistance) {}
 
 		private final String tournamentId;
 		private final String displayName;
@@ -77,7 +70,14 @@ public final class TournamentPackets {
 		private final boolean myReady;
 		private final Rules rules;
 
-		public OpenBracketS2C(String tournamentId, String displayName, int difficultyStars, boolean gauntlet, boolean lethal, Phase phase, int phaseSeconds, boolean revealed, List<String> seeds, List<List<String>> winners, String semifinalist, String finalist, String champion, int round, boolean eliminated, boolean completed, boolean signUp, boolean lockedByOther, boolean partyLeader, int cooldownSeconds, int npcEntityId, boolean push, Map<String, FighterStats> stats, List<Member> members, Map<String, String> slotNames, String activeSlot, String rivalSlot, MemberState myState, boolean myReady, Rules rules) {
+		public OpenBracketS2C(String tournamentId, String displayName, int difficultyStars, boolean gauntlet, boolean lethal,
+							  Phase phase, int phaseSeconds, boolean revealed,
+							  List<String> seeds, List<List<String>> winners, String semifinalist, String finalist,
+							  String champion, int round, boolean eliminated, boolean completed,
+							  boolean signUp, boolean lockedByOther, boolean partyLeader, int cooldownSeconds,
+							  int npcEntityId, boolean push, Map<String, FighterStats> stats, List<Member> members,
+							  Map<String, String> slotNames, String activeSlot, String rivalSlot, MemberState myState,
+							  boolean myReady, Rules rules) {
 			this.tournamentId = tournamentId == null ? "" : tournamentId;
 			this.displayName = displayName == null ? "" : displayName;
 			this.difficultyStars = difficultyStars;
@@ -206,16 +206,19 @@ public final class TournamentPackets {
 			int cooldown = buf.readVarInt();
 			int npcId = buf.readInt();
 			boolean push = buf.readBoolean();
+
 			int statCount = buf.readVarInt();
 			Map<String, FighterStats> stats = new HashMap<>(statCount);
 			for (int i = 0; i < statCount; i++) {
 				stats.put(buf.readUtf(), new FighterStats(buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 			}
+
 			int memberCount = buf.readVarInt();
 			List<Member> members = new ArrayList<>(memberCount);
 			for (int i = 0; i < memberCount; i++) {
 				members.add(new Member(buf.readUtf(), buf.readEnum(MemberState.class), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
 			}
+
 			int nameCount = buf.readVarInt();
 			Map<String, String> slotNames = new HashMap<>(nameCount);
 			for (int i = 0; i < nameCount; i++) slotNames.put(buf.readUtf(), buf.readUtf());
@@ -223,142 +226,25 @@ public final class TournamentPackets {
 			String rivalSlot = buf.readUtf();
 			MemberState myState = buf.readEnum(MemberState.class);
 			boolean myReady = buf.readBoolean();
-			Rules rules = new Rules(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt());
-			return new OpenBracketS2C(tournamentId, displayName, stars, gauntlet, lethal, phase, phaseSeconds, revealed, seeds, winners, semifinalist, finalist, champion, round, eliminated, completed, signUp, lockedByOther, partyLeader, cooldown, npcId, push, stats, members, slotNames, activeSlot, rivalSlot, myState, myReady, rules);
+			Rules rules = new Rules(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+					buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt());
+
+			return new OpenBracketS2C(tournamentId, displayName, stars, gauntlet, lethal, phase, phaseSeconds, revealed,
+					seeds, winners, semifinalist, finalist, champion, round, eliminated, completed, signUp, lockedByOther,
+					partyLeader, cooldown, npcId, push, stats, members, slotNames, activeSlot, rivalSlot, myState, myReady, rules);
 		}
 
 		public static void handle(OpenBracketS2C msg, Supplier<NetworkEvent.Context> ctx) {
-			ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TournamentBracketScreen.open(msg)));
+			ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+					() -> () -> TournamentBracketScreen.open(msg)));
 			ctx.get().setPacketHandled(true);
-		}
-
-		public String getTournamentId() {
-			return this.tournamentId;
-		}
-
-		public String getDisplayName() {
-			return this.displayName;
-		}
-
-		public int getDifficultyStars() {
-			return this.difficultyStars;
-		}
-
-		public boolean isGauntlet() {
-			return this.gauntlet;
-		}
-
-		public boolean isLethal() {
-			return this.lethal;
-		}
-
-		public Phase getPhase() {
-			return this.phase;
-		}
-
-		public int getPhaseSeconds() {
-			return this.phaseSeconds;
-		}
-
-		public boolean isRevealed() {
-			return this.revealed;
-		}
-
-		public List<String> getSeeds() {
-			return this.seeds;
-		}
-
-		public List<List<String>> getWinners() {
-			return this.winners;
-		}
-
-		public String getSemifinalist() {
-			return this.semifinalist;
-		}
-
-		public String getFinalist() {
-			return this.finalist;
-		}
-
-		public String getChampion() {
-			return this.champion;
-		}
-
-		public int getRound() {
-			return this.round;
-		}
-
-		public boolean isEliminated() {
-			return this.eliminated;
-		}
-
-		public boolean isCompleted() {
-			return this.completed;
-		}
-
-		public boolean isSignUp() {
-			return this.signUp;
-		}
-
-		public boolean isLockedByOther() {
-			return this.lockedByOther;
-		}
-
-		public boolean isPartyLeader() {
-			return this.partyLeader;
-		}
-
-		public int getCooldownSeconds() {
-			return this.cooldownSeconds;
-		}
-
-		public int getNpcEntityId() {
-			return this.npcEntityId;
-		}
-
-		public boolean isPush() {
-			return this.push;
-		}
-
-		public Map<String, FighterStats> getStats() {
-			return this.stats;
-		}
-
-		public List<Member> getMembers() {
-			return this.members;
-		}
-
-		public Map<String, String> getSlotNames() {
-			return this.slotNames;
-		}
-
-		public String getActiveSlot() {
-			return this.activeSlot;
-		}
-
-		public String getRivalSlot() {
-			return this.rivalSlot;
-		}
-
-		public MemberState getMyState() {
-			return this.myState;
-		}
-
-		public boolean isMyReady() {
-			return this.myReady;
-		}
-
-		public Rules getRules() {
-			return this.rules;
 		}
 	}
 
-
+	@Getter
 	public static class PhaseS2C {
 
-		public enum Phase {
-			NEXT_ROUND, PREVIEW, COUNTDOWN, CLEAR;
-		}
+		public enum Phase { NEXT_ROUND, PREVIEW, COUNTDOWN, CLEAR }
 
 		private final Phase phase;
 		private final int seconds;
@@ -378,43 +264,26 @@ public final class TournamentPackets {
 			buf.writeEnum(msg.phase);
 			buf.writeVarInt(msg.seconds);
 			buf.writeBoolean(msg.fighter);
-			buf.writeJsonWithCodec(ComponentSerialization.CODEC, msg.left);
-			buf.writeJsonWithCodec(ComponentSerialization.CODEC, msg.right);
+			buf.writeJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC, msg.left);
+			buf.writeJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC, msg.right);
 		}
 
 		public static PhaseS2C decode(FriendlyByteBuf buf) {
-			return new PhaseS2C(buf.readEnum(Phase.class), buf.readVarInt(), buf.readBoolean(), buf.readJsonWithCodec(ComponentSerialization.CODEC), buf.readJsonWithCodec(ComponentSerialization.CODEC));
+			return new PhaseS2C(buf.readEnum(Phase.class), buf.readVarInt(), buf.readBoolean(),
+					buf.readJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC), buf.readJsonWithCodec(net.minecraft.network.chat.ComponentSerialization.CODEC));
 		}
 
 		public static void handle(PhaseS2C msg, Supplier<NetworkEvent.Context> ctx) {
-			ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TournamentOverlay.onPhase(msg)));
+			ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+					() -> () -> TournamentOverlay.onPhase(msg)));
 			ctx.get().setPacketHandled(true);
-		}
-
-		public Phase getPhase() {
-			return this.phase;
-		}
-
-		public int getSeconds() {
-			return this.seconds;
-		}
-
-		public boolean isFighter() {
-			return this.fighter;
-		}
-
-		public Component getLeft() {
-			return this.left;
-		}
-
-		public Component getRight() {
-			return this.right;
 		}
 	}
 
-
 	public static class RivalS2C {
+
 		private static volatile UUID clientRival;
+
 		@Nullable
 		private final UUID rival;
 
@@ -445,11 +314,14 @@ public final class TournamentPackets {
 		}
 	}
 
-
 	public static class ActionC2S {
 
 		public enum Action {
-			OPEN_BRACKET, SIGN_UP, ACCEPT_RULES, DECLINE_RULES, READY;
+			OPEN_BRACKET,
+			SIGN_UP,
+			ACCEPT_RULES,
+			DECLINE_RULES,
+			READY
 		}
 
 		private final Action action;

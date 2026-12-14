@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players.combat;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.common.combat.util.MultipartTargeting;
@@ -39,16 +40,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.HashSet;
@@ -682,8 +686,11 @@ public class EvasionAttackHandler {
 			}
 
 			if ("rage_scream".equals(active.techniqueId)) {
+                boolean oozaru = StatsProvider.get(StatsCapability.INSTANCE, caster)
+                        .map(stats -> stats.getCharacter().isOozaruCached()).orElse(false);
+                if (!oozaru) active.ticksRemaining = 0;
 				active.ticksSincePulse++;
-				if (active.ticksSincePulse >= RAGE_SCREAM_PULSE_INTERVAL_TICKS) {
+				if (oozaru && active.ticksSincePulse >= RAGE_SCREAM_PULSE_INTERVAL_TICKS) {
 					active.ticksSincePulse = 0;
 					StatsProvider.get(StatsCapability.INSTANCE, caster).ifPresent(stats -> {
 						TechniqueData unlocked = stats.getTechniques().getUnlockedTechniques().get("rage_scream");
@@ -708,7 +715,7 @@ public class EvasionAttackHandler {
 		}
 	}
 
-	@SubscribeEvent(receiveCanceled = true)
+	@SubscribeEvent
 	public static void onLivingAttack(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide()) return;
 		if (event.getSource().getEntity() == null) return;

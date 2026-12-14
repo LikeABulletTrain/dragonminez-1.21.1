@@ -57,7 +57,7 @@ public class DMZPlayerItemInHandLayer<T extends AbstractClientPlayer & GeoAnimat
 
 		renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
 
-		if (renderType != null) bufferSource.getBuffer(renderType);
+		bufferSource.getBuffer(renderType);
 		poseStack.popPose();
 	}
 

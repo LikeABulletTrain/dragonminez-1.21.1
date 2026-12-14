@@ -1,16 +1,22 @@
 package com.dragonminez.common.datagen.builder;
 
+import com.dragonminez.common.init.MainRecipes;
 import com.dragonminez.server.recipes.PatternRecipe;
-import net.minecraft.core.NonNullList;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public class PatternRecipeBuilder {
 	private final Item result;
@@ -60,19 +66,11 @@ public class PatternRecipeBuilder {
 		return this;
 	}
 
-	public void save(RecipeOutput output, ResourceLocation id) {
+	public void save(RecipeOutput consumer, ResourceLocation id) {
 		validate(id);
-		int width = rows.getFirst().length();
-		int height = rows.size();
-		NonNullList<Ingredient> ingredients = NonNullList.withSize(width * height, Ingredient.EMPTY);
-		for (int row = 0; row < height; row++) {
-			for (int column = 0; column < width; column++) {
-				char symbol = rows.get(row).charAt(column);
-				if (symbol != ' ') ingredients.set(row * width + column, key.get(symbol));
-			}
-		}
-		PatternRecipe recipe = new PatternRecipe(group, width, height, ingredients, new ItemStack(result, count), true);
-		output.accept(id, recipe, null);
+		Map<String, Ingredient> ingredients = new LinkedHashMap<>();
+        key.forEach((symbol, ingredient) -> ingredients.put(symbol.toString(), ingredient));
+        consumer.accept(id, PatternRecipe.create(group, rows, ingredients, new net.minecraft.world.item.ItemStack(result, count), true), null);
 	}
 
 	private void validate(ResourceLocation id) {

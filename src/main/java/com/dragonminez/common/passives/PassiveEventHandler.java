@@ -1,5 +1,6 @@
 package com.dragonminez.common.passives;
 
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import com.dragonminez.Reference;
 import com.dragonminez.common.combat.SilentDamage;
 import com.dragonminez.common.events.DMZEvent;
@@ -109,11 +110,11 @@ public class PassiveEventHandler {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onLivingHurt(LivingDamageEvent.Pre event) {
+	public static void onLivingHurt(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide) return;
 
 		if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-			applyPaladinLifesteal(attacker, event.getEntity(), event.getNewDamage());
+			applyPaladinLifesteal(attacker, event.getEntity(), event.getAmount());
 		}
 
 		if (event.getEntity() instanceof ServerPlayer victim) {
@@ -133,9 +134,9 @@ public class PassiveEventHandler {
 		if (pct > 0.0) paladin.heal((float) (damageDealt * pct));
 	}
 
-	private static void applyPaladinRedirect(ServerPlayer victim, LivingDamageEvent.Pre event) {
+	private static void applyPaladinRedirect(ServerPlayer victim, LivingIncomingDamageEvent event) {
 		boolean hasRaw = victim.getPersistentData().contains("dmz_raw_damage");
-		double raw = hasRaw ? victim.getPersistentData().getDouble("dmz_raw_damage") : event.getNewDamage();
+		double raw = hasRaw ? victim.getPersistentData().getDouble("dmz_raw_damage") : event.getAmount();
 
 		if (raw < victim.getMaxHealth() * 0.01f) return;
 
@@ -163,7 +164,7 @@ public class PassiveEventHandler {
 		}
 
 		if (hasRaw) victim.getPersistentData().putDouble("dmz_raw_damage", Math.max(0.0, raw - redirect));
-		else event.setNewDamage((float) Math.max(0.0, raw - redirect));
+		else event.setAmount((float) Math.max(0.0, raw - redirect));
 
 		SilentDamage.apply(paladin, taken);
 	}

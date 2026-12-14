@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players.combat;
 
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import com.dragonminez.Reference;
 import com.dragonminez.common.init.MainDamageTypes;
 import com.dragonminez.common.stats.character.EntityStatDebuffs;
@@ -19,10 +20,10 @@ import net.neoforged.fml.common.Mod;
 public class EntityStatDebuffHandler {
 
 	@SubscribeEvent(priority = EventPriority.NORMAL)
-	public static void onLivingHurt(LivingDamageEvent.Pre event) {
+	public static void onLivingHurt(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide) return;
 
-		float amount = event.getNewDamage();
+		float amount = event.getAmount();
 		DamageSource source = event.getSource();
 		boolean isKi = MainDamageTypes.isKiblastDamage(source);
 
@@ -39,7 +40,7 @@ public class EntityStatDebuffHandler {
 			if (defMult < 1.0) amount *= (float) (2.0 - defMult);
 		}
 
-		if (amount != event.getNewDamage()) event.setNewDamage(Math.max(0.0f, amount));
+		if (amount != event.getAmount()) event.setAmount(Math.max(0.0f, amount));
 	}
 
 	@SubscribeEvent(priority = EventPriority.NORMAL)

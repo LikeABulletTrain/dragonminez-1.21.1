@@ -9,11 +9,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.*;
+import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 public class DMZBlockStateProvider extends BlockStateProvider {
@@ -66,7 +68,7 @@ public class DMZBlockStateProvider extends BlockStateProvider {
 		saplingBlock(MainBlocks.NAMEK_AJISSA_SAPLING);
 		saplingBlock(MainBlocks.NAMEK_SACRED_SAPLING);
 
-		for (DeferredHolder<Block, ? extends Block> crop : MainBlocks.STAT_CROPS) {
+		for (DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block> crop : MainBlocks.STAT_CROPS) {
 			cropBlock(crop);
 		}
 
@@ -208,13 +210,8 @@ public class DMZBlockStateProvider extends BlockStateProvider {
 		simpleBlockWithItem(blockDeferredHolder.get(), models().singleTexture(BuiltInRegistries.BLOCK.getKey(blockDeferredHolder.get()).getPath(),
 				ResourceLocation.parse("minecraft:block/leaves"), "all", blockTexture(blockDeferredHolder.get())).renderType("cutout"));
 	}
-	private void saplingBlock(DeferredHolder<Block, ? extends Block> blockDeferredHolder) {
-		simpleBlock(blockDeferredHolder.get(),
-				models().cross(BuiltInRegistries.BLOCK.getKey(blockDeferredHolder.get()).getPath(), blockTexture(blockDeferredHolder.get())).renderType("cutout"));
-	}
-
-	private void rootBlock(DeferredHolder<Block, ? extends Block> blockDeferredHolder) {
-		String path = BuiltInRegistries.BLOCK.getKey(blockDeferredHolder.get()).getPath();
+	private void rootBlock(DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block> blockRegistryObject) {
+		String path = BuiltInRegistries.BLOCK.getKey(blockRegistryObject.get()).getPath();
 		ResourceLocation side = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/" + path);
 		ResourceLocation end = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/" + path + "_top");
 		ModelFile model = models().withExistingParent(path, ResourceLocation.parse("minecraft:block/block"))
@@ -229,15 +226,15 @@ public class DMZBlockStateProvider extends BlockStateProvider {
 				.face(Direction.UP).uvs(4, 4, 12, 12).texture("#end").cullface(Direction.UP).end()
 				.face(Direction.DOWN).uvs(4, 4, 12, 12).texture("#end").cullface(Direction.DOWN).end()
 				.end();
-		simpleBlockWithItem(blockDeferredHolder.get(), model);
+		simpleBlockWithItem(blockRegistryObject.get(), model);
 	}
 
-	private void fruitBlock(DeferredHolder<Block, ? extends Block> blockDeferredHolder) {
-		String path = BuiltInRegistries.BLOCK.getKey(blockDeferredHolder.get()).getPath();
+	private void fruitBlock(DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block> blockRegistryObject) {
+		String path = BuiltInRegistries.BLOCK.getKey(blockRegistryObject.get()).getPath();
 		ResourceLocation skin = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/" + path);
 		ResourceLocation top = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/" + path + "_top");
 		ResourceLocation stem = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/might_tree_root");
-		var model = models().withExistingParent(path, ResourceLocation.parse("minecraft:block/block"))
+		BlockModelBuilder model = models().withExistingParent(path, ResourceLocation.parse("minecraft:block/block"))
 				.texture("particle", skin)
 				.texture("skin", skin)
 				.texture("top", top)
@@ -252,12 +249,17 @@ public class DMZBlockStateProvider extends BlockStateProvider {
 		model.element().from(7, 14, 7).to(9, 16, 9)
 				.allFaces((direction, face) -> face.texture("#stem"))
 				.end();
-		simpleBlock(blockDeferredHolder.get(), model);
+		simpleBlock(blockRegistryObject.get(), model);
+	}
+
+	private void saplingBlock(DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block> blockRegistryObject) {
+		simpleBlock(blockRegistryObject.get(),
+				models().cross(BuiltInRegistries.BLOCK.getKey(blockRegistryObject.get()).getPath(), blockTexture(blockRegistryObject.get())).renderType("cutout"));
 	}
 
 	private static final int CROP_STAGES = 3;
 
-	private void cropBlock(DeferredHolder<Block, ? extends Block> cropRegistryObject) {
+	private void cropBlock(DeferredHolder<net.minecraft.world.level.block.Block, ? extends Block> cropRegistryObject) {
 		CropBlock crop = (CropBlock) cropRegistryObject.get();
 		String path = BuiltInRegistries.BLOCK.getKey(crop).getPath();
 		getVariantBuilder(crop).forAllStates(state -> {

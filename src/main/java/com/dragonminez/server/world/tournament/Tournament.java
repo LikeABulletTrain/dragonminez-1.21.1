@@ -22,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.nbt.CompoundTag;
@@ -54,6 +53,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -136,10 +136,10 @@ public final class Tournament {
 			ResourceLocation tagId = ResourceLocation.tryParse(entityId.substring(1));
 			if (tagId == null) return "";
 			List<String> members = new ArrayList<>();
-			var membersByTag = BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, tagId));
-			if (membersByTag.isEmpty()) return "";
-			membersByTag.get().forEach(holder -> {
-				EntityType<?> type = holder.value();
+			var tags = BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, tagId));
+            if (tags.isEmpty()) return "";
+            tags.get().forEach(holder -> {
+                var type = holder.value();
 				if (type.is(MainTags.EntityTypes.NON_FIGHTERS)) return;
 				ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
 				if (key != null) members.add(key.toString());
@@ -640,7 +640,7 @@ public final class Tournament {
 
 		public static Progress get(ServerLevel level) {
 			ServerLevel target = level.getServer().overworld();
-			return target.getDataStorage().computeIfAbsent(new Factory<>(Progress::new, (tag, provider) -> Progress.load(tag)), NAME);
+			return target.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(Progress::new, (tag, registries) -> Progress.load(tag)), NAME);
 		}
 
 		@Nullable
@@ -742,7 +742,7 @@ public final class Tournament {
 		}
 
 		@Override
-		public @NotNull CompoundTag save(@NotNull CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
+		public @NotNull CompoundTag save(@NotNull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 			ListTag runList = new ListTag();
 			for (Run run : runs.values()) {
 				if (run.isFinished()) continue;
@@ -2283,7 +2283,7 @@ public final class Tournament {
 		private static Component nameOf(ServerLevel level, Run run, @Nullable UUID id) {
 			if (id == null) return Component.empty();
 			ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-			return player != null ? player.getName().copy() : Component.literal("???");
+			return player != null ? player.getName().copy() : net.minecraft.network.chat.Component.translatable("text.dragonminez.tournament.a03b221c6c");
 		}
 
 		private static Component opponentName(Run run) {
@@ -2299,7 +2299,7 @@ public final class Tournament {
 
 			ResourceLocation location = ResourceLocation.tryParse(slot);
 			EntityType<?> type = location != null ? BuiltInRegistries.ENTITY_TYPE.get(location) : null;
-			return type != null ? type.getDescription().copy() : Component.literal(slot);
+			return type != null ? type.getDescription().copy() : com.dragonminez.api.lang.ConfigTranslations.text(slot);
 		}
 
 		private static void sendBracket(ServerPlayer player, String tournamentId, int npcEntityId, boolean push) {

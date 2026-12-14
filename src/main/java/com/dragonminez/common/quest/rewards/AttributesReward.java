@@ -1,16 +1,20 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.client.util.NumberFormattingUtil;
 import com.dragonminez.common.quest.QuestReward;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
+import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
 public class AttributesReward extends QuestReward {
 	private final int amount;
 
@@ -56,15 +60,13 @@ public class AttributesReward extends QuestReward {
 		if (data == null || attributes <= 0) return lines;
 		int points = data.attributeRewardPointShare(attributes);
 		int tpAttributes = attributes - points;
-		lines.add(Component.translatable("gui.dragonminez.quests.rewards.attributes.breakdown", points, tpAttributes).withStyle(ChatFormatting.GRAY));
+		lines.add(Component.translatable("gui.dragonminez.quests.rewards.attributes.breakdown", points, tpAttributes)
+				.withStyle(ChatFormatting.GRAY));
 		if (tpAttributes > 0) {
 			double tp = data.estimateAttributeRewardTp(attributes);
-			lines.add(Component.translatable("gui.dragonminez.quests.rewards.attributes.tp_now", NumberFormattingUtil.formatFullTps(Math.round(tp))).withStyle(ChatFormatting.DARK_GRAY));
+			lines.add(Component.translatable("gui.dragonminez.quests.rewards.attributes.tp_now",
+					NumberFormattingUtil.formatFullTps(Math.round(tp))).withStyle(ChatFormatting.DARK_GRAY));
 		}
 		return lines;
-	}
-
-	public int getAmount() {
-		return this.amount;
 	}
 }

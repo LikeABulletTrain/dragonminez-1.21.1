@@ -8,9 +8,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.client.gui.LayeredDraw;
 
 public class MinecraftHUD {
 	private static final float BORDER = HudSprites.MINECRAFT_HP.border();
@@ -38,7 +38,10 @@ public class MinecraftHUD {
 	private record Frame(HudPlayerState state, float release, float formCharge, float chargeGlow, float surge, float lowHealth, float seconds, float tickTime) {}
 
 	public static final LayeredDraw.Layer HUD_MINECRAFT = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {

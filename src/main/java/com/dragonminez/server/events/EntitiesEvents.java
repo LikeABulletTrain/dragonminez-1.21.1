@@ -159,7 +159,7 @@ public class EntitiesEvents {
 	private static final int KI_SLOW_DURATION_TICKS = 30;
 
 	@SubscribeEvent
-	public static void onKiHitSlow(LivingDamageEvent.Pre event) {
+	public static void onKiHitSlow(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide()) return;
 		if (!MainDamageTypes.isKiblastDamage(event.getSource())) return;
 		if (isSmallKiBlast(event.getSource())) return;

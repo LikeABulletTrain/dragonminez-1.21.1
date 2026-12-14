@@ -9,9 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -130,7 +128,7 @@ public class NamekTraderEntity extends NamekVillagerEntity{
         MerchantOffers offers = super.getOffers();
         if (this.level() instanceof ServerLevel && !(this instanceof CCNamekianEntity) && !hasGeteStarMap(offers)) {
             MerchantOffer map = new CapsuleCorpMapTrade(new ItemStack(Items.EMERALD, GETE_STAR_MAP_PRICE), new ItemStack(Items.MAP),
-                    DMZStructures.GETE_STAR, Reference.MOD_ID + ".gete_star", MapDecorationTypes.RED_X, GETE_STAR_MAP_USES, GETE_STAR_MAP_XP)
+                    DMZStructures.GETE_STAR, Reference.MOD_ID + ".gete_star", net.minecraft.world.level.saveddata.maps.MapDecorationTypes.RED_X, GETE_STAR_MAP_USES, GETE_STAR_MAP_XP)
                     .getOffer(this, this.random);
             if (map != null) offers.add(map);
         }
@@ -140,7 +138,7 @@ public class NamekTraderEntity extends NamekVillagerEntity{
     private static boolean hasGeteStarMap(MerchantOffers offers) {
         String id = DMZStructures.GETE_STAR.location().toString();
         for (MerchantOffer offer : offers) {
-            CompoundTag tag = offer.getResult().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            CompoundTag tag = offer.getResult().getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
             if (tag != null && id.equals(tag.getString(CapsuleCorpMapTrade.STRUCTURE_TAG))) return true;
         }
         return false;

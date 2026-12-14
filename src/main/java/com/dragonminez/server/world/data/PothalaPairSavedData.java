@@ -1,7 +1,6 @@
 package com.dragonminez.server.world.data;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -20,7 +19,7 @@ public class PothalaPairSavedData extends SavedData {
 
 	public static PothalaPairSavedData get(MinecraftServer server) {
 		DimensionDataStorage storage = server.getLevel(Level.OVERWORLD).getDataStorage();
-		return storage.computeIfAbsent(new Factory<>(PothalaPairSavedData::new, (tag, provider) -> PothalaPairSavedData.load(tag)), FILE_NAME);
+		return storage.computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(PothalaPairSavedData::new, (tag, registries) -> PothalaPairSavedData.load(tag)), FILE_NAME);
 	}
 
 	public static PothalaPairSavedData load(CompoundTag tag) {
@@ -30,7 +29,7 @@ public class PothalaPairSavedData extends SavedData {
 	}
 
 	@Override
-	public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+	public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 		int[] ids = new int[issued.size()];
 		int i = 0;
 		for (int id : issued) ids[i++] = id;

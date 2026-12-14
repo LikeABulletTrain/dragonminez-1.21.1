@@ -1,22 +1,24 @@
 package com.dragonminez.common.init.armor;
 
+import lombok.*;
 import com.dragonminez.Reference;
 import com.dragonminez.client.util.ArmorTextureResolver;
-import net.minecraft.resources.ResourceLocation;
+import com.dragonminez.common.init.armor.client.model.ArmorBaseModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import org.jetbrains.annotations.NotNull;
+import javax.annotation.Nullable;
+import java.util.function.Consumer;
+@Getter
 
-/**
- * Custom DBZ armor piece. Texture paths are resolved per-item via
- * {@link #getArmorTexture} so armor stands (Goku's house displays, etc.) and
- * vanilla {@code HumanoidArmorLayer} pick up the correct layer PNGs.
- * Client model registration is handled by {@code DMZClientItemExtensions}.
- */
 public class DbzArmorItem extends ArmorItem implements DbzArmorTextured {
     private final String modId;
     private final String itemId;
@@ -31,23 +33,21 @@ public class DbzArmorItem extends ArmorItem implements DbzArmorTextured {
         this.itemId = itemId;
     }
 
-    /**
-     * NeoForge 1.21 armor texture hook used by ClientHooks / HumanoidArmorLayer
-     * (armor stands, non-player entities, item frames, etc.).
-     */
     @Nullable
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+    public net.minecraft.resources.ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
         return ArmorTextureResolver.resolve(modId, itemId, slot, stack);
     }
 
-    @java.lang.SuppressWarnings("all")
-    public String getModId() {
-        return this.modId;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public String getItemId() {
-        return this.itemId;
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            private ArmorBaseModel model;
+            @Override
+            @NotNull
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<?> original) {
+                if (model == null) model = new ArmorBaseModel(Minecraft.getInstance().getEntityModels().bakeLayer(ArmorBaseModel.LAYER_LOCATION));
+                return model;
+            }
+        });
     }
 }

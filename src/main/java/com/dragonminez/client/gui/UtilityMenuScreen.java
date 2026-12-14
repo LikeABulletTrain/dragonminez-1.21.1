@@ -74,6 +74,7 @@ public class UtilityMenuScreen extends ScaledScreen {
 	private final List<RadialNode> baseNodes = new ArrayList<>();
 	private final List<RadialNode> chain = new ArrayList<>();
 	private FormPreview currentPreview = null;
+    private RadialNode hoveredPanelNode;
 
 	private static final int PANEL_WIDTH = 130;
 	private static final int PANEL_ROW_H = 13;
@@ -101,7 +102,7 @@ public class UtilityMenuScreen extends ScaledScreen {
 	private long lastClickMs = 0L;
 
 	public UtilityMenuScreen() {
-		super(Component.literal("Menu").withStyle(Style.EMPTY.withFont(DMZ_FONT)));
+		super(net.minecraft.network.chat.Component.translatable("text.dragonminez.utilitymenuscreen.99af6606ff").withStyle(Style.EMPTY.withFont(DMZ_FONT)));
 		this.openTime = System.currentTimeMillis();
 	}
 
@@ -198,10 +199,17 @@ public class UtilityMenuScreen extends ScaledScreen {
 			if (isActiveSlot(node)) drawChildSectors(graphics, cx, cy, node, baseCenter(baseNodes.indexOf(node)), 1, hover, true, openScale);
 		}
 
+        hoveredPanelNode=null;
 		if (panelOptions != null) drawPanel(graphics, cx, cy, uiMouseX, uiMouseY);
 		else panelBar.clear();
 
 		super.render(graphics, (int) Math.round(uiMouseX), (int) Math.round(uiMouseY), partialTick);
+        RadialNode lockNode=panelOptions==null?hover.deepest:hoveredPanelNode;
+        if(lockNode!=null){
+            var locks=lockNode.useLocks(statsData);
+            if(!locks.isEmpty())TextUtil.renderAdvancedTooltip(graphics,font,(int)uiMouseX,(int)uiMouseY,w,h,
+                    lockNode.label(statsData),locks,null,0xFFFFFF);
+        }
 		endUiScale(graphics);
 	}
 
@@ -280,13 +288,15 @@ public class UtilityMenuScreen extends ScaledScreen {
 			int drawY = isDragged ? (int) Math.round(dragCurrentY - PANEL_ROW_H / 2.0) : ry;
 
 			boolean hovered = !dragging && mouseInRows && mouseX >= px && mouseX <= px + pw && rowMouseY >= ry && rowMouseY < ry + PANEL_ROW_H;
+            if(hovered)hoveredPanelNode=node;
 			if (hovered) graphics.fill(px + 1, ry, px + pw - 1, ry + PANEL_ROW_H - 1, 0x55000000);
 			if (isDragged) graphics.fill(px + 1, drawY, px + pw - 1, drawY + PANEL_ROW_H - 1, 0x33FFFFFF);
 			if (node.active(statsData)) drawRowBorder(graphics, px + 1, drawY, px + pw - 1, drawY + PANEL_ROW_H - 1, 0xFF3BE05A);
 
 			int color = node.labelColor(statsData);
-			String text = this.font.plainSubstrByWidth(node.label(statsData).getString(), textWidth);
-			TextUtil.drawStringWithBorder(graphics, this.font, Component.literal(text).withStyle(style), px + 6, drawY + 3, color, 0x000000);
+			var label = node.label(statsData).copy().withStyle(style);
+			var text = net.minecraft.locale.Language.getInstance().getVisualOrder(this.font.substrByWidth(label, textWidth));
+			graphics.drawString(this.font, text, px + 6, drawY + 3, color, true);
 		}
 
 		if (panelScrollable) {
@@ -511,7 +521,7 @@ public class UtilityMenuScreen extends ScaledScreen {
 		if (alpha < 0.4f) return;
 		float scale = 1.5f + 0.25f * hoverAmt;
 		Style style = Style.EMPTY.withFont(DMZ_FONT);
-		Component line = Component.literal(text).withStyle(style);
+		Component line = com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(style);
 		graphics.pose().pushPose();
 		graphics.pose().translate(x, y, 0);
 		graphics.pose().scale(scale, scale, 1f);
@@ -546,13 +556,13 @@ public class UtilityMenuScreen extends ScaledScreen {
 
 		int color = node.labelColor(statsData);
 		Style style = Style.EMPTY.withFont(DMZ_FONT);
-		List<String> lines = TextUtil.wrap(this.font, label.getString(), maxWidth, style);
-		int lineHeight = this.font.lineHeight;
+		var lines = this.font.split(label.copy().withStyle(style), maxWidth);
+		int lineHeight = this.font.lineHeight + 2;
 		int startY = Math.round(y + (iconBase + 4f * hoverAmt) / 2f + 2f);
 		int centerX = Math.round(x);
 		for (int i = 0; i < lines.size(); i++) {
-			Component line = Component.literal(lines.get(i)).withStyle(style);
-			TextUtil.drawCenteredStringWithBorder(graphics, this.font, line, centerX, startY + i * lineHeight, color, 0x000000);
+			var line = lines.get(i);
+			graphics.drawString(this.font, line, centerX - this.font.width(line) / 2, startY + i * lineHeight, color, true);
 		}
 	}
 
@@ -858,23 +868,23 @@ public class UtilityMenuScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		if (statsData != null && panelOptions == null) {
 			Hover hover = resolveHover(getUiWidth() / 2f, getUiHeight() / 2f, toUiX(mouseX), toUiY(mouseY), computeOpenScale());
 			if (hover.deepest instanceof ReleaseNode release) {
-				release.adjustByWheel(statsData, scrollY);
+				release.adjustByWheel(statsData, delta);
 				return true;
 			}
 			if (hover.deepest instanceof FlightSpeedNode flightSpeed) {
-				flightSpeed.adjustByWheel(statsData, scrollY);
+				flightSpeed.adjustByWheel(statsData, delta);
 				return true;
 			}
 		}
 		if (panelOptions != null && panelScrollable) {
-			panelBar.scrollWheel(scrollY);
+			panelBar.scrollWheel(delta);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.mouseScrolled(mouseX, mouseY, scrollX, delta);
 	}
 
 	@Override

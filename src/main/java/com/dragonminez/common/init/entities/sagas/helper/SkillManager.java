@@ -94,26 +94,6 @@ public class SkillManager {
             barrier.setKiDamage(dmg);
         });
 
-        // 7. OOZARU ROAR
-        REGISTRY.put(7, (user, target, dmg) -> {
-            user.playSound(MainSounds.OOZARU_GROWL_PLAYER.get(), 2.0F, 0.8F + user.getRandom().nextFloat() * 0.4F);
-            if (!user.level().isClientSide && user.level() instanceof ServerLevel serverLevel) {
-                double range = 8.0D;
-                serverLevel.sendParticles(ParticleTypes.EXPLOSION, user.getX(), user.getY() + (user.getBbHeight() / 2.0), user.getZ(), 100, range / 1.5, range / 1.5, range / 1.5, 0.2D);
-                AABB roarBox = user.getBoundingBox().inflate(range);
-                for (LivingEntity entity : serverLevel.getEntitiesOfClass(LivingEntity.class, roarBox)) {
-                    if (entity != user && entity.isAlive()) {
-                        entity.invulnerableTime = 0;
-                        entity.hurt(user.damageSources().mobAttack(user), dmg);
-                        entity.addEffect(new MobEffectInstance(MainEffects.STUN, 40, 0, false, false, true));
-                        Vec3 push = new Vec3(entity.getX() - user.getX(), 0.5D, entity.getZ() - user.getZ()).normalize().scale(3.5D);
-                        entity.setDeltaMovement(push);
-                        entity.hasImpulse = true;
-                    }
-                }
-            }
-        });
-
         // 8. GENERIC KI WAVE
         REGISTRY.put(8, (user, target, dmg) -> {
             KiWaveEntity wave = new KiWaveEntity(user.level(), user);

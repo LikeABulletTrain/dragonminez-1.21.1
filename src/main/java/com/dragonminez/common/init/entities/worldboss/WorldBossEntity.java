@@ -11,8 +11,6 @@ import com.dragonminez.common.init.entities.sagas.helper.DBSagasAnimationHandler
 import com.dragonminez.common.quest.Difficulty;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
-import com.dragonminez.common.util.AttributeMods;
-import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -62,9 +60,9 @@ public abstract class WorldBossEntity extends DBSagasEntity {
 
     public static final double HEALTH_OVER_HARD = 4.0D;
 
-    private static final UUID GROUP_HEALTH_ID = UUID.fromString("3f1c2a5e-7b8d-4e61-9a0c-5d2e8f4b7a11");
-    private static final UUID GROUP_MELEE_ID = UUID.fromString("8a4d6e2b-1c3f-4b7a-a95e-0f6c2d8b3e22");
-    private static final UUID GROUP_KI_ID = UUID.fromString("c27e9b14-5a6d-4f83-b0e1-7d4a9c3f5e33");
+    private static final net.minecraft.resources.ResourceLocation GROUP_HEALTH_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/3f1c2a5e-7b8d-4e61-9a0c-5d2e8f4b7a11");
+    private static final net.minecraft.resources.ResourceLocation GROUP_MELEE_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/8a4d6e2b-1c3f-4b7a-a95e-0f6c2d8b3e22");
+    private static final net.minecraft.resources.ResourceLocation GROUP_KI_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/c27e9b14-5a6d-4f83-b0e1-7d4a9c3f5e33");
 
     public static float bossHealth(float sagaNormalHealth) {
         return (float) (sagaNormalHealth * Difficulty.HARD.hpMultiplier() * HEALTH_OVER_HARD);
@@ -113,7 +111,7 @@ public abstract class WorldBossEntity extends DBSagasEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(BOSS_ASLEEP, false);
         builder.define(BOSS_ABILITY, -1);
@@ -217,15 +215,15 @@ public abstract class WorldBossEntity extends DBSagasEntity {
         if (this.getHealth() > this.getMaxHealth()) this.setHealth(this.getMaxHealth());
     }
 
-    private boolean setGroupModifier(Holder<Attribute> attribute, UUID id, double amount) {
+    private boolean setGroupModifier(net.minecraft.core.Holder<Attribute> attribute, net.minecraft.resources.ResourceLocation id, double amount) {
         AttributeInstance instance = this.getAttribute(attribute);
         if (instance == null) return false;
-        AttributeModifier current = instance.getModifier(AttributeMods.id(id));
+        AttributeModifier current = instance.getModifier(id);
         if (current == null && amount <= 0.0D) return false;
         if (current != null && Math.abs(current.amount() - amount) < 1.0E-6D) return false;
-        if (current != null) instance.removeModifier(AttributeMods.id(id));
+        if (current != null) instance.removeModifier(id);
         if (amount > 0.0D) {
-            instance.addPermanentModifier(AttributeMods.of(id, "World boss group scaling", amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            instance.addPermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
         return true;
     }

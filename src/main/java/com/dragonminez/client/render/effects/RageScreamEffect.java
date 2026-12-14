@@ -1,5 +1,6 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.render.shader.DMZShaders;
 import com.dragonminez.client.render.util.AuraMeshFactory;
@@ -21,9 +22,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -31,7 +36,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public final class RageScreamEffect {
 
 	private static final int RAY_COPIES = 10;
@@ -82,13 +87,25 @@ public final class RageScreamEffect {
 	}
 
 	@SubscribeEvent
-	public static void onClientTick(ClientTickEvent.Post event) {
-		if (Minecraft.getInstance().isPaused()) return;
+	public static void onClientTick(ClientTickEvent.Pre event) {
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) { ACTIVE.clear(); return; }
+		if (mc.isPaused()) return;
 		if (ACTIVE.isEmpty()) return;
 
 		Iterator<Map.Entry<Integer, Entry>> it = ACTIVE.entrySet().iterator();
 		while (it.hasNext()) {
-			Entry entry = it.next().getValue();
+            var active = it.next();
+            Entity caster = mc.level.getEntity(active.getKey());
+            if (!(caster instanceof LivingEntity living) || !living.isAlive()
+                    || (caster instanceof net.minecraft.world.entity.player.Player player
+                    && !com.dragonminez.common.stats.StatsProvider.get(com.dragonminez.common.stats.StatsCapability.INSTANCE, player)
+                    .map(stats -> stats.getCharacter().isOozaruCached()).orElse(false))) {
+                it.remove();
+                continue;
+            }
+			Entry entry = active.getValue();
 			entry.ticksRemaining--;
 			if (entry.ticksRemaining <= 0) it.remove();
 		}
@@ -110,9 +127,10 @@ public final class RageScreamEffect {
 		Camera camera = mc.gameRenderer.getMainCamera();
 		Vec3 camPos = camera.getPosition();
 		Matrix4f proj = event.getProjectionMatrix();
-		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+		float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
-		PoseStack poseStack = iris ? viewStack(mc) : event.getPoseStack();
+		PoseStack poseStack = new PoseStack();
+		poseStack.mulPose(event.getModelViewMatrix());
 		VertexBuffer mesh = AuraMeshFactory.getBillboardQuad();
 		RenderType renderType = auraType(TEXTURE);
 
@@ -161,9 +179,12 @@ public final class RageScreamEffect {
 										ShaderInstance shader, float spread, float rayScale, float alpha, float rotationDegrees) {
 		poseStack.pushPose();
 		poseStack.translate(lerpX - camPos.x, lerpY - camPos.y + bbHeight * 0.5, lerpZ - camPos.z);
+		// Distribute ray centres in world space before facing their sprites toward the viewer.
+		// Camera rotation must never rotate the orbit around the caster.
+		double angle = Math.toRadians(rotationDegrees);
+		poseStack.translate(Math.cos(angle) * spread, Math.sin(angle) * spread, 0.0);
 		poseStack.mulPose(camera.rotation());
 		poseStack.mulPose(Axis.ZP.rotationDegrees(rotationDegrees));
-		poseStack.translate(0.0, spread, 0.0);
 		poseStack.scale(rayScale, rayScale, rayScale);
 
 		shader.safeGetUniform("speed").set(0.0f);
@@ -186,14 +207,6 @@ public final class RageScreamEffect {
 	private static float pseudoRandomUnit(int entityId, int copyIndex, int salt) {
 		int seed = entityId * 73856093 ^ copyIndex * 19349663 ^ salt * 83492791;
 		return (Math.abs(seed) % 10000) / 10000.0f;
-	}
-
-	private static PoseStack viewStack(Minecraft mc) {
-		PoseStack stack = new PoseStack();
-		Camera cam = mc.gameRenderer.getMainCamera();
-		stack.mulPose(Axis.XP.rotationDegrees(cam.getXRot()));
-		stack.mulPose(Axis.YP.rotationDegrees(cam.getYRot() + 180.0F));
-		return stack;
 	}
 
 	private static RenderType auraType(ResourceLocation texture) {

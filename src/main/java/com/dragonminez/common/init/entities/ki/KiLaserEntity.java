@@ -1,10 +1,7 @@
 package com.dragonminez.common.init.entities.ki;
 
-import com.dragonminez.common.compat.CameraAimHelper;
-
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.combat.util.MultipartTargeting;
-import com.dragonminez.common.compat.SableCompat;
 import com.dragonminez.common.init.MainEntities;
 import com.dragonminez.common.init.MainParticles;
 import com.dragonminez.common.init.MainSounds;
@@ -323,14 +320,7 @@ public class KiLaserEntity extends AbstractKiProjectile{
         this.setMaxLife(this.tickCount + finalMaxLife);
         this.setFireTick(this.tickCount);
         if (this.getOwner() instanceof LivingEntity livingOwner) {
-            Vec3 aim = CameraAimHelper.resolve(livingOwner);
-            updatePositionRelativeToOwner(livingOwner, aim);
-            float yaw = CameraAimHelper.yaw(livingOwner, aim);
-            float pitch = CameraAimHelper.pitch(aim);
-            this.entityData.set(FIXED_YAW, yaw);
-            this.entityData.set(FIXED_PITCH, pitch);
-            this.setYRot(yaw);
-            this.setXRot(pitch);
+            updatePositionRelativeToOwner(livingOwner);
 
             int renderType = this.getKiRenderType();
             SoundEvent fireSound = (renderType == 1 || renderType == 2)
@@ -402,6 +392,8 @@ public class KiLaserEntity extends AbstractKiProjectile{
 
     @Override
     public void tick() {
+        if (!level().isClientSide && !com.dragonminez.common.combat.logic.player.KiChargeTracker.validate(this)) { discard(); return; }
+        growCharge();
         this.baseTick();
 
         if (this.pendingFireTick >= 0 && !this.level().isClientSide && this.tickCount >= this.pendingFireTick) {
@@ -410,7 +402,7 @@ public class KiLaserEntity extends AbstractKiProjectile{
             this.startFiring(life, false);
         }
 
-        if (!this.level().isClientSide && !this.isFiring() && this.getMaxLife() != 99999 && this.tickCount >= this.getCastTime()) {
+        if (!this.isFiring() && this.getMaxLife() != 99999 && this.tickCount >= this.getCastTime()) {
             this.fireHability(this.getMaxLife() - this.tickCount);
         }
 
@@ -467,11 +459,10 @@ public class KiLaserEntity extends AbstractKiProjectile{
                 double distToWall = MAX_RANGE;
 
                 if (hitResult.getType() != HitResult.Type.MISS) {
-					Vec3 worldHit = SableCompat.projectToWorld(this.level(), hitResult.getLocation());
-					distToWall = worldHit.distanceTo(startPos);
+                    distToWall = hitResult.getLocation().distanceTo(startPos);
 
                     if (hitResult.getType() == HitResult.Type.BLOCK && targetLen >= distToWall && this.strikeOrigin == null) {
-						explodeAndDie(worldHit);
+                        explodeAndDie(hitResult.getLocation());
                         return;
                     }
                     distToWall += 0.1D;
@@ -501,14 +492,13 @@ public class KiLaserEntity extends AbstractKiProjectile{
 
 
     private void updatePositionRelativeToOwner(LivingEntity owner) {
+        if (isReleased()) return;
+        com.dragonminez.common.stats.techniques.KiPose.apply(this, owner);
         if (this.entityData.get(STRIKE)) {
             if (this.strikeOrigin != null) this.setPos(this.strikeOrigin.x, this.strikeOrigin.y, this.strikeOrigin.z);
             return;
         }
-        updatePositionRelativeToOwner(owner, owner.getLookAngle());
-    }
-
-    private void updatePositionRelativeToOwner(LivingEntity owner, Vec3 look) {
+        Vec3 look = !this.isFiring()?Vec3.directionFromRotation(0,owner.yBodyRot):this.level().isClientSide?Vec3.directionFromRotation(this.getFixedPitch(),this.getFixedYaw()):com.dragonminez.common.combat.aim.KiAim.direction(owner,owner.getEyePosition());
         Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
         Vec3 up = right.cross(look).normalize();
 
@@ -520,8 +510,7 @@ public class KiLaserEntity extends AbstractKiProjectile{
         Vec3 offset;
 
         if (!this.isFiring()) {
-            offset = castOffset(owner, right, up, look,
-                    this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z));
+            offset = heldCastOffset(owner, this.entityData.get(OFFSET_X), this.entityData.get(OFFSET_Y), this.entityData.get(OFFSET_Z));
         } else {
             double forwardDistance = (owner.getBbWidth() / 2.0D) + 0.3D;
 
@@ -548,8 +537,10 @@ public class KiLaserEntity extends AbstractKiProjectile{
         Vec3 newPos = hitboxCenter.add(offset);
         this.setPos(newPos.x, newPos.y, newPos.z);
 
-        this.setYRot(CameraAimHelper.yaw(owner, look));
-        this.setXRot(CameraAimHelper.pitch(look));
+        if(this.isFiring()&&!this.level().isClientSide)look=com.dragonminez.common.combat.aim.KiAim.direction(owner,newPos);
+        this.setYRot((float)(Mth.atan2(look.z,look.x)*180/Math.PI)-90);
+        this.setXRot((float)(-Mth.atan2(look.y,look.horizontalDistance())*180/Math.PI));
+        if(this.isFiring()&&!this.level().isClientSide){this.entityData.set(FIXED_YAW,this.getYRot());this.entityData.set(FIXED_PITCH,this.getXRot());}
     }
 
 

@@ -1,8 +1,10 @@
 package com.dragonminez.common.init.item;
 
+import lombok.*;
+import com.dragonminez.client.util.NumberFormattingUtil;
+import lombok.Getter;
 import net.minecraft.world.item.Item;
 
-import com.dragonminez.client.util.NumberFormattingUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -32,6 +34,7 @@ public class WeightItem extends DMZCuriosItem implements GeoItem {
 	}
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+@Getter
 	private final WeightType weightType;
 
 	public WeightItem(Properties properties, WeightType weightType) {
@@ -50,6 +53,7 @@ public class WeightItem extends DMZCuriosItem implements GeoItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        net.minecraft.world.level.Level level = context.level();
 		super.appendHoverText(stack, context, tooltip, flag);
 		int weight = getWeight(stack);
 		if (weight > 0) {
@@ -71,10 +75,5 @@ public class WeightItem extends DMZCuriosItem implements GeoItem {
 	@Override
 	public AnimatableInstanceCache getAnimatableInstanceCache() {
 		return cache;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public WeightType getWeightType() {
-		return this.weightType;
 	}
 }

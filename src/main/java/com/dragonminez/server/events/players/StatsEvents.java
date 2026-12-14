@@ -1,4 +1,5 @@
 package com.dragonminez.server.events.players;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 import com.dragonminez.Reference;
@@ -50,7 +51,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -60,7 +62,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -72,13 +73,12 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.minecraft.core.registries.BuiltInRegistries;
 import com.dragonminez.common.util.CuriosUtil;
 import com.dragonminez.common.init.item.consumables.SenzuBeanItem;
-import com.dragonminez.common.init.item.WeightItem;
-import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -86,51 +86,33 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME)
 public class StatsEvents {
 
-	public static final UUID DMZ_HEALTH_MODIFIER_UUID = UUID.fromString("b065b873-f4c8-4a0f-aa8c-6e778cd410e0");
-	public static final UUID SPEED_UUID = UUID.fromString("c8c07577-3365-4b1c-9917-26b237da6e08");
-	public static final UUID TURBO_SPEED_UUID = UUID.fromString("b3f4a1d2-6c8e-4b0a-9f21-7d5e3c9a1b64");
-	public static final UUID SPEED_STEP_HEIGHT_UUID = UUID.fromString("5a2f8c14-7b93-4e6d-b0a5-8c3f1e94d762");
-	public static final UUID SURGE_SPEED_UUID = UUID.fromString("7d41b9a6-0e52-4c37-8fb0-3a6c15d9e824");
-	public static final UUID SURGE_ATTACK_SPEED_UUID = UUID.fromString("4e83c027-9a1b-4d65-b3f8-6c20d74a1e9b");
+	public static final net.minecraft.resources.ResourceLocation DMZ_HEALTH_MODIFIER_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/b065b873-f4c8-4a0f-aa8c-6e778cd410e0");
+	public static final net.minecraft.resources.ResourceLocation SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/c8c07577-3365-4b1c-9917-26b237da6e08");
+	public static final net.minecraft.resources.ResourceLocation TURBO_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/b3f4a1d2-6c8e-4b0a-9f21-7d5e3c9a1b64");
+	public static final net.minecraft.resources.ResourceLocation SURGE_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/7d41b9a6-0e52-4c37-8fb0-3a6c15d9e824");
+	public static final net.minecraft.resources.ResourceLocation SURGE_ATTACK_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/4e83c027-9a1b-4d65-b3f8-6c20d74a1e9b");
+	public static final net.minecraft.resources.ResourceLocation SPEED_STEP_HEIGHT_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/5a2f8c14-7b93-4e6d-b0a5-8c3f1e94d762");
 	private static final double TURBO_SPEED_BONUS = 0.30;
 	private static final float MEDI_ANT_RESTORE = 0.85F;
-	public static final UUID FORM_REACH_UUID = UUID.fromString("d8d18684-4476-5c2d-ba28-37c348eb521f");
-	public static final UUID FORM_ATTACK_SPEED_UUID = UUID.fromString("f2e0aaf0-a4ab-4921-a5b0-f34cf1c3533b");
-	public static final UUID KI_WEAPON_ATTACK_SPEED_UUID = UUID.fromString("a3b1c5d7-9e2f-4a6b-8c1d-5f7e9a0b2c4d");
+	public static final net.minecraft.resources.ResourceLocation FORM_REACH_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/d8d18684-4476-5c2d-ba28-37c348eb521f");
+	public static final net.minecraft.resources.ResourceLocation FORM_ATTACK_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/f2e0aaf0-a4ab-4921-a5b0-f34cf1c3533b");
+	public static final net.minecraft.resources.ResourceLocation KI_WEAPON_ATTACK_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/a3b1c5d7-9e2f-4a6b-8c1d-5f7e9a0b2c4d");
 
-	public static final UUID WEIGHT_MOVEMENT_SPEED_MOD_UUID = UUID.fromString("6f663f73-199f-431a-8c35-132d75a31742");
-	private static final UUID WEIGHT_ATTACK_SPEED_MOD_UUID = UUID.fromString("a1b2c3d4-e5f6-431a-8c35-132d75a31742");
+	public static final net.minecraft.resources.ResourceLocation WEIGHT_MOVEMENT_SPEED_MOD_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/6f663f73-199f-431a-8c35-132d75a31742");
+	private static final net.minecraft.resources.ResourceLocation WEIGHT_ATTACK_SPEED_MOD_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/a1b2c3d4-e5f6-431a-8c35-132d75a31742");
 
-	private static double getWeightStatMultiplier(int level, int weight) {
-		if (weight <= 0) return 1.0;
-		double x = level;
-		double w = weight;
-		double penalty;
-		if (x <= 2 * w) {
-			penalty = 10.5 * (1.0 - Math.sqrt(x / (4.0 * w)));
-		} else {
-			double f2w = 10.5 * (1.0 - Math.sqrt((2.0 * w) / (4.0 * w)));
-			double innerDiv = (-w / (w + 10.0)) + 1.0;
-			double top = f2w / innerDiv;
-			double slope = -(top / (2.0 * (w + 10.0)));
-			double result = slope * x + top;
-			penalty = Math.max(0.0, result);
-		}
-		return Math.max(0.001, 1.0 - penalty / 10.5);
-	}
-
-	private static void applySpeedModifier(AttributeInstance attribute, UUID uuid, String name, double amount) {
-		AttributeModifier existing = attribute.getModifier(com.dragonminez.common.util.AttributeMods.id(uuid));
+	private static void applySpeedModifier(AttributeInstance attribute, net.minecraft.resources.ResourceLocation uuid, String name, double amount) {
+		AttributeModifier existing = attribute.getModifier(uuid);
 		double current = existing != null ? existing.amount() : 0.0;
 		if (Math.abs(amount - current) <= 1.0E-9) return;
 
-		attribute.removeModifier(com.dragonminez.common.util.AttributeMods.id(uuid));
+		attribute.removeModifier(uuid);
 		if (amount != 0.0) {
-			attribute.addTransientModifier(com.dragonminez.common.util.AttributeMods.of(uuid, name, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			attribute.addTransientModifier(new AttributeModifier(uuid, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		}
 	}
 
-	private static void applyWeightAttributeModifier(Player player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, UUID uuid, String name, double amount) {
+	private static void applyWeightAttributeModifier(Player player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, net.minecraft.resources.ResourceLocation uuid, String name, double amount) {
 		var inst = player.getAttribute(attribute);
 		if (inst != null) {
 			AttributeModifier existing = inst.getModifier(com.dragonminez.common.util.AttributeMods.id(uuid));
@@ -174,75 +156,14 @@ public class StatsEvents {
 
 	@SubscribeEvent
 	public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if(event.getEntity() instanceof ServerPlayer player)StatsProvider.get(StatsCapability.INSTANCE,player).ifPresent(data->data.getRebirth().tick());
 		if (event.getEntity().level().isClientSide) return;
 		Player player = event.getEntity();
 		if (!(player instanceof ServerPlayer serverPlayer)) return;
 
 		StatsProvider.get(StatsCapability.INSTANCE, serverPlayer).ifPresent(data -> {
 			if (!data.getStatus().isHasCreatedCharacter()) return;
-
-			
-			int[] totalWeight = {0};
-			CuriosApi.getCuriosInventory(serverPlayer).ifPresent(inv -> {
-				var handler = inv.getCurios().get("weights");
-				if (handler != null) {
-					for (int i = 0; i < handler.getSlots(); i++) {
-						ItemStack stack = handler.getStacks().getStackInSlot(i);
-						if (stack.getItem() instanceof WeightItem) {
-							totalWeight[0] += WeightItem.getWeight(stack);
-						} else if (!stack.isEmpty()) {
-							totalWeight[0] += stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getInt("WeightValue");
-						}
-					}
-				}
-			});
-
-			if (totalWeight[0] > 0) {
-				double gravityMultiplier = GravityLogic.getGravityMultiplier(serverPlayer);
-				int effectiveWeight = (int) (totalWeight[0] * gravityMultiplier);
-
-				int currentBaseLevel = data.getLevel();
-				int totalBaseStats = data.getStats().getTotalStats();
-				int initialStats = totalBaseStats - (currentBaseLevel - 1) * 6;
-
-				double boostedTotal = 0;
-				boostedTotal += data.getStats().getStrength() * data.getTotalMultiplier("STR");
-				boostedTotal += data.getStats().getStrikePower() * data.getTotalMultiplier("SKP");
-				boostedTotal += data.getStats().getResistance() * data.getTotalMultiplier("RES");
-				boostedTotal += data.getStats().getVitality() * data.getTotalMultiplier("VIT");
-				boostedTotal += data.getStats().getKiPower() * data.getTotalMultiplier("PWR");
-				boostedTotal += data.getStats().getEnergy() * data.getTotalMultiplier("ENE");
-
-				double relativeLevel = ((boostedTotal - initialStats) / 6.0) + 1.0;
-
-				double multiplier = getWeightStatMultiplier((int) relativeLevel, effectiveWeight);
-
-				if (multiplier < 1.0) {
-					data.getBonusStats().addBonus("STR", "Weights", "*", multiplier);
-					data.getBonusStats().addBonus("SKP", "Weights", "*", multiplier);
-					data.getBonusStats().addBonus("PWR", "Weights", "*", multiplier);
-					data.getBonusStats().addBonus("DEF", "Weights", "*", multiplier);
-					data.getBonusStats().addBonus("STM", "Weights", "*", multiplier);
-				} else {
-					data.getBonusStats().removeBonus("STR", "Weights");
-					data.getBonusStats().removeBonus("SKP", "Weights");
-					data.getBonusStats().removeBonus("PWR", "Weights");
-					data.getBonusStats().removeBonus("DEF", "Weights");
-					data.getBonusStats().removeBonus("STM", "Weights");
-				}
-
-				double reductionModifier = multiplier - 1.0;
-				applyWeightAttributeModifier(serverPlayer, Attributes.MOVEMENT_SPEED, WEIGHT_MOVEMENT_SPEED_MOD_UUID, "Weight Speed Penalty", reductionModifier);
-				applyWeightAttributeModifier(serverPlayer, Attributes.ATTACK_SPEED, WEIGHT_ATTACK_SPEED_MOD_UUID, "Weight Attack Speed Penalty", reductionModifier);
-			} else {
-				data.getBonusStats().removeBonus("STR", "Weights");
-				data.getBonusStats().removeBonus("SKP", "Weights");
-				data.getBonusStats().removeBonus("PWR", "Weights");
-				data.getBonusStats().removeBonus("DEF", "Weights");
-				data.getBonusStats().removeBonus("STM", "Weights");
-				applyWeightAttributeModifier(serverPlayer, Attributes.MOVEMENT_SPEED, WEIGHT_MOVEMENT_SPEED_MOD_UUID, "Weight Speed Penalty", 0);
-				applyWeightAttributeModifier(serverPlayer, Attributes.ATTACK_SPEED, WEIGHT_ATTACK_SPEED_MOD_UUID, "Weight Attack Speed Penalty", 0);
-			}
+            if (serverPlayer.tickCount % 20 == 0) clearLegacyWeightPenalty(serverPlayer, data);
 
 			applyHealthBonus(serverPlayer);
 
@@ -300,12 +221,6 @@ public class StatsEvents {
 		FOOD_REGEN_QUEUE.remove(event.getEntity().getUUID());
 		StatsProvider.get(StatsCapability.INSTANCE, event.getEntity()).ifPresent(data -> data.getSkills().setSkillActive("kisense", false));
 	}
-
-	/**
-	 * Apply VIT-scaled max health like 1.20.1. Effective HP is still limited by the
-	 * {@code generic.max_health} RangedAttribute max (rejoin-safe ceiling).
-	 * Full VIT is stored on field-backed stats; this only updates the living HP mod.
-	 */
 	public static void applyHealthBonus(ServerPlayer serverPlayer) {
 		StatsProvider.get(StatsCapability.INSTANCE, serverPlayer).ifPresent(data -> {
 			AttributeInstance maxHealthAttr = serverPlayer.getAttribute(Attributes.MAX_HEALTH);
@@ -346,34 +261,6 @@ public class StatsEvents {
 			if (!data.hasInitializedHealth()) {
 				serverPlayer.setHealth((float) maxAfter);
 				data.setInitializedHealth(true);
-			}
-		});
-	}
-
-	/**
-	 * Login/clone/async load: re-push VIT/ENE/… fields onto attributes, refresh HP like health
-	 * fix, reclamp ki/stamina pools to the new maxes (same idea as heal after VIT).
-	 */
-	public static void restoreStatsPoolsOnJoin(ServerPlayer serverPlayer) {
-		StatsProvider.get(StatsCapability.INSTANCE, serverPlayer).ifPresent(data -> {
-			try {
-				com.dragonminez.common.stats.GenericAttributes.ensureAttributeCeilings();
-				data.reapplyStatAttributes();
-				// Force health mod recompute once on join.
-				AttributeInstance maxHealthAttr = serverPlayer.getAttribute(Attributes.MAX_HEALTH);
-				if (maxHealthAttr != null) {
-					maxHealthAttr.removeModifier(com.dragonminez.common.util.AttributeMods.id(DMZ_HEALTH_MODIFIER_UUID));
-				}
-				data.setInitializedHealth(false);
-				applyHealthBonus(serverPlayer);
-				if (serverPlayer instanceof com.dragonminez.common.util.IHealthFixable fixable) {
-					fixable.dragonminez$applyDeferredHealthRestore();
-				}
-				// Max ki/stamina from field ENE/RES — clamp current pools to live max (no wipe).
-				data.getResources().reclampToCurrentMax();
-			} catch (Exception e) {
-				com.dragonminez.LogUtil.error(com.dragonminez.Env.SERVER,
-						"restoreStatsPoolsOnJoin failed for " + serverPlayer.getGameProfile().getName(), e);
 			}
 		});
 	}
@@ -427,9 +314,10 @@ public class StatsEvents {
 					addAlignment[0] = true;
 				else removeAlignment[0] = true;
 				if (victimData.getStatus().isHasCreatedCharacter()) {
+                    victimData.getRebirth().record(victimData.getLevel());
 					boolean wasMutant = victimData.getEffects().hasEffect(MutantManager.EFFECT_NAME);
-					boolean keepMutant = ConfigManager.getServerConfig().getMutant().getKeepMutantOnDeath();
-					if (wasMutant && !keepMutant && victim instanceof ServerPlayer mutantVictim) MutantManager.revoke(mutantVictim, victimData);
+					boolean keepMutant = true;
+					if (wasMutant && victim instanceof ServerPlayer mutantVictim) MutantManager.reconcileHolder(mutantVictim, victimData);
 					victimData.getEffects().removeAllEffects();
 					if (wasMutant && keepMutant) {
 						victimData.getEffects().addEffect(MutantManager.EFFECT_NAME, 1.0, -1);
@@ -501,14 +389,14 @@ public class StatsEvents {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOW)
-	public static void onEntityHit(LivingDamageEvent.Pre event) {
+	public static void onEntityHit(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide) return;
 
 		if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
 			StatsProvider.get(StatsCapability.INSTANCE, attacker).ifPresent(attackerData -> {
 				if (attackerData.getStatus().isHasCreatedCharacter()) {
-					if (event.getNewDamage() >= 1 && !isMasteryBlacklisted(event.getEntity())) {
-						double damageScale = masteryDamageScale(event.getEntity(), event.getNewDamage());
+					if (event.getAmount() >= 1 && !isMasteryBlacklisted(event.getEntity())) {
+						double damageScale = masteryDamageScale(event.getEntity(), event.getAmount());
 
 						if (attackerData.getCharacter().hasActiveForm()) {
 							FormConfig.FormData activeForm = attackerData.getCharacter().getActiveFormData();
@@ -539,8 +427,8 @@ public class StatsEvents {
 			boolean fromEntity = event.getSource().getEntity() instanceof LivingEntity;
 			StatsProvider.get(StatsCapability.INSTANCE, victim).ifPresent(victimData -> {
 				if (fromEntity && victimData.getStatus().isHasCreatedCharacter()) {
-					if (event.getNewDamage() >= 1 && !isMasteryBlacklisted(event.getSource().getEntity())) {
-						double damageScale = masteryDamageScale(victim, event.getNewDamage());
+					if (event.getAmount() >= 1 && !isMasteryBlacklisted(event.getSource().getEntity())) {
+						double damageScale = masteryDamageScale(victim, event.getAmount());
 
 						if (victimData.getCharacter().hasActiveForm()) {
 							FormConfig.FormData activeForm = victimData.getCharacter().getActiveFormData();
@@ -777,7 +665,7 @@ public class StatsEvents {
 		if (itemKey == null) return;
 		String itemId = itemKey.toString();
 
-		if (itemId.equals("dragonminez:senzu_bean") || itemId.equals("dragonminez:heart_medicine")) {
+		if (stack.getItem() instanceof SenzuBeanItem || itemId.equals("dragonminez:heart_medicine")) {
 			if (player.getCooldowns().isOnCooldown(stack.getItem()) || player.hasEffect(MainEffects.STUN))
 				event.setCanceled(true);
 			else event.setDuration(1);
@@ -795,7 +683,7 @@ public class StatsEvents {
 	@SubscribeEvent
 	public static void onPlayerAttack(AttackEntityEvent event) {
 		if (event.getEntity().level().isClientSide) return;
-		if (isStunnedOrDowned(event.getEntity())) event.setCanceled(true);
+		if (isStunnedOrDowned(event.getEntity()) && event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) cancellable.setCanceled(true);
 	}
 
 	@SubscribeEvent
@@ -833,19 +721,7 @@ public class StatsEvents {
 	private static void handlePlayerInteract(PlayerInteractEvent event) {
 		if (event.getLevel().isClientSide) return;
 		if (event.getEntity() == null) return;
-		if (isStunnedOrDowned(event.getEntity())
-				&& event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) {
-			if (event instanceof PlayerInteractEvent.RightClickBlock rightClickBlock) {
-				rightClickBlock.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
-			} else if (event instanceof PlayerInteractEvent.RightClickItem rightClickItem) {
-				rightClickItem.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
-			} else if (event instanceof PlayerInteractEvent.EntityInteract entityInteract) {
-				entityInteract.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
-			} else if (event instanceof PlayerInteractEvent.EntityInteractSpecific entityInteractSpecific) {
-				entityInteractSpecific.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
-			}
-			cancellable.setCanceled(true);
-		}
+		if (isStunnedOrDowned(event.getEntity()) && event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) cancellable.setCanceled(true);
 	}
 
 	@SubscribeEvent
@@ -894,16 +770,18 @@ public class StatsEvents {
 					// Redondeado para no reinstalar el modificador cada tick por ruido decimal.
 					double expectedBonus = Math.round((data.getMovementSpeedMultiplier() - 1.0) * 1000.0) / 1000.0;
 
-					AttributeModifier existingSpeed = speedAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(SPEED_UUID));
+					AttributeModifier existingSpeed = speedAttr.getModifier(SPEED_UUID);
 					double currentBonus = existingSpeed != null ? existingSpeed.amount() : 0.0;
 
 					if (Math.abs(expectedBonus - currentBonus) > 1.0E-9) {
-						speedAttr.removeModifier(com.dragonminez.common.util.AttributeMods.id(SPEED_UUID));
+						speedAttr.removeModifier(SPEED_UUID);
 						if (expectedBonus != 0.0) {
-							speedAttr.addTransientModifier(com.dragonminez.common.util.AttributeMods.of(SPEED_UUID, "DMZ Speed", expectedBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+							speedAttr.addTransientModifier(new AttributeModifier(SPEED_UUID, expectedBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 						}
 					}
 
+					// A partir del umbral de velocidad el jugador sube bloques enteros de corrido,
+					// como si fueran escaleras, en vez de tener que saltarlos.
 					AttributeInstance stepHeightAttr = serverPlayer.getAttribute(Attributes.STEP_HEIGHT);
 					if (stepHeightAttr != null) {
 						var combatCfg = ConfigManager.getCombatConfig();
@@ -913,12 +791,13 @@ public class StatsEvents {
 							expectedStep = combatCfg.getSpeedStepAssistBonus();
 						}
 
-						AttributeModifier existingStep = stepHeightAttr.getModifier(com.dragonminez.common.util.AttributeMods.id(SPEED_STEP_HEIGHT_UUID));
+						AttributeModifier existingStep = stepHeightAttr.getModifier(SPEED_STEP_HEIGHT_UUID);
 						double currentStep = existingStep != null ? existingStep.amount() : 0.0;
+
 						if (Math.abs(expectedStep - currentStep) > 1.0E-9) {
-							stepHeightAttr.removeModifier(com.dragonminez.common.util.AttributeMods.id(SPEED_STEP_HEIGHT_UUID));
+							stepHeightAttr.removeModifier(SPEED_STEP_HEIGHT_UUID);
 							if (expectedStep > 0) {
-								stepHeightAttr.addTransientModifier(com.dragonminez.common.util.AttributeMods.of(SPEED_STEP_HEIGHT_UUID, "DMZ Speed Step Assist", expectedStep, AttributeModifier.Operation.ADD_VALUE));
+								stepHeightAttr.addTransientModifier(new AttributeModifier(SPEED_STEP_HEIGHT_UUID, expectedStep, AttributeModifier.Operation.ADD_VALUE));
 							}
 						}
 					}
@@ -1056,32 +935,23 @@ public class StatsEvents {
 				}
 			}
 
-		});
-	}
-
-	@SubscribeEvent
-	public static void onFallDamageKiNegation(LivingDamageEvent.Pre event) {
-		if (!event.getSource().is(DamageTypes.FALL)) return;
-		if (!(event.getEntity() instanceof ServerPlayer player)) return;
-
-		float damage = event.getNewDamage();
-		if (damage <= 0) return;
-
-		StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> {
-			if (!data.getStatus().isHasCreatedCharacter()) return;
+			MobEffectInstance jumpBoost = player.getEffect(MobEffects.JUMP);
+			float jumpReduction = jumpBoost == null ? 0.0f : jumpBoost.getAmplifier() + 1.0f;
+			float damage = Mth.ceil((event.getDistance() - 3.0f - jumpReduction) * event.getDamageMultiplier());
+			if (damage <= 0) return;
 
 			float currentKi = data.getResources().getCurrentEnergy();
 			if (currentKi <= 0) return;
 
 			float cost = Math.min(damage * FALL_KI_PER_DAMAGE, data.getMaxEnergy() * FALL_KI_MAX_FRACTION);
-			if (cost <= 0.0f) return;
 			float paid = Math.min(currentKi, cost);
-			data.getResources().removeEnergy(paid);
+			data.getResources().setCurrentEnergy(currentKi - paid);
 
 			if (paid >= cost) {
-				event.setNewDamage(0f);
+				player.resetFallDistance();
+				event.setCanceled(true);
 			} else {
-				event.setNewDamage(damage * (1.0f - paid / cost));
+				event.setDamageMultiplier(event.getDamageMultiplier() * (1.0f - paid / cost));
 			}
 
 			StatsDeltaSync.markDirty(player);
@@ -1092,10 +962,7 @@ public class StatsEvents {
     @SubscribeEvent
     public static void onEntitySize(EntityEvent.Size event) {
         Entity entity = event.getEntity();
-        // During Player/ServerPlayer construction AttributeMap is still null. Touching
-        // attachments here materializes StatsProvider -> setPlayer -> getAttribute NPE.
-        if (!(entity instanceof Player player)) return;
-        if (player.getAttributes() == null) return;
+        if (!(entity instanceof Player)) return;
 
         StatsProvider.get(StatsCapability.INSTANCE, entity).ifPresent(data -> {
             Pose pose = event.getPose();
@@ -1107,39 +974,25 @@ public class StatsEvents {
             }
 
             Character character = data.getCharacter();
-            Float[] scaling = character.getResolvedModelScaling();
-            float[] dimensions = formDimensions(scaling, pose);
-            float[] attachmentScale = {scaling[0], scaling[1], scaling[2]};
+            float[] dimensions = formDimensions(character.getResolvedModelScaling(), pose, character.eyeRatio(character.getActiveFormData(), character.getActiveStackFormData()));
 
             FormTransition transition = data.getFormTransition();
             if (transition.isReady()) {
                 double time = transition.observe(data, transition.now());
                 FormTransition.Charge charge = transition.charge(character, time);
-                if (charge != null) {
-                    Float[] target = charge.look().modelScaling(character);
-                    dimensions = FormTransition.lerp(dimensions, formDimensions(target, pose), charge.factor());
-                    attachmentScale = FormTransition.lerp(attachmentScale, new float[]{target[0], target[1], target[2]}, charge.factor());
-                }
+                if (charge != null) dimensions = FormTransition.lerp(dimensions, formDimensions(charge.look().modelScaling(character), pose, character.eyeRatio(charge.look().formData(), charge.look().stackData())), charge.factor());
                 FormTransition.Revert revert = transition.revert(time);
-                if (revert != null) {
-                    Float[] target = revert.look().modelScaling(character);
-                    dimensions = FormTransition.lerp(dimensions, formDimensions(target, pose), revert.factor());
-                    attachmentScale = FormTransition.lerp(attachmentScale, new float[]{target[0], target[1], target[2]}, revert.factor());
-                }
+                if (revert != null) dimensions = FormTransition.lerp(dimensions, formDimensions(revert.look().modelScaling(character), pose, character.eyeRatio(revert.look().formData(), revert.look().stackData())), revert.factor());
             }
 
-            // 1.21 seats subtract this player attachment; rebuilding dimensions without
-            // it replaces the seated hip anchor with the default point at the feet.
-            Vec3 vehicleAttachment = event.getNewSize().attachments().get(EntityAttachment.VEHICLE, 0, 0.0F)
-                    .multiply(attachmentScale[0], attachmentScale[1], attachmentScale[2]);
-            event.setNewSize(EntityDimensions.fixed(dimensions[0], dimensions[1]).withEyeHeight(dimensions[2])
-                    .withAttachments(EntityAttachments.builder().attach(EntityAttachment.VEHICLE, vehicleAttachment)));
+            var shape = character.getBodyShape();
+            event.setNewSize(EntityDimensions.fixed(dimensions[0]*shape.widthRatio(), dimensions[1]*shape.heightRatio()).withEyeHeight(dimensions[2]*shape.heightRatio()));
         });
     }
 
-    private static float[] formDimensions(Float[] scaling, Pose pose) {
-        float finalWidth = Math.round(0.6F * scaling[0] * 10.0F) / 10.0F;
-        float finalHeight = Math.round(1.9F * scaling[1] * 10.0F) / 10.0F;
+    private static float[] formDimensions(Float[] scaling, Pose pose, float eyeRatio) {
+        float finalWidth = Math.max(0.1f, Math.round(0.6F * Math.max(scaling[0], scaling[2]) * 10.0F) / 10.0F);
+        float finalHeight = Math.max(0.1f, Math.round(1.9F * scaling[1] * 10.0F) / 10.0F);
 
         float poseHeightMultiplier = 1.0F;
         float eyeHeightMultiplier = 1.0F;
@@ -1153,7 +1006,32 @@ public class StatsEvents {
         }
 
         float alturaSegura = Math.round(finalHeight * poseHeightMultiplier * 10.0F) / 10.0F;
-        float finalEyeHeight = Math.round(1.7F * scaling[1] * eyeHeightMultiplier * 10.0F) / 10.0F;
+        float finalEyeHeight = Math.round(1.9F * eyeRatio * scaling[1] * eyeHeightMultiplier * 10.0F) / 10.0F;
+        alturaSegura = Math.max(0.1f, alturaSegura);
+        finalEyeHeight = Math.clamp(finalEyeHeight, 0.01f, alturaSegura - 0.01f);
         return new float[]{finalWidth, alturaSegura, finalEyeHeight};
     }
+	public static void restoreStatsPoolsOnJoin(ServerPlayer serverPlayer) {
+		StatsProvider.get(StatsCapability.INSTANCE, serverPlayer).ifPresent(data -> {
+			try {
+				com.dragonminez.common.stats.GenericAttributes.ensureAttributeCeilings();
+				data.reapplyStatAttributes();
+				// Force health mod recompute once on join.
+				AttributeInstance maxHealthAttr = serverPlayer.getAttribute(Attributes.MAX_HEALTH);
+				if (maxHealthAttr != null) {
+					maxHealthAttr.removeModifier(com.dragonminez.common.util.AttributeMods.id(DMZ_HEALTH_MODIFIER_UUID));
+				}
+				data.setInitializedHealth(false);
+				applyHealthBonus(serverPlayer);
+				if (serverPlayer instanceof com.dragonminez.common.util.IHealthFixable fixable) {
+					fixable.dragonminez$applyDeferredHealthRestore();
+				}
+				// Max ki/stamina from field ENE/RES — clamp current pools to live max (no wipe).
+				data.getResources().reclampToCurrentMax();
+			} catch (Exception e) {
+				com.dragonminez.LogUtil.error(com.dragonminez.Env.SERVER,
+						"restoreStatsPoolsOnJoin failed for " + serverPlayer.getGameProfile().getName(), e);
+			}
+		});
+	}
 }

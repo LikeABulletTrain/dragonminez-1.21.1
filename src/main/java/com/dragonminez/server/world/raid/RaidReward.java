@@ -5,8 +5,6 @@ import com.dragonminez.LogUtil;
 import com.dragonminez.common.config.RaidDefinition;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -15,6 +13,8 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +60,7 @@ public final class RaidReward {
 			if (effect == null) continue;
 
 			int ticks = reward.durationTicksOr(20 * 600);
-			player.addEffect(new MobEffectInstance(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect), ticks, reward.amplifierOr(0), false, true, true));
+			player.addEffect(new MobEffectInstance(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect), ticks, reward.amplifierOr(0), false, true, true));
 			line(summary, Component.translatable("raid.dragonminez.rewards.effect",
 					Component.translatable(effect.getDescriptionId()), ticks / 20 / 60));
 		}
@@ -80,7 +80,7 @@ public final class RaidReward {
 		}
 	}
 
-	private static <T> T resolve(Registry<T> registry, String id, String what) {
+	private static <T> T resolve(net.minecraft.core.Registry<T> registry, String id, String what) {
 		if (id == null || id.isBlank()) return null;
 
 		ResourceLocation location = ResourceLocation.tryParse(id);
@@ -89,7 +89,7 @@ public final class RaidReward {
 			return null;
 		}
 
-		T value = registry.get(location);
+		T value = registry.getOptional(location).orElse(null);
 		if (value == null) {
 			LogUtil.warn(Env.SERVER, "Raid reward points at unknown {} '{}'; skipping it", what, id);
 		}

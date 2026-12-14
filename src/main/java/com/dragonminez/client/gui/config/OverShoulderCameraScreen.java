@@ -1,7 +1,6 @@
 package com.dragonminez.client.gui.config;
 
 import com.dragonminez.Reference;
-import com.dragonminez.client.gui.UnblurredScreen;
 import com.dragonminez.client.gui.buttons.AxisSlider;
 import com.dragonminez.client.gui.buttons.TexturedTextButton;
 import com.dragonminez.client.gui.character.util.ScaledScreen;

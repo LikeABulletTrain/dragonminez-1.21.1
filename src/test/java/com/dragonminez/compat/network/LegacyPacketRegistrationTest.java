@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.network.registration.HandlerThread;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -31,6 +32,10 @@ class LegacyPacketRegistrationTest {
         channel.registerMessage(7, TestPacket.class,
                 (packet, buffer) -> buffer.writeInt(packet.number()),
                 buffer -> new TestPacket(buffer.readInt()), (packet, context) -> {});
+        channel.messageBuilder(NetworkPacket.class, 9, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((packet, buffer) -> buffer.writeInt(packet.number()))
+                .decoder(buffer -> new NetworkPacket(buffer.readInt()))
+                .consumerNetworkThread((packet, context) -> {}).add();
         channel.messageBuilder(ExistingPacket.class, 8, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((packet, buffer) -> buffer.writeInt(packet.number()))
                 .decoder(buffer -> new ExistingPacket(buffer.readInt()))
@@ -49,6 +54,10 @@ class LegacyPacketRegistrationTest {
         assertTrue(registrar.serverbound.containsKey(serverbound));
         assertTrue(registrar.clientbound.containsKey(clientbound));
         assertTrue(registrar.clientbound.containsKey(id("8_existingpacket")));
+        assertEquals(HandlerThread.NETWORK, registrar.threads.get(id("9_networkpacket")));
+        assertEquals(HandlerThread.MAIN, registrar.threads.get(id("8_existingpacket")));
+        assertEquals(HandlerThread.MAIN, registrar.threads.get(serverbound));
+        assertEquals(HandlerThread.MAIN, registrar.threads.get(clientbound));
         assertFalse(registrar.clientbound.containsKey(id("8_existingpacket_s2c")));
         assertEquals(123, registrar.serverbound.get(serverbound).applyAsInt(123));
         assertEquals(-456, registrar.clientbound.get(clientbound).applyAsInt(-456));
@@ -60,10 +69,19 @@ class LegacyPacketRegistrationTest {
 
     private record TestPacket(int number) {}
     private record ExistingPacket(int number) {}
+    private record NetworkPacket(int number) {}
 
     private static final class RecordingRegistrar extends PayloadRegistrar {
         private final Map<ResourceLocation, IntUnaryOperator> serverbound = new HashMap<>();
         private final Map<ResourceLocation, IntUnaryOperator> clientbound = new HashMap<>();
+        private final Map<ResourceLocation, HandlerThread> threads = new HashMap<>();
+        private HandlerThread thread = HandlerThread.MAIN;
+
+        @Override
+        public PayloadRegistrar executesOn(HandlerThread thread) {
+            this.thread = thread;
+            return this;
+        }
 
         private RecordingRegistrar() {
             super("1.0");
@@ -74,6 +92,7 @@ class LegacyPacketRegistrationTest {
                 CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
                 IPayloadHandler<T> handler) {
             serverbound.put(type.id(), value -> roundTrip(type, codec, value));
+            threads.put(type.id(), thread);
             return this;
         }
 
@@ -82,6 +101,7 @@ class LegacyPacketRegistrationTest {
                 CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
                 IPayloadHandler<T> handler) {
             clientbound.put(type.id(), value -> roundTrip(type, codec, value));
+            threads.put(type.id(), thread);
             return this;
         }
 

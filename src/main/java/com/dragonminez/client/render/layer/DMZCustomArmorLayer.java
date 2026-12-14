@@ -25,9 +25,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.DyedItemColor;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import org.joml.Vector3f;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.neoforged.neoforge.common.CommonHooks;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -99,7 +102,7 @@ public class DMZCustomArmorLayer<T extends AbstractClientPlayer & GeoAnimatable>
             if (savedBoobas != null) savedBoobas.restore();
 
             poseStack.popPose();
-            if (renderType != null) bufferSource.getBuffer(renderType);
+            bufferSource.getBuffer(renderType);
             return;
         }
 
@@ -144,14 +147,14 @@ public class DMZCustomArmorLayer<T extends AbstractClientPlayer & GeoAnimatable>
 
         if (savedArmorBoobas != null) savedArmorBoobas.restore();
 
-        if (renderType != null) bufferSource.getBuffer(renderType);
+        bufferSource.getBuffer(renderType);
     }
 
     private float resolveBoobScale(StatsData stats) {
         Character c = stats.getCharacter();
         String gender = c.getGender() != null ? c.getGender().toLowerCase() : "";
         boolean isFemale = gender.equals("female") || c.getBodyType() == 1;
-        return isFemale ? Math.max(0.75f, Math.min(1.25f, c.getBoobScale())) : 1.0f;
+        return isFemale ? Math.max(0.0f, Math.min(1.25f, c.getBoobScale())) : 1.0f;
     }
 
     private ItemStack resolveChestArmorStack(T animatable) {
@@ -357,7 +360,7 @@ public class DMZCustomArmorLayer<T extends AbstractClientPlayer & GeoAnimatable>
             if (itemRegistryName != null) domain = itemRegistryName.getNamespace();
         }
         String typeSuffix = (type == null || type.isEmpty()) ? "" : "_" + type;
-        String textureLocation = String.format("%s:textures/models/armor/%s_layer_1%s.png", domain, materialName, typeSuffix);
+        String textureLocation = net.minecraft.network.chat.Component.translatable("text.dragonminez.format.6e0f4b1387", domain, materialName, typeSuffix).getString();
         return ResourceLocation.parse(textureLocation);
     }
 

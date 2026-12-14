@@ -1,10 +1,10 @@
 package com.dragonminez.client.render.shader;
 
+import lombok.*;
 import com.dragonminez.client.render.util.ModRenderTypes;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexMultiConsumer;
@@ -20,7 +20,9 @@ public final class TransformationMaskBufferSource implements MultiBufferSource {
 	@Nullable
 	private MultiBufferSource delegate;
 	private boolean maskCaptureEnabled = true;
+@Setter
 	private boolean includeOriginal = true;
+@Setter
 	private boolean forceCaptureAll = false;
 	private boolean maskCaptureBlocked = false;
 	private int packedR = 255;
@@ -66,6 +68,25 @@ public final class TransformationMaskBufferSource implements MultiBufferSource {
 		this.packedB = packChannel(primaryB, secondaryB);
 	}
 
+	/** Submit one geometry stream to the visible pass and every nested contour mask.
+	 * Capture flags are scoped to obtaining the consumer, never leaked to later FX layers. */
+	public VertexConsumer captureBuffer(RenderType renderType) {
+		boolean enabled = this.maskCaptureEnabled;
+		boolean blocked = this.maskCaptureBlocked;
+		MultiBufferSource original = this.delegate;
+		this.maskCaptureEnabled = true;
+		this.maskCaptureBlocked = false;
+		if (original instanceof TransformationMaskBufferSource inner)
+			this.delegate = inner::captureBuffer;
+		try {
+			return getBuffer(renderType);
+		} finally {
+			this.delegate = original;
+			this.maskCaptureEnabled = enabled;
+			this.maskCaptureBlocked = blocked;
+		}
+	}
+
 	@Override
 	public VertexConsumer getBuffer(RenderType renderType) {
 		boolean capture = !this.maskCaptureBlocked && (this.maskCaptureEnabled || this.forceCaptureAll);
@@ -76,14 +97,7 @@ public final class TransformationMaskBufferSource implements MultiBufferSource {
 			}
 			return this.delegate.getBuffer(renderType);
 		}
-		// Name tags / GUI text must never be captured into the NEW_ENTITY mask buffer:
-		// font glyphs omit UV1/Normal and crash BufferBuilder under forceCaptureAll.
-		if (isNonGeometryRenderType(renderType)) {
-			if (this.delegate == null || !this.includeOriginal) {
-				return EmptyVertexConsumer.INSTANCE;
-			}
-			return this.delegate.getBuffer(renderType);
-		}
+
 		if (this.delegate == null) {
 			VertexConsumer maskDelegate = this.getMaskBuffer(maskRenderType);
 			return new TransformationMaskVertexConsumer(maskDelegate, this.packedR, this.packedG, this.packedB, 255);
@@ -131,6 +145,7 @@ public final class TransformationMaskBufferSource implements MultiBufferSource {
 		return maskBuffer.builder;
 	}
 
+
 	public void setIncludeOriginal(boolean includeOriginal) {
 		this.includeOriginal = includeOriginal;
 	}
@@ -139,20 +154,11 @@ public final class TransformationMaskBufferSource implements MultiBufferSource {
 		this.forceCaptureAll = forceCaptureAll;
 	}
 
+
 	private static int packChannel(float primary, float secondary) {
 		int p = Math.max(0, Math.min(255, Math.round(primary * 255.0f)));
 		int s = Math.max(0, Math.min(255, Math.round(secondary * 255.0f)));
 		return (p & 0xF0) | ((s >> 4) & 0x0F);
-	}
-
-	/**
-	 * Render types used for fonts, lines, particles, etc. that are unsafe to remap
-	 * into the transformation mask NEW_ENTITY format.
-	 */
-	private static boolean isNonGeometryRenderType(RenderType renderType) {
-		// The debug string includes texture state, so searching for "text" also
-		// rejects textured entity geometry. Only entity vertices fit the mask.
-		return renderType == null || renderType.format() != DefaultVertexFormat.NEW_ENTITY;
 	}
 
 	private static final class MaskBuffer {

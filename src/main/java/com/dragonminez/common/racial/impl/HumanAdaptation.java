@@ -9,8 +9,6 @@ import com.dragonminez.common.racial.RacialContext;
 import com.dragonminez.common.racial.RacialData;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.character.Cooldowns;
-import com.dragonminez.common.util.AttributeMods;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -23,8 +21,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import java.util.UUID;
 
 public class HumanAdaptation implements RacialAbility {
-	private static final UUID ADRENALINE_ATTACK_SPEED_UUID = UUID.fromString("a1e1a4a0-3b3e-4a1e-9b1d-adde5a1177ac");
-	private static final UUID ADRENALINE_MOVE_SPEED_UUID = UUID.fromString("a1e1a4a0-3b3e-4a1e-9b1d-adde5a1177ad");
+	private static final net.minecraft.resources.ResourceLocation ADRENALINE_ATTACK_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/a1e1a4a0-3b3e-4a1e-9b1d-adde5a1177ac");
+	private static final net.minecraft.resources.ResourceLocation ADRENALINE_MOVE_SPEED_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/a1e1a4a0-3b3e-4a1e-9b1d-adde5a1177ad");
 
 	@Override
 	public String id() {
@@ -134,18 +132,18 @@ public class HumanAdaptation implements RacialAbility {
 		NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
 	}
 
-	private static void applyModifier(ServerPlayer player, Holder<Attribute> attribute, UUID uuid, String name, double amount) {
+	private static void applyModifier(ServerPlayer player, net.minecraft.core.Holder<Attribute> attribute, net.minecraft.resources.ResourceLocation uuid, String name, double amount) {
 		AttributeInstance instance = player.getAttribute(attribute);
 		if (instance == null) return;
-		if (instance.getModifier(AttributeMods.id(uuid)) != null) instance.removeModifier(AttributeMods.id(uuid));
-		instance.addTransientModifier(AttributeMods.of(uuid, name, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		if (instance.getModifier(uuid) != null) instance.removeModifier(uuid);
+		instance.addTransientModifier(new AttributeModifier(uuid, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 	}
 
 	private static void removeModifiers(ServerPlayer player) {
 		AttributeInstance attackSpeed = player.getAttribute(Attributes.ATTACK_SPEED);
-		if (attackSpeed != null && attackSpeed.getModifier(AttributeMods.id(ADRENALINE_ATTACK_SPEED_UUID)) != null) attackSpeed.removeModifier(AttributeMods.id(ADRENALINE_ATTACK_SPEED_UUID));
+		if (attackSpeed != null && attackSpeed.getModifier(ADRENALINE_ATTACK_SPEED_UUID) != null) attackSpeed.removeModifier(ADRENALINE_ATTACK_SPEED_UUID);
 
 		AttributeInstance moveSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-		if (moveSpeed != null && moveSpeed.getModifier(AttributeMods.id(ADRENALINE_MOVE_SPEED_UUID)) != null) moveSpeed.removeModifier(AttributeMods.id(ADRENALINE_MOVE_SPEED_UUID));
+		if (moveSpeed != null && moveSpeed.getModifier(ADRENALINE_MOVE_SPEED_UUID) != null) moveSpeed.removeModifier(ADRENALINE_MOVE_SPEED_UUID);
 	}
 }

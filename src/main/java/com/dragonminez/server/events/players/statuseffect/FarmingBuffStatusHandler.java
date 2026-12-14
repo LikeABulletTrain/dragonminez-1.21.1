@@ -3,7 +3,6 @@ package com.dragonminez.server.events.players.statuseffect;
 import com.dragonminez.common.init.MainEffects;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.server.events.players.IStatusEffectHandler;
-import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 
@@ -23,7 +22,7 @@ public class FarmingBuffStatusHandler implements IStatusEffectHandler {
 		syncStatBonus(player, data, MainEffects.HERMIT_FERN, "VIT", "VIT", "hermit_fern", false);
 	}
 
-	private void syncStatBonus(ServerPlayer player, StatsData data, Holder<MobEffect> effect,
+	private void syncStatBonus(ServerPlayer player, StatsData data, net.minecraft.core.Holder<MobEffect> effect,
 	                           String bonusStat, String checkStat, String bonusName, boolean split) {
 		boolean active = player.hasEffect(effect);
 		boolean present = data.getBonusStats().hasBonus(checkStat, bonusName);

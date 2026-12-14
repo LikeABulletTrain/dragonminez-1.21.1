@@ -1,14 +1,17 @@
 package com.dragonminez.common.util.types.items;
 
-import com.dragonminez.common.util.gson.GsonUtils;
+import lombok.*;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.google.gson.JsonSyntaxException;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import com.google.gson.GsonBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.RegistryAccess;
 
 /**
  * A plain item stack described in JSON: an id and a count.
@@ -22,22 +25,19 @@ import net.minecraft.core.RegistryAccess;
  * {@link #getItemStack()} never throws: it runs during gameplay, and an id that is not
  * registered on this instance — a missing addon, say — must not take a server tick with it.
  */
+@Getter
+@Setter
+@NoArgsConstructor
 public class GenericItemDTO {
+
 	public static final String ITEM_TYPE = "generic_item";
+
 	protected String itemType;
 	protected ResourceLocation itemId;
 	protected int count = 1;
 
 	public GenericItemDTO(ResourceLocation itemId, int count) {
 		this(ITEM_TYPE, itemId, count);
-	}
-
-	public GenericItemDTO(String itemId, int count) {
-		this(ITEM_TYPE, ResourceLocation.parse(itemId), count);
-	}
-
-	public GenericItemDTO(String itemType, String itemId, int count) {
-		this(itemType, ResourceLocation.parse(itemId), count);
 	}
 
 	public GenericItemDTO(Item item, int count) {
@@ -57,15 +57,11 @@ public class GenericItemDTO {
 	 */
 	public void validate() {
 		if (this.itemId == null) {
-			throw new JsonSyntaxException(errorPrefix() + " \'itemId\' must not be null.");
+			throw new JsonSyntaxException(errorPrefix() + " 'itemId' must not be null.");
 		}
 		if (this.count < 1) {
-			throw new JsonSyntaxException(errorPrefix() + " \'count\' must be at least 1, but was " + this.count + ".");
+			throw new JsonSyntaxException(errorPrefix() + " 'count' must be at least 1, but was " + this.count + ".");
 		}
-	}
-
-	public String toJson() {
-		return GsonUtils.GSON.toJson(this, GenericItemDTO.class);
 	}
 
 	/**
@@ -80,50 +76,19 @@ public class GenericItemDTO {
 		return new ItemStack(item, Math.max(1, this.count));
 	}
 
-	public ItemStack getItemStack(RegistryAccess registryAccess) {
-		return getItemStack();
-	}
-
 	protected final Item resolveItem() {
 		if (this.itemId == null) {
 			LogUtil.warn(Env.COMMON, "{} has no item id, skipping.", this.getClass().getSimpleName());
 			return null;
 		}
 		if (!BuiltInRegistries.ITEM.containsKey(this.itemId)) {
-			LogUtil.warn(Env.COMMON, "Unknown item \'{}\', skipping.", this.itemId);
+			LogUtil.warn(Env.COMMON, "Unknown item '{}', skipping.", this.itemId);
 			return null;
 		}
 		return BuiltInRegistries.ITEM.get(this.itemId);
 	}
 
 	protected final String errorPrefix() {
-		return this.getClass().getSimpleName() + " \'" + this.itemId + "\':";
-	}
-
-	public String getItemType() {
-		return this.itemType;
-	}
-
-	public ResourceLocation getItemId() {
-		return this.itemId;
-	}
-
-	public int getCount() {
-		return this.count;
-	}
-
-	public void setItemType(final String itemType) {
-		this.itemType = itemType;
-	}
-
-	public void setItemId(final ResourceLocation itemId) {
-		this.itemId = itemId;
-	}
-
-	public void setCount(final int count) {
-		this.count = count;
-	}
-
-	public GenericItemDTO() {
+		return this.getClass().getSimpleName() + " '" + this.itemId + "':";
 	}
 }

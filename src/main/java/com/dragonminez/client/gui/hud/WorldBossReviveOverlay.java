@@ -7,12 +7,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.client.gui.LayeredDraw;
 
 public class WorldBossReviveOverlay {
 	private static final ResourceLocation CHARGE_HUD_TEXTURE = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/hud/kicharge_hud.png");
@@ -28,7 +28,10 @@ public class WorldBossReviveOverlay {
 	private static final HudSmoother ALPHA = new HudSmoother(0.1f, 0.01f);
 
 	public static final LayeredDraw.Layer HUD_WORLDBOSS_REVIVE = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, width, height);
 	};
 
 	private static void render(GuiGraphics guiGraphics, int width, int height) {
@@ -68,7 +71,7 @@ public class WorldBossReviveOverlay {
 		int color = (alphaChannel << 24) | (TEXT_COLOR & 0xFFFFFF);
 		MutableComponent label = Component.translatable("gui.dragonminez.worldboss.revive.casting", ClientWorldBossState.Player.castTargetName())
 				.withStyle(Style.EMPTY.withFont(DMZ_FONT));
-		MutableComponent percent = Component.literal(Math.round(progress * 100.0f) + "%").withStyle(Style.EMPTY.withFont(DMZ_FONT));
+		MutableComponent percent = net.minecraft.network.chat.Component.translatable("text.dragonminez.worldbossreviveoverlay.eaf8695fa7" , Math.round(progress * 100.0f)).withStyle(Style.EMPTY.withFont(DMZ_FONT));
 		int percentY = Math.round(y) - 4 - font.lineHeight;
 		int labelY = percentY - 2 - font.lineHeight;
 		guiGraphics.drawString(font, label, (width - font.width(label)) / 2, labelY, color, true);

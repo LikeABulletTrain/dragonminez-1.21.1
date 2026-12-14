@@ -22,3 +22,31 @@ On quest load, replace only BIOME objects whose `biome` is exactly `#neoforge:is
 ## Verification
 
 Regression coverage includes nested/current-version/custom quest files, exact backups, idempotence, unrelated tags and malformed JSON. Native GameTests cover punch machines and vehicle seating. Published build evidence and remaining runtime limits are recorded in the release notes after validation; upstream validation reports are not proof of this integration.
+
+## Full feature branch
+
+`integrate/lueefr-hotfix-37` merges the pinned Hotfix 37 history after the fixes commit. It imports the gameplay/configuration systems, resources, public APIs and Lua runtime from lueefr. The fixes-only branch remains independent of this merge and is suitable for updating the existing port PR separately.
+
+Integration decisions:
+
+- Retain original workflow files, Java 21 / NeoForge 21.1.248, dependency versions, MariaDB relocation, tests and `dragonminez-2.2.1.jar` packaging.
+- Retain every Ragnarok compatibility helper, strict protocol predicates, bidirectional legacy registration and the null-safe Broly Z helmet lookup. Adapt upstream network-thread handling without dropping legacy APIs.
+- Keep the original 147 packet registration IDs; append the eight new packets. Revision 25 and a class fingerprint distinguish this layout from upstream revision 24 and older port jars. Client and server must run the same feature jar.
+- Keep camera capture invalidation and crosshair projection from our port; add upstream body-scale-aware camera offsets.
+- Advance quest defaults to 2.2.2 so existing 2.2.1 defaults receive feature backfills, with backups and customizations preserved. The mod/jar version remains 2.2.1. On this feature branch the snowy-tag repair joins the validated content-schema migration: exact original bytes are backed up under `oldBackup`, and persistence uses the existing migration transaction. This differs from the fixes-only standalone `.snowy-biome.bak` repair.
+- Keep upstream permanent punch-machine effects and the incoming-damage handler together. The fixes branch instead adapts the protection to its existing Pre-event combat pipeline.
+- Exclude upstream workflow/tooling files, Graphify output, crash logs, development journals and historical validation claims. Import user/API documentation and third-party licenses.
+- The XenoNPC deliverable is a guide only; no bridge code, dependency jar or XenoPixels worktree files are changed.
+
+The merge retains original DMZ/lueefr author history and credits, with integration commits authored using this repository's configured human identity.
+
+Retained local stat field storage, long stat budgets, attribute ceilings, async-load safeguards, health/pool restoration and the pinned NeoForge respawn hook. These are pre-existing port fixes that the feature source predates.
+
+Native tests also caught one-point resource costs being snapped back to full; keep high-pool precision without erasing small costs.
+
+## Integration verification
+
+- Fixes-only branch: 17 unit tests and five native server GameTests passed; local build and both GitHub workflows passed. The published jar was downloaded and its SHA-256 matched the release asset digest.
+- Feature branch: 91 unit tests and 124 native server GameTests passed, including the complete 147-slot legacy packet layout, eight appended packets, network-thread handling, deferred strict protocol validation, NBT stat retention, pinned respawn target, quest backups/backfills, Lua resource spending and the imported gameplay/API coverage.
+- Packaging checks verify all 26 compatibility and 29 public API top-level classes, nested LuaJ, MariaDB relocation and bundled license notices. Lua editor declarations are regenerated from the runtime vocabulary.
+- No manual client/modpack rendering validation was performed. The feature release is a prerelease; use the same feature jar on client and server. CI/release links and published jar checksums are recorded in release notes.

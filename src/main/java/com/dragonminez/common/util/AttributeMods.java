@@ -10,6 +10,8 @@ import java.util.UUID;
 public final class AttributeMods {
 	private AttributeMods() {}
 
+    public static ResourceLocation id(ResourceLocation id) { return id; }
+    public static AttributeModifier of(ResourceLocation id, String name, double amount, AttributeModifier.Operation op) { return new AttributeModifier(id, amount, op); }
 	public static ResourceLocation id(String path) {
 		return ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, path);
 	}

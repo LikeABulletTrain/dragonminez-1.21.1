@@ -1,11 +1,13 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
 import java.util.function.Supplier;
+@Getter
 
 public class StoryToastS2C {
 
@@ -58,25 +60,5 @@ public class StoryToastS2C {
 	public static void handle(StoryToastS2C msg, Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleStoryToastPacket(msg)));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public ToastEventType getEventType() {
-		return this.eventType;
-	}
-
-	public String getQuestId() {
-		return this.questId;
-	}
-
-	public int getObjectiveIndex() {
-		return this.objectiveIndex;
-	}
-
-	public int getObjectiveProgress() {
-		return this.objectiveProgress;
-	}
-
-	public int getObjectiveRequired() {
-		return this.objectiveRequired;
 	}
 }

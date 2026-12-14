@@ -1,5 +1,6 @@
 package com.dragonminez.common.network.C2S;
 
+import lombok.*;
 import com.dragonminez.Env;
 import com.dragonminez.LogUtil;
 import com.dragonminez.common.combat.logic.knockback.ConfigurableKnockback;
@@ -8,13 +9,15 @@ import com.dragonminez.common.combat.logic.player.MeleeWindupTracker;
 import com.dragonminez.common.combat.logic.player.PlayerAttackHelper;
 import com.dragonminez.common.combat.logic.player.PlayerAttackProperties;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
+import com.dragonminez.common.combat.weapon.WeaponAttributes;
+import com.dragonminez.common.training.MinigameSessionManager;
+import lombok.Getter;
 import com.dragonminez.common.combat.util.SoundHelper;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.network.S2C.MeleeAnimationS2C;
-import com.dragonminez.common.combat.weapon.WeaponAttributes;
-import com.dragonminez.common.training.MinigameSessionManager;
+import com.dragonminez.common.stats.StatsCapability;
+import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,6 +30,7 @@ import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import io.netty.handler.codec.DecoderException;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -36,9 +40,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+@Getter
 
 public class CombatAttackRequestC2S {
+
 	public static final int MAX_ENTITY_IDS = 64;
+
 	private final int comboCount;
 	private final boolean isSneaking;
 	private final int selectedSlot;
@@ -90,9 +97,8 @@ public class CombatAttackRequestC2S {
 		ctx.get().setPacketHandled(true);
 	}
 
-	private static final UUID SWEEPING_MODIFIER_UUID = UUID.fromString("99435a26-9fa8-48b4-a8eb-8438bf228eb3");
-	private static final String LAST_MELEE_ATTACK_TIME_TAG = "dmz_last_melee_attack_time";
-	private static final int ATTACK_RATE_TOLERANCE_TICKS = 2;
+    private static final net.minecraft.resources.ResourceLocation SWEEPING_MODIFIER_UUID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/99435a26-9fa8-48b4-a8eb-8438bf228eb3");
+
 	private static final Map<UUID, int[]> LAST_COMBO = new ConcurrentHashMap<>();
 
 	public static void clearCombo(UUID uuid) {
@@ -103,7 +109,7 @@ public class CombatAttackRequestC2S {
 		int[] last = LAST_COMBO.get(player.getUUID());
 		int effective = 0;
 		if (requested > 0 && last != null && requested - 1 == last[0]) effective = last[1] + 1;
-		LAST_COMBO.put(player.getUUID(), new int[] {requested, effective});
+		LAST_COMBO.put(player.getUUID(), new int[]{requested, effective});
 		return effective;
 	}
 
@@ -112,15 +118,11 @@ public class CombatAttackRequestC2S {
 			if (player.isDeadOrDying() || player.isSpectator()) return;
 			int selectedSlot = request.getSelectedSlot();
 			int[] entityIds = Arrays.stream(request.getEntityIds()).distinct().toArray();
+
 			if (selectedSlot != player.getInventory().selected) {
 				LogUtil.warn(Env.SERVER, "Player {} tried to attack with mismatched selected slot", player.getName().getString());
 				return;
 			}
-			long gameTime = player.level().getGameTime();
-			long lastAttackTime = player.getPersistentData().getLong(LAST_MELEE_ATTACK_TIME_TAG);
-			int minInterval = Math.max(0, (int) Math.floor(player.getCurrentItemAttackStrengthDelay()) - ATTACK_RATE_TOLERANCE_TICKS);
-			if (lastAttackTime > 0 && gameTime - lastAttackTime < minInterval) return;
-			player.getPersistentData().putLong(LAST_MELEE_ATTACK_TIME_TAG, gameTime);
 			int comboCount = resolveComboCount(player, request.getComboCount());
 			((PlayerAttackProperties) player).setComboCount(comboCount);
 			var hand = PlayerAttackHelper.getCurrentAttack(player, comboCount);
@@ -128,21 +130,13 @@ public class CombatAttackRequestC2S {
 				((PlayerAttackProperties) player).setComboCount(-1);
 				return;
 			}
-			if (player.level() instanceof ServerLevel serverLevel) {
-				SoundHelper.playSound(serverLevel, player, player, hand.attack().swingSound());
-			}
-			float cooldownTicks = PlayerAttackHelper.getAttackCooldownTicksCapped(player);
-			float animSpeedMultiplier = 12.0F / Math.max(cooldownTicks, 0.001F);
-			animSpeedMultiplier = Math.max(0.55F, Math.min(1.35F, animSpeedMultiplier));
-			String animName = hand.attack() != null ? hand.attack().animation() : "";
-			boolean isOffhand = hand.isOffHand();
-			var animPacket = new MeleeAnimationS2C(player.getId(), animName, isOffhand, animSpeedMultiplier);
-			NetworkHandler.sendToTrackingEntity(animPacket, player);
+
 			List<WeaponAttributes.Attack> reachAttacks = new ArrayList<>(2);
 			reachAttacks.add(hand.attack());
 			var requestedHand = PlayerAttackHelper.getCurrentAttack(player, request.getComboCount());
 			if (requestedHand != null && requestedHand.attack() != hand.attack()) reachAttacks.add(requestedHand.attack());
 			List<MeleeTargetValidator.Aim> aims = MeleeTargetValidator.candidateAims(player, request.getArrivalPitch(), request.getArrivalYaw());
+
 			if (hand.isOffHand()) PlayerAttackHelper.setAttributesForOffHandAttack(player, true);
 			Multimap<net.minecraft.core.Holder<Attribute>, AttributeModifier> comboAttributes = null;
 			if (hand.attack().damageMultiplier() != 1.0) {
@@ -174,12 +168,16 @@ public class CombatAttackRequestC2S {
 				if (entity == null) continue;
 				Entity owner = TargetHelper.resolveHittable(entity);
 				if (struckOwners.contains(owner)) continue;
+
 				if (!TargetHelper.isAttackableMount(entity) && player.getVehicle() == entity) continue;
 				double maxRange = PlayerAttackHelper.getEffectiveAttackRange(player, hand.attributes().attackRange());
 				TargetHelper.Relation relation = TargetHelper.getRelation(player, entity);
-				if (!TargetHelper.canAttack(player, entity, maxRange + 4.0, aims)) continue;
-				if (player.distanceToSqr(entity) <= (maxRange * maxRange) + 16.0 && MeleeTargetValidator.canHit(player, entity, reachAttacks, maxRange, aims)) {
+				if (!TargetHelper.canAttack(player, entity, maxRange + 4.0D, aims)) continue;
+
+				if (player.distanceToSqr(entity) <= (maxRange * maxRange) + 16.0
+						&& MeleeTargetValidator.canHit(player, entity, reachAttacks, maxRange, aims)) {
 					struckOwners.add(owner);
+
 					if (firstHit) {
 						player.getPersistentData().putBoolean("dmz_first_hit", true);
 						firstHit = false;
@@ -203,33 +201,5 @@ public class CombatAttackRequestC2S {
 			}
 			((PlayerAttackProperties) player).setComboCount(-1);
 		});
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getComboCount() {
-		return this.comboCount;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isSneaking() {
-		return this.isSneaking;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int getSelectedSlot() {
-		return this.selectedSlot;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public int[] getEntityIds() {
-		return this.entityIds;
-	}
-
-	public float getArrivalPitch() {
-		return this.arrivalPitch;
-	}
-
-	public float getArrivalYaw() {
-		return this.arrivalYaw;
 	}
 }

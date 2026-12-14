@@ -32,15 +32,20 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -232,9 +237,8 @@ public class DragonBallsHandler {
 				Block expected = definition.getBlockForStar(star);
 				if (expected != null) {
 					for (BlockPos pos : new ArrayList<>(data.getActiveBalls(setId, star))) {
-						if ((pos.getX() >> 4) == chunkPos.x && (pos.getZ() >> 4) == chunkPos.z) {
-							if (!chunk.getBlockState(pos).is(expected)) dropStaleBall(level, data, definition, star, pos);
-							else if (MainGameRules.isInMasterStructure(level, pos)) relocateBall(level, data, definition, star, pos);
+						if ((pos.getX() >> 4) == chunkPos.x && (pos.getZ() >> 4) == chunkPos.z && !chunk.getBlockState(pos).is(expected)) {
+							dropStaleBall(level, data, definition, star, pos);
 						}
 					}
 				}
@@ -250,10 +254,8 @@ public class DragonBallsHandler {
 
 	@SubscribeEvent
 	public static void onLevelTick(LevelTickEvent.Post event) {
-		if (event.getLevel().isClientSide) return;
-		if (event.getLevel() instanceof ServerLevel level) {
-			if (level.getGameTime() % MAINTENANCE_INTERVAL == 0) maintainLevel(level);
-		}
+		if (!(event.getLevel() instanceof ServerLevel level)) return;
+		if (level.getGameTime() % MAINTENANCE_INTERVAL == 0) maintainLevel(level);
 		while (!generationQueue.isEmpty()) {
 			Runnable task = generationQueue.poll();
 			if (task != null) task.run();

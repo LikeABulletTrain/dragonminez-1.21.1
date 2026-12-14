@@ -1,5 +1,6 @@
 package com.dragonminez.client.render.effects;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.clash.ClientBeamClashState;
 import com.dragonminez.client.gui.hud.HudRender;
@@ -15,9 +16,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
-@EventBusSubscriber(modid = Reference.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Reference.MOD_ID, value = Dist.CLIENT)
 public final class BeamClashScreenRenderer {
 	private static final FullscreenPostEffect EFFECT = new FullscreenPostEffect(
 			ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "shaders/post/beam_clash.json"), "beam clash speed lines");
@@ -49,25 +50,25 @@ public final class BeamClashScreenRenderer {
 		if (EFFECT.isLoadFailed()) return;
 
 		boolean iris = IrisCompat.isShaderPackInUse(mc.level.getGameTime());
-		float seconds = ((mc.level.getGameTime() % 24000L) + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.0f;
+		float seconds = ((mc.level.getGameTime() % 24000L) + event.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0f;
 
 		if (iris) mc.getMainRenderTarget().bindWrite(false);
-		EFFECT.process(event.getPartialTick().getGameTimeDeltaPartialTick(false), !iris, effect -> {
+		EFFECT.process(event.getPartialTick().getGameTimeDeltaPartialTick(true), !iris, effect -> {
 			effect.safeGetUniform("Intensity").set(intensity);
 			effect.safeGetUniform("Seconds").set(seconds);
 		});
 	}
 
 	@SubscribeEvent
-	public static void onRenderOverlay(RenderGuiLayerEvent.Post event) {
-		if (!VanillaGuiLayers.CAMERA_OVERLAYS.equals(event.getName())) return;
+	public static void onRenderOverlay(RenderGuiLayerEvent.Pre event) {
+		if (!net.neoforged.neoforge.client.gui.VanillaGuiLayers.CAMERA_OVERLAYS.equals(event.getName())) return;
 		if (!EFFECT.isLoadFailed()) return;
 		float intensity = INTENSITY.value();
 		if (intensity <= 0.004f) return;
 
 		GuiGraphics graphics = event.getGuiGraphics();
-		int width = graphics.guiWidth();
-		int height = graphics.guiHeight();
+		int width = event.getGuiGraphics().guiWidth();
+		int height = event.getGuiGraphics().guiHeight();
 		float band = Math.min(width, height) * FALLBACK_BORDER_SHARE;
 		int edge = HudRender.argb(0.6f * intensity, FALLBACK_INK);
 		int clear = HudRender.argb(0.0f, FALLBACK_INK);

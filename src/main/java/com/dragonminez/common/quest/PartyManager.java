@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest;
 
+import lombok.*;
 import com.dragonminez.Reference;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.network.NetworkHandler;
@@ -11,6 +12,7 @@ import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.server.world.data.PartySavedData;
 import com.dragonminez.server.world.tournament.Tournament;
+import lombok.Getter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -23,6 +25,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+
 import net.neoforged.fml.common.EventBusSubscriber;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +55,7 @@ public final class PartyManager {
         String entry = player.getScoreboardName();
         PlayerTeam current = scoreboard.getPlayersTeam(entry);
         if (current != null && !current.getName().startsWith(TEAM_PREFIX)) return;
+
         String teamName = getTeamName(partyId);
         PlayerTeam team = scoreboard.getPlayerTeam(teamName);
         if (team == null) {
@@ -79,8 +84,10 @@ public final class PartyManager {
 
     public static void setTournamentFriendlyFire(MinecraftServer server, UUID partyId, boolean bouting) {
         if (server == null || partyId == null) return;
+
         if (bouting) BOUTING_PARTIES.add(partyId);
-         else BOUTING_PARTIES.remove(partyId);
+        else BOUTING_PARTIES.remove(partyId);
+
         PartySavedData.PartyInstance party = PartySavedData.get(server).getParty(partyId);
         if (party != null) {
             applyFriendlyFire(server, party);
@@ -173,6 +180,7 @@ public final class PartyManager {
         if (party != null && party.getLeaderId().equals(leader.getUUID())) {
             party.setPvpEnabled(!party.isPvpEnabled());
             data.setDirty();
+
             applyFriendlyFire(leader.getServer(), party);
             syncPartyToOnlineMembers(leader.getServer(), party);
             String state = party.isPvpEnabled() ? "✓" : "✕";
@@ -245,6 +253,7 @@ public final class PartyManager {
         StatsData leaderData = getStatsData(leader);
         StatsData targetData = getStatsData(target);
         if (leaderData == null || targetData == null) return false;
+
         return Math.abs(leaderData.getLevel() - targetData.getLevel()) <= maxGap;
     }
 
@@ -252,19 +261,23 @@ public final class PartyManager {
         if (inviter.getUUID().equals(invitee.getUUID())) return InviteRequestResult.CANNOT_INVITE_SELF;
         UUID inviterParty = getPartyId(inviter);
         if (inviterParty != null && inviterParty.equals(getPartyId(invitee))) return InviteRequestResult.ALREADY_IN_PARTY;
+
         if (isPartyLocked(inviter) || isInTournament(invitee)) return InviteRequestResult.TOURNAMENT_ACTIVE;
+
         ServerPlayer resolvedLeader = isInParty(inviter) ? getPartyLeader(inviter) : inviter;
         if (resolvedLeader != null && !validateLevelGap(resolvedLeader, invitee)) return InviteRequestResult.LEVEL_GAP;
         if (resolvedLeader != null && difficultyOf(resolvedLeader).ordinal() < difficultyOf(invitee).ordinal()) {
             return InviteRequestResult.DIFFICULTY_TOO_LOW;
         }
+
         int maxMembers = maxMembers();
         if (maxMembers != -1 && (maxMembers < 2 || getPartySize(inviter) >= maxMembers)) return InviteRequestResult.PARTY_FULL;
+
         if (isInParty(inviter) && !isPartyLeader(inviter)) {
             ServerPlayer leader = getPartyLeader(inviter);
             if (leader != null) {
                 Component acceptBtn = Component.translatable("quest.dmz.party.invite.button").withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dmzparty invite " + invitee.getGameProfile().getName())));
-                leader.sendSystemMessage(Component.translatable("quest.dmz.party.invite.suggest", inviter.getGameProfile().getName(), invitee.getGameProfile().getName()).append(Component.literal(" ")).append(acceptBtn));
+                leader.sendSystemMessage(Component.translatable("quest.dmz.party.invite.suggest", inviter.getGameProfile().getName(), invitee.getGameProfile().getName()).append(net.minecraft.network.chat.Component.translatable("text.dragonminez.partymanager.36a9e7f1c9")).append(acceptBtn));
                 return InviteRequestResult.SUGGESTED;
             }
             return InviteRequestResult.NO_PERMISSION;
@@ -279,7 +292,14 @@ public final class PartyManager {
         if (leader == null) leader = inviter;
         PlayerQuestData inviteeQuestData = getQuestData(invitee);
         long expiresAt = System.currentTimeMillis() + INVITE_DURATION_MS;
-        inviteeQuestData.addPendingPartyInvite(new PlayerQuestData.PartyInviteData(inviter.getUUID(), partyId, leader.getUUID(), inviter.getGameProfile().getName(), expiresAt, getQuestData(leader).getDifficulty()));
+        inviteeQuestData.addPendingPartyInvite(new PlayerQuestData.PartyInviteData(
+                inviter.getUUID(),
+                partyId,
+                leader.getUUID(),
+                inviter.getGameProfile().getName(),
+                expiresAt,
+                getQuestData(leader).getDifficulty()
+        ));
         syncSelf(invitee);
         NetworkHandler.sendToPlayer(new PartyInviteToastS2C(inviter.getGameProfile().getName()), invitee);
     }
@@ -292,10 +312,13 @@ public final class PartyManager {
         return acceptInvite(invitee, confirmedDifficultyChange, null);
     }
 
-    public static InviteAcceptResult acceptInvite(ServerPlayer invitee, boolean confirmedDifficultyChange, UUID partyId) {
+    public static InviteAcceptResult acceptInvite(ServerPlayer invitee, boolean confirmedDifficultyChange,
+                                                  UUID partyId) {
         PlayerQuestData inviteeQuestData = getQuestData(invitee);
         PlayerQuestData.PartyInviteData invite = inviteeQuestData.getPendingPartyInvite(partyId);
+
         if (invite == null) return InviteAcceptResult.INVALID;
+
         MinecraftServer server = invitee.getServer();
         PartySavedData data = PartySavedData.get(server);
         PartySavedData.PartyInstance party = data.getParty(invite.getPartyId());
@@ -304,21 +327,26 @@ public final class PartyManager {
             syncSelf(invitee);
             return InviteAcceptResult.PARTY_DISBANDED;
         }
+
         if (isInTournament(invitee) || isPartyInTournament(server, party)) {
             return InviteAcceptResult.TOURNAMENT_ACTIVE;
         }
+
         if (invite.isExpired()) {
             inviteeQuestData.removePendingPartyInvite(invite.getPartyId());
             syncSelf(invitee);
             return InviteAcceptResult.EXPIRED;
         }
+
         ServerPlayer leader = server.getPlayerList().getPlayer(party.getLeaderId());
         if (leader == null) {
             inviteeQuestData.removePendingPartyInvite(invite.getPartyId());
             syncSelf(invitee);
             return InviteAcceptResult.LEADER_OFFLINE;
         }
+
         if (!validateLevelGap(leader, invitee)) return InviteAcceptResult.LEVEL_GAP;
+
         int maxMembers = maxMembers();
         if (maxMembers != -1 && party.getMembers().size() >= maxMembers) {
             inviteeQuestData.removePendingPartyInvite(invite.getPartyId());
@@ -335,7 +363,7 @@ public final class PartyManager {
         }
         inviteeQuestData.clearPendingPartyInvite();
         if (isPartyOwner(invitee) && getPartySize(invitee) > 1) PartyFeedback.leaveRequested(invitee);
-         else leaveParty(invitee, false);
+        else leaveParty(invitee, false);
         joinParty(leader, party, invitee);
         return InviteAcceptResult.SUCCESS;
     }
@@ -367,19 +395,24 @@ public final class PartyManager {
         if (forfeitTournament) {
             Tournament.Manager.onPartyLeave(player);
         }
+
         MinecraftServer server = player.getServer();
         PartySavedData data = PartySavedData.get(server);
         PartySavedData.PartyInstance party = data.getPartyOf(player.getUUID());
+
         removeFromPartyTeams(server, player);
         getQuestData(player).clearPartyState();
         syncSelf(player);
+
         if (party == null) return;
+
         UUID previousLeader = party.getLeaderId();
         data.removePlayer(player.getUUID());
         if (party.getMembers().isEmpty()) {
             BOUTING_PARTIES.remove(party.getPartyId());
             return;
         }
+
         refreshLeadership(server, party, null, previousLeader, LeaderChange.CHANGED);
         syncPartyToOnlineMembers(server, party);
     }
@@ -389,6 +422,7 @@ public final class PartyManager {
         PartySavedData data = PartySavedData.get(server);
         PartySavedData.PartyInstance party = data.getPartyOf(owner.getUUID());
         if (party == null) return;
+
         List<UUID> memberIds = new ArrayList<>(party.getMembers());
         for (UUID memberId : memberIds) {
             ServerPlayer member = server.getPlayerList().getPlayer(memberId);
@@ -398,6 +432,7 @@ public final class PartyManager {
             getQuestData(member).clearPartyState();
             syncSelf(member);
         }
+
         BOUTING_PARTIES.remove(party.getPartyId());
         data.removeParty(party.getPartyId());
         PlayerTeam team = server.getScoreboard().getPlayerTeam(getTeamName(party.getPartyId()));
@@ -414,11 +449,13 @@ public final class PartyManager {
         if (!party.isMember(targetId)) return KickResult.TARGET_NOT_IN_PARTY;
         if (party.getOwnerId().equals(targetId)) return KickResult.OWNER;
         if (isPartyInTournament(server, party)) return KickResult.TOURNAMENT_ACTIVE;
+
         ServerPlayer target = server.getPlayerList().getPlayer(targetId);
         if (target != null) {
             leaveParty(target, true);
             return KickResult.SUCCESS;
         }
+
         UUID previousLeader = party.getLeaderId();
         data.removePlayer(targetId);
         refreshLeadership(server, party, null, previousLeader, LeaderChange.CHANGED);
@@ -429,6 +466,7 @@ public final class PartyManager {
     public static void syncPartyDifficulty(ServerPlayer source) {
         ServerPlayer leader = resolveDifficultyOwner(source);
         if (leader == null) return;
+
         Difficulty difficulty = getQuestData(leader).getDifficulty();
         for (ServerPlayer member : getAllPartyMembers(leader)) {
             PlayerQuestData memberData = getQuestData(member);
@@ -449,6 +487,7 @@ public final class PartyManager {
     public static void beginFusionParty(ServerPlayer leader, ServerPlayer partner) {
         snapshotFusionParty(leader);
         snapshotFusionParty(partner);
+
         if (isInParty(leader)) {
             joinPartyForFusion(partner, getPartyId(leader), false);
         } else if (isInParty(partner)) {
@@ -466,6 +505,7 @@ public final class PartyManager {
         if (!status.isFusionPartyManaged()) return;
         UUID prevPartyId = status.getFusionPrevPartyId();
         boolean prevOwner = status.isFusionPrevPartyLeader();
+
         status.setFusionPartyManaged(false);
         status.setFusionPrevPartyId(null);
         status.setFusionPrevPartyLeader(false);
@@ -491,15 +531,19 @@ public final class PartyManager {
     private static void joinPartyForFusion(ServerPlayer mover, UUID targetPartyId, boolean restoreOwnership) {
         if (targetPartyId == null) return;
         if (targetPartyId.equals(getPartyId(mover))) return;
+
         MinecraftServer server = mover.getServer();
         PartySavedData data = PartySavedData.get(server);
         if (data.getParty(targetPartyId) == null) {
             leaveParty(mover, false);
             return;
         }
+
         leaveParty(mover, false);
+
         PartySavedData.PartyInstance party = data.getParty(targetPartyId);
         if (party == null) return;
+
         UUID previousLeader = party.getLeaderId();
         data.addPlayerToParty(targetPartyId, mover.getUUID());
         if (restoreOwnership) {
@@ -517,6 +561,7 @@ public final class PartyManager {
         if (server == null) return;
         StatsData stats = getStatsData(player);
         if (stats == null) return;
+
         PlayerQuestData questData = stats.getPlayerQuestData();
         PartySavedData data = PartySavedData.get(server);
         PartySavedData.PartyInstance party = data.getPartyOf(player.getUUID());
@@ -528,6 +573,7 @@ public final class PartyManager {
             }
             return;
         }
+
         addToMinecraftTeam(server, party.getPartyId(), player);
         applyFriendlyFire(server, party);
         refreshLeadership(server, party, null, party.getLeaderId(), LeaderChange.RETURNED);
@@ -543,6 +589,7 @@ public final class PartyManager {
             if (questData.hasPendingPartyInvite()) questData.clearPendingPartyInvite();
         }
         InvitePartyMemberC2S.clear(player.getUUID());
+
         PartySavedData data = PartySavedData.get(player.getServer());
         PartySavedData.PartyInstance party = data.getPartyOf(player.getUUID());
         if (party == null) return;
@@ -572,12 +619,10 @@ public final class PartyManager {
         BOUTING_PARTIES.clear();
     }
 
+    private enum LeaderChange { CHANGED, RETURNED, DISCONNECTED }
 
-    private enum LeaderChange {
-        CHANGED, RETURNED, DISCONNECTED;
-    }
-
-    private static boolean refreshLeadership(MinecraftServer server, PartySavedData.PartyInstance party, UUID excluded, UUID previousLeader, LeaderChange reason) {
+    private static boolean refreshLeadership(MinecraftServer server, PartySavedData.PartyInstance party,
+                                             UUID excluded, UUID previousLeader, LeaderChange reason) {
         UUID next = party.getOwnerId();
         if (!isOnline(server, next, excluded)) {
             next = null;
@@ -589,12 +634,15 @@ public final class PartyManager {
             }
             if (next == null) next = party.getOwnerId();
         }
+
         if (next.equals(party.getLeaderId()) && next.equals(previousLeader)) return false;
         party.setLeaderId(next);
         PartySavedData.get(server).setDirty();
         if (next.equals(previousLeader)) return true;
+
         ServerPlayer newLeader = server.getPlayerList().getPlayer(next);
         if (newLeader == null || (excluded != null && excluded.equals(next))) return true;
+
         String name = newLeader.getGameProfile().getName();
         Component message;
         if (reason == LeaderChange.DISCONNECTED) {
@@ -620,12 +668,15 @@ public final class PartyManager {
     private static void joinParty(ServerPlayer leader, PartySavedData.PartyInstance party, ServerPlayer member) {
         MinecraftServer server = leader.getServer();
         PartySavedData data = PartySavedData.get(server);
+
         PlayerQuestData memberData = getQuestData(member);
         memberData.setDifficulty(getQuestData(leader).getDifficulty());
         memberData.setDifficultyChosen(true);
         data.addPlayerToParty(party.getPartyId(), member.getUUID());
+
         addToMinecraftTeam(server, party.getPartyId(), member);
         applyFriendlyFire(server, party);
+
         syncPartyToOnlineMembers(server, party);
     }
 
@@ -661,11 +712,16 @@ public final class PartyManager {
 
 
     public static class PendingInvite {
+@Getter
         private final UUID inviterUUID;
+@Getter
         private final String teamName;
+@Getter
         private final UUID partyLeaderId;
+@Getter
         private final String inviterName;
         private final long expiresAtMs;
+@Getter
         private final Difficulty partyDifficulty;
 
         public PendingInvite(UUID inviterUUID, String teamName, UUID partyLeaderId, String inviterName, long expiresAtMs, Difficulty partyDifficulty) {
@@ -688,40 +744,21 @@ public final class PartyManager {
                 return null;
             }
         }
-
-        public UUID getInviterUUID() {
-            return this.inviterUUID;
-        }
-
-        public String getTeamName() {
-            return this.teamName;
-        }
-
-        public UUID getPartyLeaderId() {
-            return this.partyLeaderId;
-        }
-
-        public String getInviterName() {
-            return this.inviterName;
-        }
-
-        public Difficulty getPartyDifficulty() {
-            return this.partyDifficulty;
-        }
     }
 
 
     public enum InviteRequestResult {
-        INVITED, SUGGESTED, PARTY_FULL, ALREADY_IN_PARTY, NO_PERMISSION, LEVEL_GAP, CANNOT_INVITE_SELF, TOURNAMENT_ACTIVE, DIFFICULTY_TOO_LOW;
+        INVITED, SUGGESTED, PARTY_FULL, ALREADY_IN_PARTY, NO_PERMISSION, LEVEL_GAP, CANNOT_INVITE_SELF,
+        TOURNAMENT_ACTIVE, DIFFICULTY_TOO_LOW
     }
 
 
     public enum InviteAcceptResult {
-        SUCCESS, EXPIRED, PARTY_FULL, INVALID, LEVEL_GAP, DIFFICULTY_TOO_LOW, DIFFICULTY_CONFIRM_REQUIRED, TOURNAMENT_ACTIVE, LEADER_OFFLINE, PARTY_DISBANDED;
+        SUCCESS, EXPIRED, PARTY_FULL, INVALID, LEVEL_GAP, DIFFICULTY_TOO_LOW, DIFFICULTY_CONFIRM_REQUIRED,
+        TOURNAMENT_ACTIVE, LEADER_OFFLINE, PARTY_DISBANDED
     }
 
-
     public enum KickResult {
-        SUCCESS, NOT_IN_PARTY, NOT_LEADER, SELF, TARGET_NOT_IN_PARTY, OWNER, TOURNAMENT_ACTIVE;
+        SUCCESS, NOT_IN_PARTY, NOT_LEADER, SELF, TARGET_NOT_IN_PARTY, OWNER, TOURNAMENT_ACTIVE
     }
 }

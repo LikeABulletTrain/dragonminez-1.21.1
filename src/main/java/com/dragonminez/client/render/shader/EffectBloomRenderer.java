@@ -10,13 +10,13 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 public final class EffectBloomRenderer {
+    private static final com.mojang.blaze3d.vertex.ByteBufferBuilder BLOOM_VERTICES = new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096);
 
 	public static boolean bloomPass = false;
 
@@ -33,8 +33,8 @@ public final class EffectBloomRenderer {
 	}
 
 	private static void renderEntityDraws() {
-		MultiBufferSource.BufferSource source = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096));
-		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		MultiBufferSource.BufferSource source = MultiBufferSource.immediate(BLOOM_VERTICES);
+		org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		modelView.identity();
 		RenderSystem.applyModelViewMatrix();
@@ -72,6 +72,7 @@ public final class EffectBloomRenderer {
 					bloomPass = true;
 					try {
 						for (KiRenderTask task : kiTasks) {
+							restoreKiState(true);
 							task.render(poseStack, projectionMatrix);
 						}
 					} finally {
@@ -108,6 +109,7 @@ public final class EffectBloomRenderer {
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
-		if (depthTest) RenderSystem.enableDepthTest();
+		if (depthTest) { RenderSystem.enableDepthTest(); RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL); }
+        else RenderSystem.disableDepthTest();
 	}
 }

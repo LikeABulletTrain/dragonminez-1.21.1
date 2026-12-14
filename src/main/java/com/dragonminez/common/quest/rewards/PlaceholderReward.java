@@ -1,11 +1,15 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.quest.Difficulty;
 import com.dragonminez.common.quest.QuestReward;
+import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
+@Getter
 public class PlaceholderReward extends QuestReward {
+
 	private final String originalType;
 	private final String reason;
 	private final boolean typeKnown;
@@ -33,17 +37,5 @@ public class PlaceholderReward extends QuestReward {
 	@Override
 	public boolean isUnlockedFor(Difficulty difficulty) {
 		return false;
-	}
-
-	public String getOriginalType() {
-		return this.originalType;
-	}
-
-	public String getReason() {
-		return this.reason;
-	}
-
-	public boolean isTypeKnown() {
-		return this.typeKnown;
 	}
 }

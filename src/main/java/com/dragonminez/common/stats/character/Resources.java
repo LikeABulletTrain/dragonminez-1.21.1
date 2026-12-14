@@ -1,15 +1,21 @@
 package com.dragonminez.common.stats.character;
 
+import lombok.*;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.events.DMZEvent;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.server.dynamicgrowth.DynamicGrowthService;
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
 
+@Getter
+@Setter
 public class Resources {
+    private static final float LARGE_POOL_THRESHOLD = 1_000_000.0F;
     private float currentEnergy;
     private float currentStamina;
     private float currentPoise;
@@ -18,6 +24,8 @@ public class Resources {
     private int release;
     private int releaseLimit;
     private int flightSpeedLimit;
+    private int sprintLimit = 100;
+    private int jumpLimit = 100;
     private int actionCharge;
     private int alignment;
     private double trainingPoints;
@@ -35,6 +43,8 @@ public class Resources {
         this.release = 5;
         this.releaseLimit = 0;
         this.flightSpeedLimit = 100;
+        this.sprintLimit = 100;
+        this.jumpLimit = 100;
         this.actionCharge = 0;
         this.alignment = 100;
         this.trainingPoints = 0;
@@ -51,42 +61,24 @@ public class Resources {
         this.release = 5;
         this.releaseLimit = 0;
         this.flightSpeedLimit = 100;
+        this.sprintLimit = 100;
+        this.jumpLimit = 100;
         this.actionCharge = 0;
         this.alignment = 100;
         this.racialSkillCount = 0;
     }
 
     private static float roundToQuarter(float value) {
-        return Math.round(value * 4.0F) / 4.0F;
+        return (float) (Math.round(value * 4.0) / 4.0);
     }
 
-    private static float truncateToInt(float value) {
-        return (float) Math.floor(value);
+    private static float clampToMax(float value, float max) {
+        float limit = Math.max(0, max);
+        if (value >= limit) return limit;
+        return Math.min(roundToQuarter(Math.max(0, value)), limit);
     }
 
-    private static final float LARGE_POOL_THRESHOLD = 1_000_000.0F;
-
-    /**
-     * Clamp ki/stamina with double math so pools at high ENE/RES (1e8–1e9 max) can reach max.
-     * Quarter steps only below {@link #LARGE_POOL_THRESHOLD}.
-     */
-    private static float clampPool(double value, float max) {
-        if (!(max > 0.0F) || !Double.isFinite(value)) {
-            return 0.0F;
-        }
-        double v = Math.min(Math.max(0.0, value), (double) max);
-        if (v >= (double) max - Math.max(4.0 * Math.ulp(max), 1.0)) {
-            return max;
-        }
-        if (v < LARGE_POOL_THRESHOLD) {
-            return roundToQuarter((float) v);
-        }
-        return (float) v;
-    }
-
-    public int getPowerRelease() {
-        return release;
-    }
+    public int getPowerRelease() { return release; }
 
     public void setCurrentEnergy(float energy) {
         if (energy <= 1) setPowerRelease(0);
@@ -100,16 +92,11 @@ public class Resources {
     }
 
     public void setCurrentPoise(float poise) {
-        float max = statsData != null ? statsData.getMaxPoise() : 0.0F;
-        this.currentPoise = roundToQuarter((float) Math.min(Math.max(0.0, (double) poise), Math.max(0.0, (double) max)));
+        this.currentPoise = clampToMax(poise, statsData.getMaxPoise());
     }
 
     public void setSurgeCharge(float surgeCharge) {
         this.surgeCharge = Math.min(100.0f, Math.max(0.0f, surgeCharge));
-    }
-
-    public float getSurgeCharge() {
-        return surgeCharge;
     }
 
     public boolean isSurgeFull() {
@@ -118,10 +105,6 @@ public class Resources {
 
     public void setRage(float rage) {
         this.rage = Float.isFinite(rage) ? Math.min(100.0f, Math.max(0.0f, rage)) : 0.0f;
-    }
-
-    public float getRage() {
-        return rage;
     }
 
     public boolean isRageFull() {
@@ -169,13 +152,9 @@ public class Resources {
         this.pendingAttributePoints = Math.max(0, points);
     }
 
-    public void addPendingAttributePoints(int amount) {
-        setPendingAttributePoints(pendingAttributePoints + amount);
-    }
+    public void addPendingAttributePoints(int amount) { setPendingAttributePoints(pendingAttributePoints + amount); }
 
-    public void removePendingAttributePoints(int amount) {
-        setPendingAttributePoints(pendingAttributePoints - amount);
-    }
+    public void removePendingAttributePoints(int amount) { setPendingAttributePoints(pendingAttributePoints - amount); }
 
     public void setRacialSkillCount(int count) {
         this.racialSkillCount = Math.max(0, count);
@@ -188,50 +167,12 @@ public class Resources {
     public void addStamina(float amount) {
         setCurrentStamina((float) ((double) currentStamina + (double) amount));
     }
-
-    public void addPoise(float amount) {
-        setCurrentPoise(currentPoise + amount);
-    }
-
-    /**
-     * When max energy/stamina grows (VIT-style heal for pools): grant the delta with double math,
-     * or snap full if the bar was full before.
-     */
-    public void grantMaxPoolIncrease(float oldMax, float newMax, boolean energy) {
-        if (!(newMax > oldMax)) return;
-        double cur = energy ? currentEnergy : currentStamina;
-        boolean wasFull = oldMax <= 0.0F || cur >= (double) oldMax - Math.max(4.0 * Math.ulp(oldMax), 1.0);
-        if (wasFull) {
-            if (energy) setCurrentEnergy(newMax);
-            else setCurrentStamina(newMax);
-            return;
-        }
-        double next = cur + ((double) newMax - (double) oldMax);
-        if (energy) setCurrentEnergy((float) Math.min(newMax, next));
-        else setCurrentStamina((float) Math.min(newMax, next));
-    }
-
-    /** After login / max recompute: snap near-full float pools to exact max; never invent fill. */
-    public void reclampToCurrentMax() {
-        if (statsData == null) return;
-        float maxE = statsData.getMaxEnergy();
-        float maxS = statsData.getMaxStamina();
-        float maxP = statsData.getMaxPoise();
-        if (maxE > 0.0F) this.currentEnergy = clampPool(this.currentEnergy, maxE);
-        if (maxS > 0.0F) this.currentStamina = clampPool(this.currentStamina, maxS);
-        if (maxP > 0.0F) {
-            this.currentPoise = roundToQuarter((float) Math.min(Math.max(0.0, (double) this.currentPoise), (double) maxP));
-        }
-    }
-
-    public void addAlignment(int amount) {
-        setAlignment(alignment + amount);
-    }
+    public void addPoise(float amount) { setCurrentPoise(currentPoise + amount); }
+    public void addAlignment(int amount) { setAlignment(alignment + amount); }
 
     public void addTrainingPoints(float amount) {
         addTrainingPoints(amount, true);
     }
-
     public void addTrainingPoints(float amount, boolean shareWithParty) {
         addTrainingPoints(amount, shareWithParty, false);
     }
@@ -245,21 +186,28 @@ public class Resources {
             setTrainingPointsExact(trainingPoints + amount);
             return;
         }
+
         double oldValue = this.trainingPoints;
         if (amount >= Integer.MAX_VALUE) {
-            setTrainingPointsExact(oldValue + amount);
+            addGain(oldValue,amount);
             return;
         }
         DMZEvent.TPGainEvent event = new DMZEvent.TPGainEvent(player, (int) Math.min(oldValue, Integer.MAX_VALUE), (int) amount, shareWithParty, preBoosted);
 
         if (!NeoForge.EVENT_BUS.post(event).isCanceled()) {
-            setTrainingPointsExact(oldValue + event.getTpGain());
+            addGain(oldValue,event.getTpGain());
         }
     }
 
-    public void addRacialSkillCount(int amount) {
-        setRacialSkillCount(racialSkillCount + amount);
+    private void addGain(double previous,double amount) {
+        if(statsData!=null&&player instanceof ServerPlayer&&statsData.getStatus().isHasCreatedCharacter()) {
+            amount=Math.min(Double.MAX_VALUE,amount*ConfigManager.getAttributes().multiplier(statsData,"TP"));
+            amount=statsData.getRebirth().award(ConfigManager.getRebirth(),amount);
+        }
+        setTrainingPointsExact(previous+amount);
     }
+
+    public void addRacialSkillCount(int amount) { setRacialSkillCount(racialSkillCount + amount); }
 
     public void removeEnergy(float amount) {
         removeEnergy(amount, true);
@@ -311,17 +259,17 @@ public class Resources {
             DynamicGrowthService.awardEnergySpent(serverPlayer, statsData, spent);
         }
     }
-    public void removePoise(float amount) {
-        setCurrentPoise(currentPoise - amount);
+    public void removePoise(float amount) { setCurrentPoise(currentPoise - amount); }
+    public void setFlightSpeedLimit(int flightSpeedLimit) {
+        this.flightSpeedLimit = flightSpeedLimit <= 0 ? 100 : Math.min(100, flightSpeedLimit);
     }
 
-    public void removeAlignment(int amount) {
-        setAlignment(alignment - amount);
-    }
+    public static int movementLimit(int value) { return Math.max(5, Math.min(100, value / 5 * 5)); }
+    public void setSprintLimit(int value) { sprintLimit = movementLimit(value); }
+    public void setJumpLimit(int value) { jumpLimit = movementLimit(value); }
 
-    public void removeTrainingPoints(float amount) {
-        setTrainingPointsExact(trainingPoints - amount);
-    }
+    public void removeAlignment(int amount) { setAlignment(alignment - amount); }
+    public void removeTrainingPoints(float amount) { setTrainingPointsExact(trainingPoints - amount); }
 
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
@@ -333,6 +281,8 @@ public class Resources {
         tag.putInt("Release", release);
         tag.putInt("ReleaseLimit", releaseLimit);
         tag.putInt("FlightSpeed", flightSpeedLimit);
+        tag.putInt("SprintLimit", sprintLimit);
+        tag.putInt("JumpLimit", jumpLimit);
         tag.putInt("FormRelease", actionCharge);
         tag.putInt("Alignment", alignment);
         tag.putDouble("TrainingPointsD", trainingPoints);
@@ -344,24 +294,31 @@ public class Resources {
 
     public void load(CompoundTag tag) {
         if (tag.contains("CurrentEnergy", 5)) this.currentEnergy = tag.getFloat("CurrentEnergy");
-         else this.currentEnergy = tag.getInt("CurrentEnergy");
+        else this.currentEnergy = tag.getInt("CurrentEnergy");
+
         if (tag.contains("CurrentStamina", 5)) this.currentStamina = tag.getFloat("CurrentStamina");
-         else this.currentStamina = tag.getInt("CurrentStamina");
+        else this.currentStamina = tag.getInt("CurrentStamina");
+
         if (tag.contains("CurrentPoise", 5)) this.currentPoise = tag.getFloat("CurrentPoise");
-         else this.currentPoise = tag.getInt("CurrentPoise");
+        else this.currentPoise = tag.getInt("CurrentPoise");
 
         this.surgeCharge = tag.getFloat("SurgeCharge");
         setRage(tag.getFloat("Rage"));
+
         this.release = tag.getInt("Release");
         this.releaseLimit = tag.getInt("ReleaseLimit");
-		int flightSpeed = tag.contains("FlightSpeed", 3) ? tag.getInt("FlightSpeed") : 100;
-		setFlightSpeedLimit(flightSpeed);
+        setFlightSpeedLimit(tag.contains("FlightSpeed") ? tag.getInt("FlightSpeed") : 100);
+        setSprintLimit(tag.contains("SprintLimit") ? tag.getInt("SprintLimit") : 100);
+        setJumpLimit(tag.contains("JumpLimit") ? tag.getInt("JumpLimit") : 100);
         this.actionCharge = tag.getInt("FormRelease");
         this.alignment = tag.getInt("Alignment");
+
         if (tag.contains("TrainingPointsD", 6)) this.trainingPoints = tag.getDouble("TrainingPointsD");
         else if (tag.contains("TrainingPointsF", 5)) this.trainingPoints = tag.getFloat("TrainingPointsF");
         else this.trainingPoints = tag.getInt("TrainingPoints");
+
         this.pendingAttributePoints = tag.getInt("PendingAttributePoints");
+
         this.racialSkillCount = tag.getInt("ZenkaiCount");
     }
 
@@ -373,89 +330,52 @@ public class Resources {
         this.rage = other.rage;
         this.release = other.release;
         this.releaseLimit = other.releaseLimit;
-        setFlightSpeedLimit(other.flightSpeedLimit);
+        this.flightSpeedLimit = other.flightSpeedLimit;
+        this.sprintLimit = other.sprintLimit;
+        this.jumpLimit = other.jumpLimit;
         this.actionCharge = other.actionCharge;
         this.alignment = other.alignment;
         this.trainingPoints = other.trainingPoints;
         this.pendingAttributePoints = other.pendingAttributePoints;
         this.racialSkillCount = other.racialSkillCount;
     }
-
-    @java.lang.SuppressWarnings("all")
-    public float getCurrentEnergy() {
-        return this.currentEnergy;
+    public void grantMaxPoolIncrease(float oldMax, float newMax, boolean energy) {
+        if (!(newMax > oldMax)) return;
+        double cur = energy ? currentEnergy : currentStamina;
+        boolean wasFull = oldMax <= 0.0F || cur >= (double) oldMax - Math.max(4.0 * Math.ulp(oldMax), 1.0);
+        if (wasFull) {
+            if (energy) setCurrentEnergy(newMax);
+            else setCurrentStamina(newMax);
+            return;
+        }
+        double next = cur + ((double) newMax - (double) oldMax);
+        if (energy) setCurrentEnergy((float) Math.min(newMax, next));
+        else setCurrentStamina((float) Math.min(newMax, next));
     }
-
-    @java.lang.SuppressWarnings("all")
-    public float getCurrentStamina() {
-        return this.currentStamina;
+    public void reclampToCurrentMax() {
+        if (statsData == null) return;
+        float maxE = statsData.getMaxEnergy();
+        float maxS = statsData.getMaxStamina();
+        float maxP = statsData.getMaxPoise();
+        if (maxE > 0.0F) this.currentEnergy = clampPool(this.currentEnergy, maxE);
+        if (maxS > 0.0F) this.currentStamina = clampPool(this.currentStamina, maxS);
+        if (maxP > 0.0F) {
+            this.currentPoise = roundToQuarter((float) Math.min(Math.max(0.0, (double) this.currentPoise), (double) maxP));
+        }
     }
-
-    @java.lang.SuppressWarnings("all")
-    public float getCurrentPoise() {
-        return this.currentPoise;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getRelease() {
-        return this.release;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getReleaseLimit() {
-        return this.releaseLimit;
-    }
-
-    public int getFlightSpeedLimit() {
-        return this.flightSpeedLimit;
-    }
-
-    public void setFlightSpeedLimit(int flightSpeedLimit) {
-        this.flightSpeedLimit = flightSpeedLimit <= 0 ? 100 : Math.min(100, flightSpeedLimit);
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getActionCharge() {
-        return this.actionCharge;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getAlignment() {
-        return this.alignment;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getPendingAttributePoints() {
-        return this.pendingAttributePoints;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public int getRacialSkillCount() {
-        return this.racialSkillCount;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public Player getPlayer() {
-        return this.player;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public StatsData getStatsData() {
-        return this.statsData;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public void setRelease(final int release) {
-        this.release = release;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public void setPlayer(final Player player) {
-        this.player = player;
-    }
-
-    @java.lang.SuppressWarnings("all")
-    public void setStatsData(final StatsData statsData) {
-        this.statsData = statsData;
+    private static float clampPool(double value, float max) {
+        if (!(max > 0.0F) || !Double.isFinite(value)) {
+            return 0.0F;
+        }
+        double v = Math.min(Math.max(0.0, value), (double) max);
+        // Snapping values within one point of max makes one-point costs free.
+        // Explicit max assignments and grantMaxPoolIncrease handle filling pools.
+        if (v >= (double) max) {
+            return max;
+        }
+        if (v < LARGE_POOL_THRESHOLD) {
+            return roundToQuarter((float) v);
+        }
+        return (float) v;
     }
 }

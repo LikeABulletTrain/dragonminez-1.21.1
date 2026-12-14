@@ -15,8 +15,6 @@ import com.dragonminez.server.world.tournament.Tournament;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.neoforged.neoforge.client.model.pipeline.VertexConsumerWrapper;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,6 +31,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.model.pipeline.VertexConsumerWrapper;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -432,7 +433,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 	private List<Component> fighterNames() {
 		List<Component> fighters = new ArrayList<>();
 		for (TournamentPackets.OpenBracketS2C.Member member : data.getMembers()) {
-			if (member.active()) fighters.add(Component.literal(member.name()));
+			if (member.active()) fighters.add(com.dragonminez.api.lang.ConfigTranslations.text(member.name()));
 		}
 		if (fighters.size() == 1) {
 			Component opponent = data.getRivalSlot().isEmpty() ? null : slotName(data.getRivalSlot());
@@ -523,7 +524,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 		TextUtil.drawStringWithBorder(graphics, font, tr("tournament.dragonminez.rules.title"), contentX + 4, y, TITLE_COLOR);
 		y += font.lineHeight + 6;
 		for (RuleLine rule : rules) {
-			TextUtil.drawStringWithBorder(graphics, font, txt(rule.number() + "."), contentX + 4, y, ACCENT_COLOR);
+			TextUtil.drawStringWithBorder(graphics, font, tr("text.dragonminez.tournamentbracketscreen.3ffc64bb85" , rule.number()), contentX + 4, y, ACCENT_COLOR);
 			for (FormattedCharSequence line : rule.lines()) {
 				TextUtil.drawStringWithBorder(graphics, font, line, contentX + 20, y, rule.color());
 				y += lineHeight;
@@ -706,7 +707,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 
 		String crown = data.isCompleted() ? survivor : "";
 		drawSlot(graphics, trunkCx - SLOT / 2.0f, topY, crown, crown.isEmpty() ? SlotState.CROWN : SlotState.PLAYER);
-		TextUtil.drawCenteredStringWithBorder(graphics, font, txt("★"), Math.round(trunkCx), Math.round(topY) - 11, TITLE_COLOR);
+		TextUtil.drawCenteredStringWithBorder(graphics, font, tr("text.dragonminez.tournamentbracketscreen.26c57b0854"), Math.round(trunkCx), Math.round(topY) - 11, TITLE_COLOR);
 		drawRowLabel(graphics, tr("tournament.dragonminez.round.champion"), topY, data.isCompleted());
 	}
 
@@ -886,15 +887,13 @@ public class TournamentBracketScreen extends ScaledScreen {
 		int scale = Mth.clamp(Math.round((SLOT - PORTRAIT_PAD * 2) / (height * PORTRAIT_SPAN)), 6, 140);
 		int feetY = Math.round(boxY + SLOT * PORTRAIT_HEADROOM + height * scale);
 
+		graphics.enableScissor(screenX(boxX + 1), screenY(boxY + 1), screenX(boxX + SLOT - 1), screenY(boxY + SLOT - 1));
 		if (greyed) {
-			graphics.enableScissor(screenX(boxX + 1), screenY(boxY + 1), screenX(boxX + SLOT - 1), screenY(boxY + SLOT - 1));
 			renderGreyedEntity(graphics, Math.round(boxX + SLOT / 2.0f), feetY, scale, entity);
-			graphics.disableScissor();
 		} else {
-			InventoryScreen.renderEntityInInventoryFollowsAngle(graphics,
-					screenX(boxX + 1), screenY(boxY + 1), screenX(boxX + SLOT - 1), screenY(boxY + SLOT - 1),
-					scale, 0, 0.0F, 0.0F, entity);
+			InventoryScreen.renderEntityInInventory(graphics, Math.round(boxX + SLOT / 2.0f), feetY, scale, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ((float)Math.PI), new org.joml.Quaternionf(), entity);
 		}
+		graphics.disableScissor();
 	}
 
 	private int screenX(float localX) {
@@ -972,7 +971,6 @@ public class TournamentBracketScreen extends ScaledScreen {
 			parent.setColor(grey, grey, Math.min(255, grey + 8), a);
 			return this;
 		}
-
 	}
 
 	private static LivingEntity portraitFor(String id) {
@@ -1087,7 +1085,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 			DBSagasEntity.KiSkillType type = DBSagasEntity.KiSkillType.fromId(skill.id);
 			if (type == null) continue;
 			String key = "gui.dragonminez.quest_tree.preview.skill." + type.name().toLowerCase(Locale.ROOT);
-			if (seen.add(key)) out.add(txt("• ").append(tr(key)).withStyle(s -> s.withColor(0xFF8AB4F8)));
+			if (seen.add(key)) out.add(tr("text.dragonminez.tournamentbracketscreen.f11efe9e74").append(tr(key)).withStyle(s -> s.withColor(0xFF8AB4F8)));
 		}
 		int[] combos = dbz.getAllowedCombos();
 		if (combos != null) {
@@ -1095,7 +1093,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 				DBSagasEntity.ComboType type = DBSagasEntity.ComboType.fromId(id);
 				if (type == null) continue;
 				String key = "gui.dragonminez.quest_tree.preview.combo." + type.name().toLowerCase(Locale.ROOT);
-				if (seen.add(key)) out.add(txt("• ").append(tr(key)).withStyle(s -> s.withColor(0xFFF08A8A)));
+				if (seen.add(key)) out.add(tr("text.dragonminez.tournamentbracketscreen.f11efe9e74").append(tr(key)).withStyle(s -> s.withColor(0xFFF08A8A)));
 			}
 		}
 		return out;
@@ -1120,7 +1118,7 @@ public class TournamentBracketScreen extends ScaledScreen {
 			return name != null ? txt(name) : tr("tournament.dragonminez.you");
 		}
 		if (Tournament.Bracket.HIDDEN_SLOT.equals(id)) return tr("tournament.dragonminez.slot.hidden");
-		if (id == null || id.isEmpty()) return txt("-");
+		if (id == null || id.isEmpty()) return tr("text.dragonminez.tournamentbracketscreen.3973e022e9");
 
 		ResourceLocation location = ResourceLocation.tryParse(id);
 		if (location == null) return txt(id);
@@ -1147,9 +1145,9 @@ public class TournamentBracketScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (scroll.scrollWheel(scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (scroll.scrollWheel(delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

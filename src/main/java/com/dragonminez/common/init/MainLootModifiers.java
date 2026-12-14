@@ -11,7 +11,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 public class MainLootModifiers {
 	public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
-			DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Reference.MOD_ID);
+			DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Reference.MOD_ID);
 
 	public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<AddMusicDiscModifier>> ADD_MUSIC_DISC =
 			LOOT_MODIFIERS.register("add_music_disc", () -> AddMusicDiscModifier.CODEC);

@@ -18,7 +18,7 @@ import java.util.Optional;
  * Enchantment keys for DragonMineZ.
  * In Minecraft 1.21 Enchantment is a final record and is data-driven; subclass-based registration
  * is no longer possible. Call sites use {@link #level} helpers against datapack-registered entries.
- * JSON definitions can be added under data/dragonminez/enchantment/ in a follow-up.
+ * Definitions and exclusive sets live under data/dragonminez/enchantment and tags/enchantment.
  */
 public final class MainEnchants {
 	private MainEnchants() {}

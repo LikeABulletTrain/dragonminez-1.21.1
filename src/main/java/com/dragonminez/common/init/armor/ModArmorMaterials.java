@@ -1,5 +1,6 @@
 package com.dragonminez.common.init.armor;
 
+import lombok.*;
 import com.dragonminez.Reference;
 import com.dragonminez.common.init.MainItems;
 import net.minecraft.Util;

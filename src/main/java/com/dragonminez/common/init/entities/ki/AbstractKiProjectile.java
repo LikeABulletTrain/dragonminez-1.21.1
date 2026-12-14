@@ -1,5 +1,6 @@
 package com.dragonminez.common.init.entities.ki;
 
+import lombok.*;
 import com.dragonminez.client.util.ColorUtils;
 import com.dragonminez.common.combat.HealContext;
 import com.dragonminez.common.combat.util.KiTerrainDestruction;
@@ -42,90 +43,51 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 public abstract class AbstractKiProjectile extends Projectile {
-	private static final EntityDataAccessor<Integer> COLOR_MAIN = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Integer> COLOR_BORDER = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Integer> COLOR_OUTLINE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Float> DAMAGE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
-	private static final EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
-	private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
-	//0 = Small, 1 = Blast, 2 = Large Blast
-	private static final EntityDataAccessor<Integer> KI_BALL_RENDER_TYPE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<String> TECHNIQUE_ID = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.STRING);
-	private static final EntityDataAccessor<Integer> ARMOR_PENETRATION = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Boolean> IS_HEAL = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.BOOLEAN);
-	private static final EntityDataAccessor<Integer> MAX_LIFE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Integer> KI_TYPE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private static final EntityDataAccessor<Boolean> IS_FIRING = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.BOOLEAN);
-	private static final EntityDataAccessor<Integer> FIRE_TICK = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
-	private transient float[] cachedColorMainRgb;
-	private transient float[] cachedColorBorderRgb;
-	private transient float[] cachedColorOutlineRgb;
-	private transient float kiLifetimeDrainPerTick = 0.0F;
-	private transient float kiDrainAccumulator = 0.0F;
-	private static final int HOMING_GRACE_TICKS = 30;
-	private static final int HOMING_EXTENDED_TICKS = 90;
-	private static final double HOMING_RANGE = 30.0;
-	private static final double HOMING_TURN_RATE = 0.2;
-	private transient int homingTargetId = -1;
-	private transient int firingStartTick = -1;
-	private static final float KI_INDESTRUCTIBLE_RESISTANCE = 1000.0F;
-	private UUID cachedOwnerUUID;
 
-	public void setHomingTarget(int targetId) {
-		this.homingTargetId = targetId;
-		this.firingStartTick = -1;
-	}
+    private static final EntityDataAccessor<Integer> COLOR_MAIN = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> COLOR_BORDER = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> COLOR_OUTLINE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DAMAGE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
+    //0 = Small, 1 = Blast, 2 = Large Blast
+    private static final EntityDataAccessor<Integer> KI_BALL_RENDER_TYPE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> TECHNIQUE_ID = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> ARMOR_PENETRATION = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> IS_HEAL = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> MAX_LIFE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> KI_TYPE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> IS_FIRING = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> FIRE_TICK = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.INT);
 
-	private boolean canHome() {
-		return switch (this.getKiType()) {
-			case SMALL_BALL, MEDIUM_BALL, DISK, WAVE -> true;
-			default -> false;
-		};
-	}
+    private static final EntityDataAccessor<String> CAST_POSE = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.STRING);
 
-	private void applyHomingSteering() {
-		if (this.level().isClientSide || !this.isFiring() || !this.canHome()) return;
-		if (this.firingStartTick < 0) this.firingStartTick = this.tickCount;
-		if (this.homingTargetId < 0 || !(this.level() instanceof ServerLevel serverLevel)) return;
-		if (!(serverLevel.getEntity(this.homingTargetId) instanceof LivingEntity target) || !target.isAlive()) {
-			this.homingTargetId = -1;
-			return;
-		}
-		Vec3 selfPos = this.position();
-		Vec3 targetPos = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
-		double dist = selfPos.distanceTo(targetPos);
-		int elapsed = this.tickCount - this.firingStartTick;
-		if (elapsed > HOMING_GRACE_TICKS) {
-			boolean windowExpired = elapsed > HOMING_GRACE_TICKS + HOMING_EXTENDED_TICKS;
-			if (windowExpired || dist > HOMING_RANGE) {
-				this.homingTargetId = -1;
-				return;
-			}
-		}
-		Vec3 vel = this.getDeltaMovement();
-		double speed = vel.length();
-		if (speed < 1.0E-4) return;
-		Vec3 dir = vel.scale(1.0 / speed);
-		Vec3 toTarget = targetPos.subtract(selfPos).normalize();
-		Vec3 newDir = dir.add(toTarget.subtract(dir).scale(HOMING_TURN_RATE));
-		if (newDir.lengthSqr() < 1.0E-8) newDir = toTarget;
-		this.setDeltaMovement(newDir.normalize().scale(speed));
-	}
+    private static final EntityDataAccessor<Float> HELD_RADIUS = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.FLOAT);
 
-	public void setKiLifetimeDrainPerTick(float perTick) {
-		this.kiLifetimeDrainPerTick = Math.max(0.0F, perTick);
-	}
+    private static final EntityDataAccessor<Boolean> RELEASED = SynchedEntityData.defineId(AbstractKiProjectile.class, EntityDataSerializers.BOOLEAN);
 
-	private transient float clashLockedLength = -1.0F; // -1 = not clash-locked
-	private transient UUID clashOpponentId = null;
-	private transient int strikeStunTicks = 0;
-	private transient UUID strikeStunExcludeId = null;
+    private transient float[] cachedColorMainRgb;
+    private transient float[] cachedColorBorderRgb;
+    private transient float[] cachedColorOutlineRgb;
+
+    private transient float kiLifetimeDrainPerTick = 0.0f;
+    private transient float kiDrainAccumulator = 0.0f;
+
+    private static final int HOMING_GRACE_TICKS = 30;
+    private static final int HOMING_EXTENDED_TICKS = 90;
+    private static final double HOMING_RANGE = 30.0;
+    private static final double HOMING_TURN_RATE = 0.2;
+    private transient int homingTargetId = -1;
+    private transient int firingStartTick = -1;
+
+    private static final float KI_INDESTRUCTIBLE_RESISTANCE = 1000.0F;
     private static final float VANILLA_PLAYER_HEIGHT = 1.8F;
     private static final float VANILLA_PLAYER_WIDTH = 0.6F;
     /** Ceiling so an absurdly tall caster cannot fling the cast point off into space. */
@@ -135,35 +97,107 @@ public abstract class AbstractKiProjectile extends Projectile {
     /** Embers fly out to several ball radii, so the culling box has to cover more than the ball. */
     private static final double CULLING_INFLATE = 5.0;
 
-	public void setStrikeStun(int ticks, UUID excludeMainTargetId) {
-		this.strikeStunTicks = Math.max(0, ticks);
-		this.strikeStunExcludeId = excludeMainTargetId;
-	}
+    private UUID cachedOwnerUUID;
 
-	protected void applyStrikeStun(Entity target) {
-		if (this.strikeStunTicks <= 0) return;
-		if (!(target instanceof LivingEntity living)) return;
-		if (living == this.getOwner()) return;
-		if (living instanceof Player && this.strikeStunExcludeId != null && living.getUUID().equals(this.strikeStunExcludeId)) return;
-		living.addEffect(new MobEffectInstance(MainEffects.STUN, this.strikeStunTicks, 0, false, false, true));
-	}
+    public boolean isReleased() { return entityData.get(RELEASED); }
 
-	public AbstractKiProjectile(EntityType<? extends Projectile> pEntityType, Level pLevel) {
-		super(pEntityType, pLevel);
-		this.noCulling = true;
-	}
+    /** Releases control, preserving attribution, damage, geometry and the existing expiry tick. */
+    public boolean releaseControl() {
+        if (!isFiring() || isReleased() || isClashLocked()) return false;
+        entityData.set(RELEASED, true);
+        setHomingTarget(-1);
+        setKiLifetimeDrainPerTick(0);
+        if (this instanceof KiWaveEntity wave) {
+            wave.setContinuousFollow(false);
+            setDeltaMovement(Vec3.directionFromRotation(getXRot(), getYRot()).scale(getKiSpeed()));
+        }
+        if (this instanceof KiBlastEntity blast) {
+            blast.setDetached(true);
+            blast.setControllable(false);
+            blast.setParked(false);
+            if (getDeltaMovement().lengthSqr() < 1.0E-8 && getKiRenderType() != KiBlastEntity.RENDER_BLASTER_METEOR && getKiRenderType() != KiBlastEntity.RENDER_ASSAULT_RAIN
+                    && getKiRenderType() != 9 && getKiRenderType() != 10)
+                setDeltaMovement(Vec3.directionFromRotation(getXRot(), getYRot()).scale(getKiSpeed()));
+        }
+        return true;
+    }
 
-	public boolean isMinorClashAttack() {
-		return this.getClashRole() == ClashRole.MINOR;
-	}
+    public void setHomingTarget(int targetId) {
+        this.homingTargetId = targetId;
+        this.firingStartTick = -1;
+    }
 
-	public boolean isClashableBeam() {
-		return this.getClashRole() == ClashRole.MAJOR && this.isFiring();
-	}
+    private boolean canHome() {
+        return switch (this.getKiType()) {
+            case SMALL_BALL, MEDIUM_BALL, DISK, WAVE -> true;
+            default -> false;
+        };
+    }
 
+    private void applyHomingSteering() {
+        if (this.level().isClientSide || isReleased() || !this.isFiring() || !this.canHome()) return;
+        if (this.firingStartTick < 0) this.firingStartTick = this.tickCount;
+        if (this.homingTargetId < 0 || !(this.level() instanceof ServerLevel serverLevel)) return;
+
+        if (!(serverLevel.getEntity(this.homingTargetId) instanceof LivingEntity target) || !target.isAlive()) {
+            this.homingTargetId = -1;
+            return;
+        }
+
+        Vec3 selfPos = this.position();
+        Vec3 targetPos = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
+        double dist = selfPos.distanceTo(targetPos);
+
+        int elapsed = this.tickCount - this.firingStartTick;
+        if (elapsed > HOMING_GRACE_TICKS) {
+            boolean windowExpired = elapsed > HOMING_GRACE_TICKS + HOMING_EXTENDED_TICKS;
+            if (windowExpired || dist > HOMING_RANGE) {
+                this.homingTargetId = -1;
+                return;
+            }
+        }
+
+        Vec3 vel = this.getDeltaMovement();
+        double speed = vel.length();
+        if (speed < 1.0e-4) return;
+
+        Vec3 dir = vel.scale(1.0 / speed);
+        Vec3 toTarget = targetPos.subtract(selfPos).normalize();
+        Vec3 newDir = dir.add(toTarget.subtract(dir).scale(HOMING_TURN_RATE));
+        if (newDir.lengthSqr() < 1.0e-8) newDir = toTarget;
+        this.setDeltaMovement(newDir.normalize().scale(speed));
+    }
+
+    public void setKiLifetimeDrainPerTick(float perTick) { this.kiLifetimeDrainPerTick = Math.max(0.0f, perTick); }
+
+    @Getter
+    private transient float clashLockedLength = -1.0F; // -1 = not clash-locked
+    @Getter
+    private transient UUID clashOpponentId = null;
     private transient int clashFrozenWindow = -1;
     private transient UUID breakthroughTargetId = null;
     private final transient Set<UUID> beamHitTargets = new HashSet<>();
+
+    private transient int strikeStunTicks = 0;
+    private transient UUID strikeStunExcludeId = null;
+
+    public void setStrikeStun(int ticks, UUID excludeMainTargetId) {
+        this.strikeStunTicks = Math.max(0, ticks);
+        this.strikeStunExcludeId = excludeMainTargetId;
+    }
+
+    protected void applyStrikeStun(Entity target) {
+        if (this.strikeStunTicks <= 0) return;
+        if (!(target instanceof LivingEntity living)) return;
+        if (living == this.getOwner()) return;
+        if (living instanceof Player && this.strikeStunExcludeId != null && living.getUUID().equals(this.strikeStunExcludeId)) return;
+        living.addEffect(new MobEffectInstance(MainEffects.STUN, this.strikeStunTicks, 0, false, false, true));
+    }
+
+    public AbstractKiProjectile(EntityType<? extends Projectile> pEntityType, Level pLevel) {
+        super(pEntityType, pLevel);
+        this.noCulling = true;
+    }
 
     public abstract int getMaxHits();
 
@@ -180,8 +214,12 @@ public abstract class AbstractKiProjectile extends Projectile {
         return ClashRole.NONE;
     }
 
-    public int getClashFrozenWindow() {
-        return this.clashFrozenWindow;
+    public boolean isMinorClashAttack() {
+        return this.getClashRole() == ClashRole.MINOR;
+    }
+
+    public boolean isClashableBeam() {
+        return this.getClashRole() == ClashRole.MAJOR && this.isFiring();
     }
 
     /** Yaw of the fired beam axis (clash test for head-on opposition). */
@@ -210,15 +248,6 @@ public abstract class AbstractKiProjectile extends Projectile {
         this.clashLockedLength = -1.0F;
         this.clashOpponentId = null;
     }
-
-	public float getClashLockedLength() {
-		return this.clashLockedLength;
-	}
-
-	public UUID getClashOpponentId() {
-		return this.clashOpponentId;
-	}
-
 
     public boolean isClashLocked() {
         return this.clashLockedLength >= 0.0F;
@@ -311,7 +340,7 @@ public abstract class AbstractKiProjectile extends Projectile {
         this.setSize(size);
         this.setKiSpeed(speed);
         this.setColors(colorMain, colorBorder, colorOutline);
-
+        
     }
 
     public void setup(LivingEntity owner, float damage, float size, float speed, int colorMain, int colorBorder) {
@@ -384,7 +413,9 @@ public abstract class AbstractKiProjectile extends Projectile {
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(), sound, SoundSource.PLAYERS, 0.7F, 0.8F + (this.random.nextFloat() * 0.2F));
     }
 
+    public boolean acceptsDeflection(){return false;}
     public boolean applyDamageOrHeal(Entity target, float amount) {
+        if(this.isRemoved())return false;
         target = TargetHelper.resolveHittable(target);
         if (target instanceof LivingEntity livingTarget) {
             if (this.isHeal()) {
@@ -409,6 +440,7 @@ public abstract class AbstractKiProjectile extends Projectile {
                     });
                     amount = mod[0];
                 }
+                if(livingTarget instanceof net.minecraft.server.level.ServerPlayer player && com.dragonminez.server.events.players.combat.ReactionEvents.intercept(player,this))return false;
                 return livingTarget.hurt(MainDamageTypes.kiblast(this.level(), this, this.getOwner()), amount);
             }
         }
@@ -435,15 +467,45 @@ public abstract class AbstractKiProjectile extends Projectile {
 
     public static float ownerScaleOf(LivingEntity owner) {
         if (owner == null) return 1.0F;
-        return Mth.clamp(owner.getBbHeight() / VANILLA_PLAYER_HEIGHT, 1.0F, MAX_OWNER_SCALE);
+        return Mth.clamp(owner.getBbHeight() / VANILLA_PLAYER_HEIGHT, 0.25F, MAX_OWNER_SCALE);
     }
 
 
     /** Width ratio against a normal player, for the axes that have to clear the body sideways. */
     public static float ownerWidthScale(LivingEntity owner) {
         if (owner == null) return 1.0F;
-        return Mth.clamp(owner.getBbWidth() / VANILLA_PLAYER_WIDTH, 1.0F, MAX_OWNER_SCALE);
+        return Mth.clamp(owner.getBbWidth() / VANILLA_PLAYER_WIDTH, 0.25F, MAX_OWNER_SCALE);
     }
+
+    /** Held attachments keep their rear edge at the body as the power grows. */
+    protected Vec3 heldCastOffset(LivingEntity owner, float offsetX, float offsetY, float offsetZ) {
+        Vec3 forward = Vec3.directionFromRotation(0, owner.yBodyRot);
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 right = forward.cross(up);
+        boolean overhead = offsetY >= 1.3F && Math.abs(offsetZ) < .05F;
+        float radius = heldClearance();
+        return right.scale(offsetX * ownerWidthScale(owner))
+                .add(up.scale(offsetY * ownerScaleOf(owner) + (overhead ? radius : 0)))
+                .add(forward.scale(offsetZ * ownerWidthScale(owner) + (overhead ? 0 : radius)));
+    }
+
+    protected float heldClearance() {
+        float radius = entityData.get(HELD_RADIUS);
+        if (radius < 0) {
+            radius = castClearanceRadius();
+            if (!level().isClientSide) entityData.set(HELD_RADIUS, radius);
+        }
+        return Math.max(0, castClearanceRadius() - radius);
+    }
+
+    protected Vec3 planeOrigin;
+    protected Vec3 planeNormal;
+    public void castPlane(Vec3 origin, Vec3 normal) {
+        if (normal.lengthSqr() < 1e-8) return;
+        planeOrigin = origin; planeNormal = normal.normalize();
+    }
+    public Vec3 planeOrigin() { return planeOrigin; }
+    public Vec3 planeNormal() { return planeNormal; }
 
     /**
      * Places a cast offset on a caster of any size.
@@ -493,6 +555,9 @@ public abstract class AbstractKiProjectile extends Projectile {
 
     protected boolean canKiDestroyBlock(BlockPos pos) {
         if (!this.blockDestructionEnabled) return false;
+        if (planeOrigin != null && Vec3.atCenterOf(pos).subtract(planeOrigin).dot(planeNormal) < .87) return false;
+        Entity caster = getOwner();
+        if (caster != null && caster.getBoundingBox().inflate(0.75, 1.0, 0.75).contains(Vec3.atCenterOf(pos))) return false;
         BlockState state = this.level().getBlockState(pos);
         if (state.getBlock() instanceof DragonBallBlock) return false;
         if (state.getExplosionResistance(this.level(), pos, null) >= KI_INDESTRUCTIBLE_RESISTANCE) return false;
@@ -532,7 +597,7 @@ public abstract class AbstractKiProjectile extends Projectile {
 
     protected void carveKiSphere(BlockPos center, float innerRadius, float radius, int flags) {
         if (!this.blockDestructionEnabled || radius <= 0.0F || !(this.level() instanceof ServerLevel serverLevel)) return;
-        KiTerrainDestruction.carve(serverLevel, center, innerRadius, radius, flags, this.getKiGriefingSource());
+        KiTerrainDestruction.carve(serverLevel, center, innerRadius, radius, flags, this.getKiGriefingSource(), planeOrigin, planeNormal);
     }
 
     private transient BlockPos lastEatCenter;
@@ -540,7 +605,7 @@ public abstract class AbstractKiProjectile extends Projectile {
 
     protected boolean eatKiSphere(BlockPos center, float radius) {
         if (!this.blockDestructionEnabled || radius <= 0.0F || !(this.level() instanceof ServerLevel serverLevel)) return false;
-        boolean ate = KiTerrainDestruction.eat(serverLevel, center, radius, this.lastEatCenter, this.lastEatRadius, this.getKiGriefingSource());
+        boolean ate = KiTerrainDestruction.eat(serverLevel, center, radius, this.lastEatCenter, this.lastEatRadius, this.getKiGriefingSource(), planeOrigin, planeNormal);
         this.lastEatCenter = center.immutable();
         this.lastEatRadius = radius;
         return ate;
@@ -642,61 +707,92 @@ public abstract class AbstractKiProjectile extends Projectile {
     }
 
     @Override
-	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
-		builder.define(COLOR_MAIN, 16777215);
-		builder.define(COLOR_BORDER, 16777215);
-		builder.define(COLOR_OUTLINE, 16777215);
-		builder.define(DAMAGE, 5.0F);
-		builder.define(SIZE, 1.0F);
-		builder.define(SPEED, 1.0F);
-		builder.define(KI_BALL_RENDER_TYPE, 1);
-		builder.define(TECHNIQUE_ID, "");
-		builder.define(ARMOR_PENETRATION, 0);
-		builder.define(MAX_LIFE, 100);
-		builder.define(IS_HEAL, false);
-		builder.define(KI_TYPE, KiType.SMALL_BALL.ordinal());
-		builder.define(IS_FIRING, false);
-		builder.define(FIRE_TICK, -1);
-	}
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+        builder.define(COLOR_MAIN, 0xFFFFFF);
+        builder.define(COLOR_BORDER, 0xFFFFFF);
+        builder.define(COLOR_OUTLINE, 0xFFFFFF);
+        builder.define(DAMAGE, 5.0f);
+        builder.define(SIZE, 1.0f);
+        builder.define(SPEED, 1.0f);
+        builder.define(KI_BALL_RENDER_TYPE, 1);
+        builder.define(TECHNIQUE_ID, "");
+        builder.define(ARMOR_PENETRATION, 0);
+        builder.define(MAX_LIFE, 100);
+        builder.define(IS_HEAL, false);
+        builder.define(KI_TYPE, KiType.SMALL_BALL.ordinal());
+        builder.define(IS_FIRING, false);
+        builder.define(FIRE_TICK, -1);
+        builder.define(CAST_POSE, "");
+        builder.define(HELD_RADIUS, -1F);
+        builder.define(RELEASED, false);
+    }
+
+    private float chargeSize = -1;
+    private float chargeCast = -1;
+
+    public final void growCharge() {
+        if (level().isClientSide || isFiring() || !(getOwner() instanceof Player player)) return;
+        if ("kamehameha".equals(getTechniqueId()) || "super_kamehameha".equals(getTechniqueId())) return;
+        StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(stats -> {
+            if (getTechniqueId().isEmpty() || !stats.getTechniques().isTechniqueCharging() || !getTechniqueId().equals(stats.getTechniques().getChargingTechniqueId())) return;
+            float donated = this instanceof KiBlastEntity blast ? blast.getGenkiDonatedSize() : 0;
+            if (chargeSize < 0) {
+                if (getSize() <= 0) return;
+                chargeSize = getSize() - donated;
+                if (this instanceof KiWaveEntity wave) chargeCast = wave.getCastSize();
+            }
+            boolean scales = ConfigManager.getTechniqueConfig().scalesOvercharge() && level().getGameRules().getBoolean(MainGameRules.OVERCHARGE_GROWTH);
+            float growth = scales ? Math.max(1, Math.min(KiAttackData.maxCharge(), stats.getTechniques().getTechniqueChargePercent()) / 100.0f) : 1;
+            float size = chargeSize * growth + donated;
+            if (getSize() != size) setSize(size);
+            if (this instanceof KiWaveEntity wave) wave.setCastSize(chargeCast * growth);
+        });
+    }
 
     @Override
-	public void tick() {
-		if (!this.level().isClientSide) {
-			Entity owner = this.getOwner();
-			if (owner != null && owner.level() != this.level()) {
-				this.discard();
-				return;
-			}
-		}
-		super.tick();
-		this.applyHomingSteering();
-		Vec3 movement = this.getDeltaMovement();
-		if (!this.level().isClientSide) {
-			// Match vanilla projectile ordering: clip the current-to-next movement segment before
-			// entering the destination block. Moving first let Sable classify the projectile as
-			// inside a ship sublevel, kick/re-add it, and rotate its velocity before DMZ saw the hit.
-			HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
-			if (hitResult.getType() != HitResult.Type.MISS) {
-				this.onHit(hitResult);
-				if (this.isRemoved()) return;
-			}
-		}
-		double nextX = this.getX() + movement.x;
-		double nextY = this.getY() + movement.y;
-		double nextZ = this.getZ() + movement.z;
-		this.setPos(nextX, nextY, nextZ);
-		ProjectileUtil.rotateTowardsMovement(this, 0.2F);
-		if (!this.level().isClientSide && this.isFiring() && this.kiLifetimeDrainPerTick > 0.0F && this.getOwner() instanceof Player ownerPlayer) {
-			this.kiDrainAccumulator += this.kiLifetimeDrainPerTick;
-			int whole = (int) this.kiDrainAccumulator;
-			if (whole > 0) {
-				this.kiDrainAccumulator -= whole;
-				final int drain = whole;
-				StatsProvider.get(StatsCapability.INSTANCE, ownerPlayer).ifPresent(stats -> stats.getResources().removeEnergy(drain));
-			}
-		}
-		this.onKiTick();
-	}
+    public void tick() {
+        if (!level().isClientSide && !com.dragonminez.common.combat.logic.player.KiChargeTracker.validate(this)) { discard(); return; }
+        growCharge();
+        if (!this.level().isClientSide) {
+            Entity owner = this.getOwner();
+            if (owner != null && owner.level() != this.level()) {
+                this.discard();
+                return;
+            }
+        }
+
+        super.tick();
+        this.applyHomingSteering();
+        Vec3 movement = this.getDeltaMovement();
+        double nextX = this.getX() + movement.x;
+        double nextY = this.getY() + movement.y;
+        double nextZ = this.getZ() + movement.z;
+        this.setPos(nextX, nextY, nextZ);
+
+        ProjectileUtil.rotateTowardsMovement(this, 0.2F);
+
+        if (!this.level().isClientSide) {
+            HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+            if (hitResult.getType() != HitResult.Type.MISS && !net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this,hitResult)) {
+                this.onHit(hitResult);
+            }
+        }
+
+        if (!this.level().isClientSide && this.isFiring() && this.kiLifetimeDrainPerTick > 0.0f
+                && this.getOwner() instanceof Player ownerPlayer) {
+            this.kiDrainAccumulator += this.kiLifetimeDrainPerTick;
+            int whole = (int) this.kiDrainAccumulator;
+            if (whole > 0) {
+                this.kiDrainAccumulator -= whole;
+                final int drain = whole;
+                StatsProvider.get(StatsCapability.INSTANCE, ownerPlayer)
+                        .ifPresent(stats -> stats.getResources().removeEnergy(drain));
+            }
+        }
+
+        this.onKiTick();
+
+    }
 
     public enum KiType { SMALL_BALL, MEDIUM_BALL, GIANT_BALL, WAVE, LASER, BEAM, DISK, EXPLOSION, SHIELD, BARRAGE, AREA }
 
@@ -760,6 +856,9 @@ public abstract class AbstractKiProjectile extends Projectile {
     public void setKiRenderType(int type) { this.entityData.set(KI_BALL_RENDER_TYPE, type); }
     public int getKiRenderType() { return this.entityData.get(KI_BALL_RENDER_TYPE); }
     public String getTechniqueId() { return this.entityData.get(TECHNIQUE_ID); }
+    public String castPose() { return this.entityData.get(CAST_POSE); }
+    public void castPose(String pose) { this.entityData.set(CAST_POSE, pose == null ? "" : pose); }
+
     public void setTechniqueId(String id) {
         this.setTechniqueIdInternal(id, true);
     }
@@ -794,7 +893,17 @@ public abstract class AbstractKiProjectile extends Projectile {
         pCompound.putInt("ArmorPenetration", getArmorPenetration());
         pCompound.putBoolean("IsHeal", isHeal());
         pCompound.putBoolean("IsFiring", isFiring());
+        pCompound.putBoolean("Released", isReleased());
+        pCompound.putInt("MaxLife", getMaxLife());
+        pCompound.putInt("KiAge", tickCount);
         pCompound.putInt("FireTick", getFireTick());
+        pCompound.putFloat("HeldRadius",entityData.get(HELD_RADIUS));
+        pCompound.putFloat("ChargeSize", chargeSize);
+        pCompound.putFloat("ChargeCast", chargeCast);
+        if(planeOrigin!=null && planeNormal!=null) {
+            pCompound.putDouble("PlaneX",planeOrigin.x);pCompound.putDouble("PlaneY",planeOrigin.y);pCompound.putDouble("PlaneZ",planeOrigin.z);
+            pCompound.putDouble("PlaneNX",planeNormal.x);pCompound.putDouble("PlaneNY",planeNormal.y);pCompound.putDouble("PlaneNZ",planeNormal.z);
+        }
     }
 
     @Override
@@ -811,7 +920,15 @@ public abstract class AbstractKiProjectile extends Projectile {
         if (pCompound.contains("ArmorPenetration")) setArmorPenetration(pCompound.getInt("ArmorPenetration"));
         if (pCompound.contains("IsHeal")) setHeal(pCompound.getBoolean("IsHeal"));
         if (pCompound.contains("IsFiring")) setFiring(pCompound.getBoolean("IsFiring"));
+        entityData.set(RELEASED, pCompound.getBoolean("Released"));
+        if (pCompound.contains("MaxLife")) setMaxLife(pCompound.getInt("MaxLife"));
+        if (pCompound.contains("KiAge")) tickCount = pCompound.getInt("KiAge");
         if (pCompound.contains("FireTick")) setFireTick(pCompound.getInt("FireTick"));
+        if(pCompound.contains("HeldRadius")) entityData.set(HELD_RADIUS, pCompound.getFloat("HeldRadius"));
+        if(pCompound.contains("ChargeSize")) chargeSize=pCompound.getFloat("ChargeSize");
+        if(pCompound.contains("ChargeCast")) chargeCast=pCompound.getFloat("ChargeCast");
+        if(pCompound.contains("PlaneX"))castPlane(new Vec3(pCompound.getDouble("PlaneX"),pCompound.getDouble("PlaneY"),pCompound.getDouble("PlaneZ")),
+                new Vec3(pCompound.getDouble("PlaneNX"),pCompound.getDouble("PlaneNY"),pCompound.getDouble("PlaneNZ")));
     }
 
     @Override
@@ -840,6 +957,11 @@ public abstract class AbstractKiProjectile extends Projectile {
         return distanceSq < visible * visible;
     }
 
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
+    }
+
     /**
      * Frustum culling uses the collision box too, which makes the effect pop out at the edge of
      * the screen: the shed embers alone reach several times the ball's radius, and a beam is
@@ -853,11 +975,6 @@ public abstract class AbstractKiProjectile extends Projectile {
     @Override
     public EntityDimensions getDimensions(Pose pPose) {
         return super.getDimensions(pPose).scale(this.getSize());
-    }
-
-    @Override
-    public boolean isPushedByFluid() {
-        return false;
     }
 
     public boolean isMovementRestrictedType() {
@@ -884,6 +1001,13 @@ public abstract class AbstractKiProjectile extends Projectile {
         }
     }
 
+    @Override
+    public void onSyncedDataUpdated(List<SynchedEntityData.DataValue<?>> pDataValues) {
+        super.onSyncedDataUpdated(pDataValues);
 
+        if (SIZE.equals(pDataValues)) {
+            this.refreshDimensions();
+        }
+    }
 
 }

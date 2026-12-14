@@ -7,12 +7,13 @@ import com.dragonminez.server.world.biome.NamekBiomes;
 import com.dragonminez.server.world.biome.OtherworldBiomes;
 import com.dragonminez.server.world.biome.OverworldBiomes;
 import com.dragonminez.server.world.biome.SacredKaiBiomes;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.BiomeTagsProvider;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.biome.Biomes;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 import javax.annotation.Nullable;
@@ -25,6 +26,10 @@ public class DMZBiomeTagGenerator extends BiomeTagsProvider {
 
 	@Override
 	protected void addTags(HolderLookup.Provider provider) {
+        this.tag(net.neoforged.neoforge.common.Tags.Biomes.IS_HOT_OVERWORLD).add(OverworldBiomes.ROCKY);
+        this.tag(net.neoforged.neoforge.common.Tags.Biomes.IS_DRY_OVERWORLD).add(OverworldBiomes.ROCKY);
+        this.tag(net.neoforged.neoforge.common.Tags.Biomes.IS_SPARSE_VEGETATION_OVERWORLD).add(OverworldBiomes.ROCKY);
+        this.tag(net.neoforged.neoforge.common.Tags.Biomes.IS_WASTELAND).add(OverworldBiomes.ROCKY);
 		this.tag(MainTags.Biomes.IS_NAMEK)
 				.replace(false)
 				.add(NamekBiomes.AJISSA_PLAINS)
@@ -109,22 +114,22 @@ public class DMZBiomeTagGenerator extends BiomeTagsProvider {
 				.addTag(BiomeTags.IS_HILL)
 				.addTag(BiomeTags.IS_MOUNTAIN)
 				.add(OverworldBiomes.ROCKY)
-				.addTag(Tags.Biomes.IS_PLAINS)
-				.addTag(Tags.Biomes.IS_DESERT)
-				.addTag(Tags.Biomes.IS_SANDY)
-				.addTag(Tags.Biomes.IS_SNOWY)
-				.addTag(Tags.Biomes.IS_SWAMP)
-				.addTag(Tags.Biomes.IS_MOUNTAIN)
-				.addTag(Tags.Biomes.IS_PLATEAU)
-				.addTag(Tags.Biomes.IS_MOUNTAIN_SLOPE)
-				.addTag(Tags.Biomes.IS_MOUNTAIN_PEAK)
-				.addTag(Tags.Biomes.IS_LUSH)
-				.addTag(Tags.Biomes.IS_CONIFEROUS_TREE);
+				.addOptionalTag(forge("is_plains"))
+				.addOptionalTag(forge("is_desert"))
+				.addOptionalTag(forge("is_sandy"))
+				.addOptionalTag(forge("is_snowy"))
+				.addOptionalTag(forge("is_swamp"))
+				.addOptionalTag(forge("is_mountain"))
+				.addOptionalTag(forge("is_plateau"))
+				.addOptionalTag(forge("is_slope"))
+				.addOptionalTag(forge("is_peak"))
+				.addOptionalTag(forge("is_lush"))
+				.addOptionalTag(forge("is_coniferous"));
 
 		this.tag(MainTags.Biomes.IS_MOUNTAINLIKE)
 				.replace(false)
 				.addTag(BiomeTags.IS_MOUNTAIN)
-				.addTag(Tags.Biomes.IS_MOUNTAIN);
+				.addOptionalTag(forge("is_mountain"));
 
         this.tag(MainTags.Biomes.IS_GEROLAB)
 				.replace(false)
@@ -134,7 +139,7 @@ public class DMZBiomeTagGenerator extends BiomeTagsProvider {
 		this.tag(MainTags.Biomes.IS_PLAINSLIKE)
 				.replace(false)
 				.addTag(BiomeTags.HAS_VILLAGE_PLAINS)
-				.addTag(Tags.Biomes.IS_PLAINS);
+				.addOptionalTag(forge("is_plains"));
 
 		this.tag(MainTags.Biomes.IS_PLAINS)
 				.replace(false)
@@ -146,11 +151,15 @@ public class DMZBiomeTagGenerator extends BiomeTagsProvider {
 				.replace(false)
 				.add(Biomes.SWAMP)
 				.add(Biomes.MANGROVE_SWAMP)
-				.addTag(Tags.Biomes.IS_SWAMP);
+				.addOptionalTag(forge("is_swamp"));
 
 		this.tag(MainTags.Biomes.IS_DESERTLIKE)
 				.replace(false)
 				.addTag(BiomeTags.HAS_VILLAGE_DESERT)
-				.addTag(Tags.Biomes.IS_DESERT);
+				.addOptionalTag(forge("is_desert"));
+	}
+
+	private static ResourceLocation forge(String path) {
+		return ResourceLocation.fromNamespaceAndPath("forge", path);
 	}
 }

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.LayeredDraw;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public class XenoverseHUD {
 	private static final float HP_FRAME_X = 31.0f, HP_FRAME_Y = 13.0f;
@@ -35,7 +36,10 @@ public class XenoverseHUD {
 	private static float mirrorWidth = -1.0f;
 
 	public static final LayeredDraw.Layer HUD_XENOVERSE = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {

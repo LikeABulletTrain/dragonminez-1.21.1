@@ -18,7 +18,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -50,7 +49,6 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 	private static final EntityDataAccessor<CompoundTag> SEAT_OCCUPANTS = SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.COMPOUND_TAG);
 	private static final String SEATS_KEY = "Seats";
 	private static final int EMPTY_SEAT = -1;
-	private static final double PLAYER_SEAT_OFFSET = 0.25D;
 	private static final String FLIGHT_MODE_TAG = "VehicleFlightMode";
 
 	private static final double GRAVITY = 0.08D;
@@ -103,7 +101,7 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 		super(type, level);
 		this.properties = properties;
 		this.setNoGravity(true);
-		this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(properties.stepHeight());
+		this.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT).setBaseValue(properties.stepHeight());
 	}
 
 	public static AttributeSupplier createAttributes() {
@@ -207,7 +205,7 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 	}
 
 	@Override
-	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(FLIGHT_MODE, false);
 		builder.define(SEAT_OCCUPANTS, new CompoundTag());
@@ -280,7 +278,7 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 		double vertical;
 		boolean landedOnFluid = false;
 		if (flying) {
-			vertical = flightVertical(ascend, descend);
+			vertical = adjustVertical(driver, flightVertical(ascend, descend), ascend, descend, boost);
 			if (hybrid && this.liftoffTicks == 0 && vertical < 0.0D) {
 				double support = fluidSupport(vertical);
 				if (!Double.isNaN(support)) {
@@ -339,6 +337,10 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 		}
 		double length = motion.horizontalDistance();
 		return length > MAX_HORIZONTAL_SPEED ? motion.scale(MAX_HORIZONTAL_SPEED / length) : motion;
+	}
+
+	protected double adjustVertical(Player driver, double vertical, boolean ascend, boolean descend, boolean boost) {
+		return vertical;
 	}
 
 	private double flightVertical(boolean ascend, boolean descend) {
@@ -624,17 +626,18 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 	}
 
 	@Override
-	protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        int index = getSeatIndex(passenger);
-        if (index < 0) return super.getPassengerAttachmentPoint(passenger, dimensions, scale);
-        Vec3 seat = properties.seats().get(index);
-        return this.level().isClientSide ? applyVisualTransform(seat, 1.0F) : seat;
-    }
+	protected Vec3 getPassengerAttachmentPoint(Entity passenger, net.minecraft.world.entity.EntityDimensions dimensions, float scale) {
+		int index = getSeatIndex(passenger);
+		if (index < 0) return super.getPassengerAttachmentPoint(passenger, dimensions, scale);
+		Vec3 seat = properties.seats().get(index);
+		return this.level().isClientSide ? applyVisualTransform(seat, 1.0F) : seat;
+	}
 
 	@Override
 	protected void positionRider(Entity passenger, MoveFunction callback) {
 		if (!this.hasPassenger(passenger)) return;
-		super.positionRider(passenger, callback);
+		Vec3 position = this.getPassengerRidingPosition(passenger);
+		callback.accept(passenger, position.x, position.y, position.z);
 		if (passenger instanceof LivingEntity living) living.yBodyRot = this.getYRot();
 	}
 
@@ -752,13 +755,13 @@ public abstract class VehicleEntity extends Mob implements GeoEntity {
 	}
 
 	@Override
-	protected MovementEmission getMovementEmission() {
-		return MovementEmission.EVENTS;
+	public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) {
+		return false;
 	}
 
 	@Override
-	protected int decreaseAirSupply(int air) {
-		return air;
+	protected MovementEmission getMovementEmission() {
+		return MovementEmission.EVENTS;
 	}
 
 	@Override

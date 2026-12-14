@@ -16,7 +16,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 public final class MainFluids {
 
     public static final DeferredRegister<FluidType> FLUID_TYPE_REGISTER =
-            DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, Reference.MOD_ID);
+            DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.FLUID_TYPES, Reference.MOD_ID);
 
     public static final DeferredRegister<Fluid> FLUIDS_REGISTER =
             DeferredRegister.create(BuiltInRegistries.FLUID, Reference.MOD_ID);

@@ -18,7 +18,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.common.NeoForge;
@@ -391,16 +390,16 @@ public class FusionLogic {
 	}
 
 	private static void damageEarring(ServerPlayer player) {
-		ItemStack stack = CuriosUtil.getFirstStack(player, "head_tech");
-		if (!stack.isEmpty() && stack.getItem().getDescriptionId().contains("pothala")) {
-			stack.hurtAndBreak(1, player, EquipmentSlot.HEAD);
+		ItemStack stack = CuriosUtil.getFirstStackForItem(player, "head_tech", "pothala");
+		if (!stack.isEmpty()) {
+			stack.hurtAndBreak(1, player, net.minecraft.world.entity.EquipmentSlot.HEAD);
 		}
 	}
 
 	public static void breakPothala(ServerPlayer player) {
 		ItemStack stack = CuriosUtil.getFirstStackForItem(player, "head_tech", "pothala");
 		if (!stack.isEmpty() && stack.getItem().getDescriptionId().contains("pothala")) {
-			stack.hurtAndBreak(stack.getMaxDamage() + 1, player, EquipmentSlot.HEAD);
+			stack.hurtAndBreak(stack.getMaxDamage() + 1, player, net.minecraft.world.entity.EquipmentSlot.HEAD);
 		}
 	}
 }

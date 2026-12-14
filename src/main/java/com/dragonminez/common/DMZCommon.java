@@ -7,7 +7,6 @@ import com.dragonminez.common.events.ModCommonEvents;
 import com.dragonminez.common.init.*;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.quest.QuestRegistry;
-import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.racial.RacialRegistry;
 import com.dragonminez.common.racial.impl.BioAndroidEvolution;
 import com.dragonminez.common.racial.impl.FrostDemonReserve;
@@ -16,6 +15,7 @@ import com.dragonminez.common.racial.impl.HumanAdaptation;
 import com.dragonminez.common.racial.impl.MajinAbsorption;
 import com.dragonminez.common.racial.impl.NamekAssimilation;
 import com.dragonminez.common.racial.impl.SaiyanZenkai;
+import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.wish.WishManager;
 import com.dragonminez.server.world.feature.DemonRealmFeatures;
 import com.dragonminez.server.world.feature.OtherworldFeatures;
@@ -25,7 +25,6 @@ import com.dragonminez.server.world.structure.placement.MainStructurePlacements;
 import com.dragonminez.server.world.structure.processor.MainStructureProcessors;
 import com.dragonminez.server.world.structure.helper.MainStructureTypes;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForge;
 
 public class DMZCommon {
 
@@ -61,7 +60,6 @@ public class DMZCommon {
 		MainStructureProcessors.register(modEventBus);
 		MainStructureTypes.register(modEventBus);
 		modEventBus.addListener(ModCommonEvents::commonSetup);
-		NeoForge.EVENT_BUS.addListener(ModCommonEvents::onRegisterBrewingRecipes);
 		OtherworldFeatures.register(modEventBus);
 		OverworldFeatures.register(modEventBus);
 		SacredKaiFeatures.register(modEventBus);

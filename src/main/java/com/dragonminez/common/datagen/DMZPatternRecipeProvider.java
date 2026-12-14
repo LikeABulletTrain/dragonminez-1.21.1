@@ -6,13 +6,13 @@ import com.dragonminez.common.init.MainItems;
 import com.dragonminez.server.recipes.PatternRecipe;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.*;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
 
 public class DMZPatternRecipeProvider {
 	private static final Map<Character, ItemLike> PALETTE = new LinkedHashMap<>();
@@ -625,8 +625,8 @@ public class DMZPatternRecipeProvider {
 				"WS  SW");
 	}
 
-	protected void build(Supplier<? extends Item> pattern, ItemLike blankPattern, String... rows) {
-		String name = BuiltInRegistries.ITEM.getKey(pattern.get()).getPath();
+	protected void build(DeferredHolder<net.minecraft.world.item.Item, ? extends Item> pattern, ItemLike blankPattern, String... rows) {
+		String name = pattern.getId().getPath();
 		if (rows.length != PatternRecipe.MAX_SIZE) {
 			throw new IllegalStateException("Pattern recipe " + name + " must have " + PatternRecipe.MAX_SIZE + " rows");
 		}

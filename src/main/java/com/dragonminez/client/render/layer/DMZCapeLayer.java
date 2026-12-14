@@ -16,11 +16,11 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.renderer.GeoRenderer;
-import software.bernie.geckolib.renderer.layer.ItemArmorGeoLayer;
+import com.dragonminez.client.render.layer.ArmorGeoLayer;
 
 import javax.annotation.Nullable;
 
-public class DMZCapeLayer<T extends AbstractClientPlayer & GeoAnimatable> extends ItemArmorGeoLayer<T> {
+public class DMZCapeLayer<T extends AbstractClientPlayer & GeoAnimatable> extends ArmorGeoLayer<T> {
 
     private final ArmorCapeRenderer capeRenderer = new ArmorCapeRenderer();
 
@@ -32,6 +32,18 @@ public class DMZCapeLayer<T extends AbstractClientPlayer & GeoAnimatable> extend
     public void render(PoseStack poseStack, T animatable, BakedGeoModel bakedModel, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
         if (animatable.isSpectator()) return;
         super.render(poseStack, animatable, bakedModel, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+    }
+
+    @Override
+    public void renderForBone(PoseStack stack, T player, GeoBone bone, RenderType type,
+            MultiBufferSource source, VertexConsumer buffer, float partial, int light, int overlay) {
+        if (!com.dragonminez.client.render.cloth.CapeCloth.visible()) return;
+        capeRenderer.clothSource(source, partial);
+        try {
+            super.renderForBone(stack, player, bone, type, source, buffer, partial, light, overlay);
+        } finally {
+            capeRenderer.clothSource(null, 0);
+        }
     }
 
     @Override

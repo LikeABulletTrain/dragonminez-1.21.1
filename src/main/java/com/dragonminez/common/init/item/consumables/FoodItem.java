@@ -34,13 +34,15 @@ public class FoodItem extends Item {
         FoodProperties.Builder builder = new FoodProperties.Builder()
                 .nutrition(hunger)
                 .saturationModifier(saturation)
+
                 .alwaysEdible();
         if (effect != null) builder.effect(effect, 1.0F);
         return builder.build();
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        net.minecraft.world.level.Level level = context.level();
         if (this.tooltipKey != null) tooltip.add(Component.translatable(this.tooltipKey).withStyle(ChatFormatting.GRAY));
         super.appendHoverText(stack, context, tooltip, flag);
     }

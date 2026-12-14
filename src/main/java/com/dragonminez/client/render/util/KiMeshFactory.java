@@ -19,7 +19,6 @@ public class KiMeshFactory {
 		if (cachedQuadMesh == null) {
 			cachedQuadMesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
 			BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-
 			quadVertex(builder, -1.0F, -1.0F, 0.0F, 0.0F);
 			quadVertex(builder,  1.0F, -1.0F, 1.0F, 0.0F);
 			quadVertex(builder,  1.0F,  1.0F, 1.0F, 1.0F);
@@ -114,7 +113,6 @@ public class KiMeshFactory {
 	private static VertexBuffer buildTorusMesh(int ringSegments, int tubeSegments, float major) {
 		VertexBuffer mesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
 		BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-
 		for (int i = 0; i < ringSegments; i++) {
 			float u1 = (float) (2.0 * Math.PI * i / ringSegments);
 			float u2 = (float) (2.0 * Math.PI * (i + 1) / ringSegments);

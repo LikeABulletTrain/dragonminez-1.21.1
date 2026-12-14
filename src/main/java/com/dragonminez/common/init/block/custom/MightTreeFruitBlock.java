@@ -3,7 +3,6 @@ package com.dragonminez.common.init.block.custom;
 import com.dragonminez.common.init.MainItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -26,7 +25,7 @@ public class MightTreeFruitBlock extends Block {
 	}
 
 	@Override
-	public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+	public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
 		return new ItemStack(MainItems.MIGHT_TREE_FRUIT.get());
 	}
 }

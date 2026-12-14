@@ -1,5 +1,6 @@
 package com.dragonminez.server.events.players;
 
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import com.dragonminez.Reference;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.events.DMZEvent;
@@ -129,8 +130,9 @@ public class TPGainEvents {
 				if (data.getStatus().isHasCreatedCharacter()) {
 					int baseTp = ConfigManager.getServerConfig().getGameplay().getTpPerBlockMined();
 					if (baseTp > 0) {
-						// 1.21 BreakEvent no longer exposes exp-to-drop; keep base TP only.
-						data.getResources().addTrainingPoints(data.applyTpBoosts(TpSource.MINED, baseTp));
+						int xp = event.getState().getExpDrop(event.getLevel(), event.getPos(), event.getLevel().getBlockEntity(event.getPos()), player, player.getMainHandItem());
+						int bonus = (int) Math.round(baseTp * 0.25 * xp);
+						data.getResources().addBoostedTrainingPoints(data.applyTpBoosts(TpSource.MINED, baseTp + bonus));
 					}
 				}
 			});
@@ -202,13 +204,13 @@ public class TPGainEvents {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOW)
-	public static void onEntityHit(LivingDamageEvent.Pre event) {
+	public static void onEntityHit(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide) return;
 
 		if (event.getSource().getEntity() instanceof Player attacker) {
 			StatsProvider.get(StatsCapability.INSTANCE, attacker).ifPresent(attackerData -> {
 				if (attackerData.getStatus().isHasCreatedCharacter()) {
-					if (event.getNewDamage() >= 1) {
+					if (event.getAmount() >= 1) {
 						int baseTps = applyDynamicGrowthCombatTpMult(ConfigManager.getServerConfig().getGameplay().getTpPerHit());
 						int boostedTps = attackerData.applyTpBoosts(TpSource.HIT, baseTps);
 						int finalTps = applyPlayerShadowTpBonus(event.getEntity(), boostedTps);
@@ -220,7 +222,7 @@ public class TPGainEvents {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onLivingHurtDynamicGrowth(LivingDamageEvent.Pre event) {
+	public static void onLivingHurtDynamicGrowth(LivingIncomingDamageEvent event) {
 		if (event.getEntity().level().isClientSide) return;
 		if (!ConfigManager.getServerConfig().getDynamicGrowth().isEnabled()) return;
 
@@ -228,7 +230,7 @@ public class TPGainEvents {
 		DamageSource source = event.getSource();
 		Entity sourceEntity = source.getEntity();
 		Entity directEntity = source.getDirectEntity();
-		float damage = event.getNewDamage();
+		float damage = event.getAmount();
 		if (damage <= 0.0F) return;
 
 		if (isPlayerOwnedShadow(target) || isPlayerOwnedShadow(sourceEntity)) return;

@@ -155,7 +155,7 @@ public class KiSpiralMesh {
 
 	private static void vertex(BufferBuilder builder, Vector3f pos, Vector3f normal,
 							   float localX, float localY, float localZ, float u) {
-		builder.addVertex(pos.x, pos.y, pos.z)
+		builder.addVertex((float)pos.x, (float)pos.y, (float)pos.z)
 				.setColor(encode(localX * 0.5F + 0.5F), encode(localY * 0.5F + 0.5F), encode(localZ), 255)
 				.setUv(u, localZ)
 				.setOverlay(OverlayTexture.NO_OVERLAY)

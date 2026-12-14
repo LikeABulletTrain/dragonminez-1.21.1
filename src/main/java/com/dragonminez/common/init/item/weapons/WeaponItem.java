@@ -40,6 +40,7 @@ public class WeaponItem extends SwordItem {
 
 	@Override
 	public void appendHoverText(@NotNull ItemStack pStack, @NotNull Item.TooltipContext context, @NotNull List<Component> pTooltipComponents, @NotNull TooltipFlag pIsAdvanced) {
+        net.minecraft.world.level.Level level = context.level();
 		pTooltipComponents.add(Component.translatable("item.dragonminez." + this.tag + ".tooltip").withStyle(ChatFormatting.GRAY));
 	}
 }

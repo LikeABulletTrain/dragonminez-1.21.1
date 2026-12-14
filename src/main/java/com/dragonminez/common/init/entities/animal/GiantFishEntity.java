@@ -54,7 +54,7 @@ import java.util.EnumSet;
 public class GiantFishEntity extends WaterAnimal implements GeoEntity, ITextureVariant {
 
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(GiantFishEntity.class, EntityDataSerializers.INT);
-
+    
     private static final EntityDataAccessor<Boolean> HUNTING = SynchedEntityData.defineId(GiantFishEntity.class, EntityDataSerializers.BOOLEAN);
 
     public static final int VARIANT_COUNT = 4;
@@ -223,7 +223,7 @@ public class GiantFishEntity extends WaterAnimal implements GeoEntity, ITextureV
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(VARIANT, 0);
         builder.define(HUNTING, false);

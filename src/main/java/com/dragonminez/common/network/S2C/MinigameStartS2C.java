@@ -1,13 +1,17 @@
 package com.dragonminez.common.network.S2C;
 
+import lombok.*;
 import com.dragonminez.common.network.ClientPacketHandler;
 import com.dragonminez.common.training.MinigameOrigin;
+import lombok.Getter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
 import com.dragonminez.compat.network.NetworkEvent;
+
 import java.util.function.Supplier;
 
+@Getter
 public class MinigameStartS2C {
 	private final boolean accepted;
 	private final int sessionId;
@@ -25,7 +29,9 @@ public class MinigameStartS2C {
 	private final String option;
 	private final byte[] payload;
 
-	public MinigameStartS2C(boolean accepted, int sessionId, long seed, String minigameId, MinigameOrigin origin, int challengeStage, int targetLevels, boolean mentorBonus, boolean known, int learnRuns, int learnRequiredRuns, int learnRequiredLevel, String rejectKey, String option, byte[] payload) {
+	public MinigameStartS2C(boolean accepted, int sessionId, long seed, String minigameId, MinigameOrigin origin, int challengeStage,
+							int targetLevels, boolean mentorBonus, boolean known, int learnRuns, int learnRequiredRuns,
+							int learnRequiredLevel, String rejectKey, String option, byte[] payload) {
 		this.accepted = accepted;
 		this.sessionId = sessionId;
 		this.seed = seed;
@@ -86,65 +92,5 @@ public class MinigameStartS2C {
 	public void handle(Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandler.handleMinigameStart(this)));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public boolean isAccepted() {
-		return this.accepted;
-	}
-
-	public int getSessionId() {
-		return this.sessionId;
-	}
-
-	public long getSeed() {
-		return this.seed;
-	}
-
-	public String getMinigameId() {
-		return this.minigameId;
-	}
-
-	public MinigameOrigin getOrigin() {
-		return this.origin;
-	}
-
-	public int getChallengeStage() {
-		return this.challengeStage;
-	}
-
-	public int getTargetLevels() {
-		return this.targetLevels;
-	}
-
-	public boolean isMentorBonus() {
-		return this.mentorBonus;
-	}
-
-	public boolean isKnown() {
-		return this.known;
-	}
-
-	public int getLearnRuns() {
-		return this.learnRuns;
-	}
-
-	public int getLearnRequiredRuns() {
-		return this.learnRequiredRuns;
-	}
-
-	public int getLearnRequiredLevel() {
-		return this.learnRequiredLevel;
-	}
-
-	public String getRejectKey() {
-		return this.rejectKey;
-	}
-
-	public String getOption() {
-		return this.option;
-	}
-
-	public byte[] getPayload() {
-		return this.payload;
 	}
 }

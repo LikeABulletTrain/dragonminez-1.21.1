@@ -1,5 +1,6 @@
 package com.dragonminez.server.world.worldboss;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.combat.HealContext;
 import com.dragonminez.common.events.DMZEvent;
@@ -21,7 +22,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 @EventBusSubscriber(modid = Reference.MOD_ID)
 public final class WorldBossCombatEvents {
@@ -29,7 +30,7 @@ public final class WorldBossCombatEvents {
 	private WorldBossCombatEvents() {}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onDamageDealt(LivingDamageEvent.Post event) {
+	public static void onDamageDealt(LivingDamageEvent.Pre event) {
 		String key = resolveBossKey(event.getEntity());
 		if (key == null) return;
 		if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
@@ -85,7 +86,7 @@ public final class WorldBossCombatEvents {
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onCasterDamaged(LivingDamageEvent.Post event) {
+	public static void onCasterDamaged(LivingDamageEvent.Pre event) {
 		if (event.getNewDamage() <= 0.0F || !(event.getEntity() instanceof ServerPlayer player)) return;
 		WorldBossManager.noteReviveCasterDamage(player, event.getNewDamage());
 	}

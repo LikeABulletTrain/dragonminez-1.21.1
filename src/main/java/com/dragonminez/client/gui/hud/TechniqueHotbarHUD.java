@@ -16,9 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.client.gui.LayeredDraw;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.minecraft.util.Mth;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -51,8 +51,12 @@ public class TechniqueHotbarHUD {
 		for (int i = 0; i < SLOTS; i++) VIEWS[i] = new SlotView();
 	}
 
-	public static final LayeredDraw.Layer HUD_TECHNIQUES = (guiGraphics, deltaTracker) ->
-			render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+	public static final LayeredDraw.Layer HUD_TECHNIQUES = (guiGraphics, deltaTracker) -> {
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
+	};
 
 	public static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {
 		Minecraft mc = Minecraft.getInstance();
@@ -146,7 +150,7 @@ public class TechniqueHotbarHUD {
 		String keyLabel = KeyBinds.TECHNIQUE_SLOTS[slot].getKey().getDisplayName().getString();
 		MutableComponent name = view.tech != null ? techniqueName(view.tech.getName())
 				: preview ? Component.translatable("gui.dragonminez.hud_editor.skill_sample", slot % BAR_SLOTS + 1).withStyle(Style.EMPTY.withFont(DMZ_FONT)) : null;
-		MutableComponent cd = (view.cooling && view.seconds > 0.05f) ? styled(String.format(Locale.US, "%.1fs", view.seconds)) : null;
+		MutableComponent cd = (view.cooling && view.seconds > 0.05f) ? styled(net.minecraft.network.chat.Component.translatable("text.dragonminez.format.c142d89262", String.format(Locale.ROOT, "%.1f", view.seconds)).getString()) : null;
 		int nameColor = view.cooling ? COLOR_NAME_CD : COLOR_NAME;
 
 		guiGraphics.pose().pushPose();
@@ -198,12 +202,12 @@ public class TechniqueHotbarHUD {
 	}
 
 	private static MutableComponent styled(String text) {
-		return Component.literal(text).withStyle(Style.EMPTY.withFont(DMZ_FONT));
+		return com.dragonminez.api.lang.ConfigTranslations.text(text).withStyle(Style.EMPTY.withFont(DMZ_FONT));
 	}
 
 	private static MutableComponent techniqueName(String name) {
 		if (name == null || name.isEmpty()) return styled("");
-		MutableComponent base = name.contains(".") ? Component.translatable(name) : Component.literal(name);
+		MutableComponent base = name.contains(".") ? Component.translatable(name) : com.dragonminez.api.lang.ConfigTranslations.text(name);
 		return base.withStyle(Style.EMPTY.withFont(DMZ_FONT));
 	}
 

@@ -1,28 +1,30 @@
 package com.dragonminez.server.events;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.common.init.MainGameRules;
 import com.dragonminez.server.world.tournament.Tournament;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import java.util.List;
 import java.util.UUID;
 
@@ -112,28 +114,27 @@ public class ArenaProtectionHandler {
 		}
 	}
 
-	@SubscribeEvent
-	public static void onPlayerHurt(LivingDamageEvent.Pre event) {
-		LivingEntity target = event.getEntity();
-		if (target == null || target.level().isClientSide()) return;
-
-		if (target instanceof ServerPlayer) return;
-
-		if (!(target instanceof net.minecraft.world.entity.Mob mob)) return;
-		if (!Tournament.Manager.isNonLethalOpponent(mob)) return;
-		if (mob.getHealth() - event.getNewDamage() > 0.0F) return;
-
-		event.setNewDamage(0.0F);
-		Tournament.Manager.knockOutOpponent(mob);
-	}
-
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void onPlayerDeath(LivingDeathEvent event) {
 		if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide()) return;
-		if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+		if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
 		if (!Tournament.Manager.isInNonLethalMatch(player)) return;
+
 		event.setCanceled(true);
 		Tournament.Manager.knockOut(player);
+	}
+
+	@SubscribeEvent
+	public static void onOpponentHurt(LivingIncomingDamageEvent event) {
+		LivingEntity target = event.getEntity();
+		if (target == null || target.level().isClientSide()) return;
+
+		if (!(target instanceof net.minecraft.world.entity.Mob mob)) return;
+		if (!Tournament.Manager.isNonLethalOpponent(mob)) return;
+		if (mob.getHealth() - event.getAmount() > 0.0F) return;
+
+		event.setCanceled(true);
+		Tournament.Manager.knockOutOpponent(mob);
 	}
 
 	@SubscribeEvent
@@ -151,39 +152,10 @@ public class ArenaProtectionHandler {
 		}
 	}
 
-	@SubscribeEvent
-	public static void onInteract(PlayerInteractEvent.RightClickBlock event) {
-		handleInteract(event);
-	}
-
-	@SubscribeEvent
-	public static void onInteract(PlayerInteractEvent.RightClickItem event) {
-		handleInteract(event);
-	}
-
-	@SubscribeEvent
-	public static void onInteract(PlayerInteractEvent.EntityInteract event) {
-		handleInteract(event);
-	}
-
-	@SubscribeEvent
-	public static void onInteract(PlayerInteractEvent.EntityInteractSpecific event) {
-		handleInteract(event);
-	}
-
-	@SubscribeEvent
-	public static void onInteract(PlayerInteractEvent.LeftClickBlock event) {
-		handleInteract(event);
-	}
-
-	private static void handleInteract(PlayerInteractEvent event) {
-		if (event.getLevel().isClientSide()) return;
+	public static void onInteract(PlayerInteractEvent event) {
+		if (!(event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) || event.getLevel().isClientSide()) return;
 		if (!(event.getEntity() instanceof ServerPlayer player)) return;
-		if (Tournament.Manager.isInGrace(player.getUUID(), event.getLevel().getGameTime())) {
-			if (event instanceof PlayerInteractEvent.RightClickBlock rightClick) rightClick.setCanceled(true);
-			else if (event instanceof PlayerInteractEvent.LeftClickBlock leftClick) leftClick.setCanceled(true);
-			else if (event instanceof PlayerInteractEvent.EntityInteract entityInteract) entityInteract.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
-		}
+		if (Tournament.Manager.isInGrace(player.getUUID(), event.getLevel().getGameTime())) cancellable.setCanceled(true);
 	}
 
 	@SubscribeEvent
@@ -198,4 +170,14 @@ public class ArenaProtectionHandler {
 					Component.translatable("message.dragonminez.arena.protected"), true);
 		}
 	}
+    @SubscribeEvent
+    public static void onInteractLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) { onInteract(event); }
+    @SubscribeEvent
+    public static void onInteractRightClickBlock(PlayerInteractEvent.RightClickBlock event) { onInteract(event); }
+    @SubscribeEvent
+    public static void onInteractRightClickItem(PlayerInteractEvent.RightClickItem event) { onInteract(event); }
+    @SubscribeEvent
+    public static void onInteractEntityInteract(PlayerInteractEvent.EntityInteract event) { onInteract(event); }
+    @SubscribeEvent
+    public static void onInteractEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) { onInteract(event); }
 }

@@ -7,7 +7,6 @@ import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -102,7 +101,7 @@ public class StatPlantItem extends Item {
 					return;
 				}
 
-				Holder<MobEffect> effect = effectFor(statType);
+				net.minecraft.core.Holder<MobEffect> effect = effectFor(statType);
 				if (effect == null) return;
 
 				// Anti-spam: si ya tiene el efecto, no se aplica de nuevo ni se consume la planta.
@@ -138,7 +137,7 @@ public class StatPlantItem extends Item {
 		}
 	}
 
-	private Holder<MobEffect> effectFor(StatType type) {
+	private net.minecraft.core.Holder<MobEffect> effectFor(StatType type) {
 		return switch (type) {
 			case STR -> MainEffects.OOZARU_ROOT;
 			case RES -> MainEffects.KATCHIN_SPROUT;
@@ -169,7 +168,8 @@ public class StatPlantItem extends Item {
 	}
 
 	@Override
-	public void appendHoverText(@NotNull ItemStack stack, Item.TooltipContext context, @NotNull java.util.List<Component> tooltip, @NotNull TooltipFlag flag) {
+	public void appendHoverText(@NotNull ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, @NotNull java.util.List<Component> tooltip, @NotNull TooltipFlag flag) {
+        net.minecraft.world.level.Level level = context.level();
 		String key = switch (statType) {
 			case MASTERY -> "item.dragonminez.zenkai_lotus.tooltip";
 			case ENE -> "item.dragonminez.kaioshin_fruit.tooltip";

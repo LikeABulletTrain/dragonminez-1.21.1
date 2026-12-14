@@ -1,9 +1,13 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
-import net.minecraft.core.registries.BuiltInRegistries;
+import lombok.Getter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+
 import javax.annotation.Nullable;
 
 /**
@@ -13,7 +17,9 @@ import javax.annotation.Nullable;
  * {@code {"type": "SURVIVE_WAVES", "entity": "dragonminez:...", "waves": 3, "mobs_per_wave": 4,
  * "wave_delay_seconds": 10, "health": 60, "meleeDamage": 5, "kiDamage": 5, "AITier": 2}}
  */
+@Getter
 public class SurviveWavesObjective extends QuestObjective {
+
 	private final String entityId;
 	private final int waves;
 	private final int mobsPerWave;
@@ -25,7 +31,9 @@ public class SurviveWavesObjective extends QuestObjective {
 	private final int aiTier;
 	private final boolean canTransform;
 
-	public SurviveWavesObjective(String entityId, int waves, int mobsPerWave, int waveDelaySeconds, double health, double meleeDamage, double kiDamage, int textureVariant, int aiTier, boolean canTransform) {
+	public SurviveWavesObjective(String entityId, int waves, int mobsPerWave, int waveDelaySeconds,
+								 double health, double meleeDamage, double kiDamage,
+								 int textureVariant, int aiTier, boolean canTransform) {
 		super(ObjectiveType.SURVIVE_WAVES, Math.max(1, waves));
 		this.entityId = entityId;
 		this.waves = Math.max(1, waves);
@@ -42,7 +50,7 @@ public class SurviveWavesObjective extends QuestObjective {
 	@Nullable
 	public EntityType<?> resolveEntityType() {
 		try {
-			return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(entityId)).orElse(null);
+			return BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(entityId));
 		} catch (Exception e) {
 			return null;
 		}
@@ -51,45 +59,5 @@ public class SurviveWavesObjective extends QuestObjective {
 	@Override
 	public boolean checkProgress(Object... params) {
 		return isCompleted();
-	}
-
-	public String getEntityId() {
-		return this.entityId;
-	}
-
-	public int getWaves() {
-		return this.waves;
-	}
-
-	public int getMobsPerWave() {
-		return this.mobsPerWave;
-	}
-
-	public int getWaveDelaySeconds() {
-		return this.waveDelaySeconds;
-	}
-
-	public double getHealth() {
-		return this.health;
-	}
-
-	public double getMeleeDamage() {
-		return this.meleeDamage;
-	}
-
-	public double getKiDamage() {
-		return this.kiDamage;
-	}
-
-	public int getTextureVariant() {
-		return this.textureVariant;
-	}
-
-	public int getAiTier() {
-		return this.aiTier;
-	}
-
-	public boolean isCanTransform() {
-		return this.canTransform;
 	}
 }

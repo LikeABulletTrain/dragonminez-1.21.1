@@ -3,7 +3,7 @@
   "fragment": "dragonminez:impact_burst",
   "attributes": [
     "Position",
-    "UV0"
+    "UV"
   ],
   "samplers": [],
   "uniforms": [

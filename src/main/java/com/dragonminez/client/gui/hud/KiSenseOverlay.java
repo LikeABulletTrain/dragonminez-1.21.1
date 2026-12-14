@@ -12,12 +12,12 @@ import com.dragonminez.common.stats.StatsProvider;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.gui.LayeredDraw;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -53,7 +53,10 @@ public class KiSenseOverlay {
 	private static final Map<Integer, View> VIEWS = new HashMap<>();
 
 	public static final LayeredDraw.Layer HUD_KI_SENSE = (guiGraphics, deltaTracker) -> {
-		if (!HudLayout.isPreview()) render(guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(false), guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
+		if (!HudLayout.isPreview()) render(guiGraphics, partialTicks, width, height);
 	};
 
 	private static void render(GuiGraphics guiGraphics, float partialTicks, int width, int height) {
@@ -155,13 +158,14 @@ public class KiSenseOverlay {
 	private static void drawBattlePower(GuiGraphics guiGraphics, Minecraft mc, int id, boolean player) {
 		float bp = KiSenseScan.getCachedBP(id);
 		boolean maxed = player ? bp >= Float.MAX_VALUE : bp >= Integer.MAX_VALUE;
-		String text = maxed ? "BP: ???" : "BP: " + String.format("%,.0f", bp).replace(",", ".");
+		String text = net.minecraft.network.chat.Component.translatable("text.dragonminez.ki_sense.power",
+                maxed ? net.minecraft.network.chat.Component.translatable("text.dragonminez.unknown_value") : String.format("%,.0f", bp).replace(",", ".")).getString();
 		float y = -BORDER - 1.5f - mc.font.lineHeight * BP_SCALE;
 		HudRender.dmzText(guiGraphics, text, WIDTH / 2.0f, y, BP_SCALE, 0.5f, BP_COLOR, 1.0f);
 	}
 
 	private static void drawIndicators(GuiGraphics guiGraphics, Minecraft mc, int id, float maxHealth) {
-		float time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+		float time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(true);
 		float originX = WIDTH / 2.0f;
 		float originY = -BORDER;
 

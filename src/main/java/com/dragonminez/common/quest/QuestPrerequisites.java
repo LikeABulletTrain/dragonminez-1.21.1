@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest;
 
+import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -105,6 +106,7 @@ public record QuestPrerequisites(Operator operator, List<Condition> conditions) 
 	 * If {@code type} is non-null, this is a leaf condition and the relevant fields for that type are used.
 	 * If {@code type} is null and {@code nested} is non-null, this is a nested AND/OR group.
 	 */
+@Getter
 	public static class Condition {
 		private final ConditionType type;
 		// SAGA_QUEST fields
@@ -210,86 +212,6 @@ public record QuestPrerequisites(Operator operator, List<Condition> conditions) 
 
 		public static Condition nestedGroup(QuestPrerequisites nested) {
 			return new Condition(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, nested);
-		}
-
-		public ConditionType getType() {
-			return this.type;
-		}
-
-		public String getSagaId() {
-			return this.sagaId;
-		}
-
-		public Integer getQuestId() {
-			return this.questId;
-		}
-
-		public String getRequiredQuestId() {
-			return this.requiredQuestId;
-		}
-
-		public String getStat() {
-			return this.stat;
-		}
-
-		public Integer getMinValue() {
-			return this.minValue;
-		}
-
-		public Integer getMinLevel() {
-			return this.minLevel;
-		}
-
-		public String getBiomeId() {
-			return this.biomeId;
-		}
-
-		public String getStructureId() {
-			return this.structureId;
-		}
-
-		public StructureHint getStructureHint() {
-			return this.structureHint;
-		}
-
-		public String getDimensionId() {
-			return this.dimensionId;
-		}
-
-		public TimeMode getTimeMode() {
-			return this.timeMode;
-		}
-
-		public Long getDuration() {
-			return this.duration;
-		}
-
-		public Integer getMinAlignment() {
-			return this.minAlignment;
-		}
-
-		public Integer getMaxAlignment() {
-			return this.maxAlignment;
-		}
-
-		public String getSkill() {
-			return this.skill;
-		}
-
-		public Integer getSkillLevel() {
-			return this.skillLevel;
-		}
-
-		public String getRace() {
-			return this.race;
-		}
-
-		public String getCharacterClass() {
-			return this.characterClass;
-		}
-
-		public QuestPrerequisites getNested() {
-			return this.nested;
 		}
 	}
 }

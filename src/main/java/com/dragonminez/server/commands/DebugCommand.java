@@ -38,6 +38,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.internal.versions.neoforge.NeoForgeVersion;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -113,7 +114,7 @@ public class DebugCommand {
 					if (requester != null) {
 						DebugFileS2C packet = new DebugFileS2C(target.getGameProfile().getName(), json);
 						if (!packet.fitsInPacket()) {
-							source.sendFailure(Component.translatable("command.dragonminez.debug.error", "dump too large to send"));
+							source.sendFailure(Component.translatable("command.dragonminez.debug.error", Component.translatable("text.dragonminez.debug.too_large")));
 							return 0;
 						}
 						NetworkHandler.sendToPlayer(packet, requester);
@@ -124,7 +125,7 @@ public class DebugCommand {
 						Files.createDirectories(outputPath.getParent());
 						Files.writeString(outputPath, json, StandardCharsets.UTF_8);
 						Path debugDir = outputPath.getParent();
-						Component clickablePath = Component.literal(debugDir.toString())
+						Component clickablePath = com.dragonminez.api.lang.ConfigTranslations.text(debugDir.toString())
 								.withStyle(style -> style
 										.withColor(ChatFormatting.AQUA)
 										.withUnderlined(true)
@@ -160,8 +161,7 @@ public class DebugCommand {
 		mod.addProperty("version", ModList.get().getModContainerById(Reference.MOD_ID)
 				.map(container -> container.getModInfo().getVersion().toString()).orElse("unknown"));
 		mod.addProperty("mc", SharedConstants.getCurrentVersion().getName());
-		mod.addProperty("loader", ModList.get().getModContainerById("neoforge")
-				.map(container -> container.getModInfo().getVersion().toString()).orElse("unknown"));
+		mod.addProperty("forge", NeoForgeVersion.getVersion());
 		json.add("mod", mod);
 
 		JsonObject serverInfo = new JsonObject();

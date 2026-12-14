@@ -1,8 +1,10 @@
 package com.dragonminez.client.events;
 
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.dragonminez.Reference;
 import com.dragonminez.client.util.KeyBinds;
 import com.dragonminez.common.init.entities.vehicle.VehicleEntity;
+import com.dragonminez.common.init.entities.SpacePodEntity;
 import com.dragonminez.common.init.entities.vehicle.VehicleProperties;
 import com.dragonminez.common.init.sounds.VehicleEngineSound;
 import com.dragonminez.common.network.C2S.VehicleSeatC2S;
@@ -10,9 +12,15 @@ import com.dragonminez.common.network.NetworkHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import org.lwjgl.glfw.GLFW;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -28,9 +36,10 @@ public class VehicleControlHandler {
 	private static final boolean[] SEAT_KEY_DOWN = new boolean[SEAT_KEYS];
 
 	@SubscribeEvent
-	public static void onClientTick(ClientTickEvent.Pre event) {
+	public static void onClientTick(ClientTickEvent.Post event) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
+		tickEngineSounds(mc, player);
 		if (player == null || !(player.getVehicle() instanceof VehicleEntity vehicle)) {
 			Arrays.fill(SEAT_KEY_DOWN, false);
 			return;
@@ -45,9 +54,21 @@ public class VehicleControlHandler {
 	}
 
 	@SubscribeEvent
-	public static void onClientTick(ClientTickEvent.Post event) {
+	public static void onKey(InputEvent.Key event) {
+		if (event.getAction() == GLFW.GLFW_PRESS) stopDescent();
+	}
+
+	@SubscribeEvent
+	public static void onMouse(InputEvent.MouseButton.Pre event) {
+		if (event.getAction() == GLFW.GLFW_PRESS) stopDescent();
+	}
+
+	private static void stopDescent() {
 		Minecraft mc = Minecraft.getInstance();
-		tickEngineSounds(mc, mc.player);
+		if (mc.screen != null || mc.player == null) return;
+		if (mc.player.getVehicle() instanceof SpacePodEntity pod && pod.getControllingPassenger() == mc.player) {
+			pod.stopDescent();
+		}
 	}
 
 	private static boolean tickSeatKeys(VehicleEntity vehicle, boolean inGame) {

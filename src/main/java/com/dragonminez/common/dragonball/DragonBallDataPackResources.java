@@ -66,7 +66,7 @@ public class DragonBallDataPackResources implements PackResources {
             if ("earth_radar".equals(radarDefinition.getId()) || "namek_radar".equals(radarDefinition.getId())) continue;
             DragonRadarRecipeDefinition recipeDefinition = radarDefinition.resolveRecipeDefinition();
             if (recipeDefinition == null) continue;
-            String recipePath = "recipes/" + radarDefinition.getItemRegistryName() + ".json";
+            String recipePath = "recipe/" + radarDefinition.getItemRegistryName() + ".json";
             if (!path.equals(recipePath)) continue;
 
             if (recipeDefinition instanceof ShapedDragonRadarRecipeDefinition shaped) {
@@ -108,7 +108,7 @@ public class DragonBallDataPackResources implements PackResources {
             if ("earth_radar".equals(radarDefinition.getId()) || "namek_radar".equals(radarDefinition.getId())) continue;
             DragonRadarRecipeDefinition recipeDefinition = radarDefinition.resolveRecipeDefinition();
             if (recipeDefinition == null) continue;
-            publishIfMatches(path, "recipes/" + radarDefinition.getItemRegistryName() + ".json", resourceOutput);
+            publishIfMatches(path, "recipe/" + radarDefinition.getItemRegistryName() + ".json", resourceOutput);
         }
     }
 

@@ -1198,7 +1198,7 @@ public class PixelEditorScreen extends ScaledScreen {
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		panorama.render(graphics, this.width, this.height, partialTick, 1.0f);
+		panorama.render(graphics, Minecraft.getInstance().getWindow().getGuiScaledWidth(), Minecraft.getInstance().getWindow().getGuiScaledHeight(), 1.0f, partialTick);
 		renderCinematicBars(graphics);
 
 		int uiMouseX = (int) Math.round(toUiX(mouseX));
@@ -1330,7 +1330,7 @@ public class PixelEditorScreen extends ScaledScreen {
 		int previewY = previewRowY();
 		HairEditorUi.divider(graphics, textX, x + width - 8, previewY - 4);
 		TextUtil.drawCenteredStringWithBorder(graphics, this.font, tr("gui.dragonminez.pixel_editor.preview"), x + width / 2, previewY - 1, HairEditorUi.TITLE);
-		TextUtil.drawCenteredStringWithBorder(graphics, this.font, txt(formPreview.displayName()), x + width / 2, previewY + 10, HairEditorUi.TEXT);
+		TextUtil.drawCenteredStringWithBorder(graphics, this.font, formPreview.displayNameComponent(), x + width / 2, previewY + 10, HairEditorUi.TEXT);
 		if (prevFormButton != null) prevFormButton.visible = formPreview.size() > 1;
 		if (nextFormButton != null) nextFormButton.visible = formPreview.size() > 1;
 	}
@@ -1881,14 +1881,14 @@ public class PixelEditorScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
 		double uiX = toUiX(mouseX);
 		double uiY = toUiY(mouseY);
 		if (!confirmClose && insideViewport(uiX, uiY)) {
-			targetZoom = Mth.clamp(targetZoom * (scrollY > 0 ? ZOOM_FACTOR : 1.0f / ZOOM_FACTOR), MIN_ZOOM, MAX_ZOOM);
+			targetZoom = Mth.clamp(targetZoom * (delta > 0 ? ZOOM_FACTOR : 1.0f / ZOOM_FACTOR), MIN_ZOOM, MAX_ZOOM);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override

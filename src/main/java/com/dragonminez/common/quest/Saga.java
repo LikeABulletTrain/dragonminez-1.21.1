@@ -1,8 +1,9 @@
 package com.dragonminez.common.quest;
-
-
+import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
+@Setter
+@Getter
 
 public class Saga {
     private final String id;
@@ -46,37 +47,5 @@ public class Saga {
 
 
     public record SagaRequirements(String previousSagaId) {
-    }
-
-    public void setUnlocked(final boolean unlocked) {
-        this.unlocked = unlocked;
-    }
-
-    public void setCurrentQuestIndex(final int currentQuestIndex) {
-        this.currentQuestIndex = currentQuestIndex;
-    }
-
-    public String getId() {
-        return this.id;
-    }
-
-    public String getName() {
-        return this.name;
-    }
-
-    public List<Quest> getQuests() {
-        return this.quests;
-    }
-
-    public SagaRequirements getRequirements() {
-        return this.requirements;
-    }
-
-    public boolean isUnlocked() {
-        return this.unlocked;
-    }
-
-    public int getCurrentQuestIndex() {
-        return this.currentQuestIndex;
     }
 }

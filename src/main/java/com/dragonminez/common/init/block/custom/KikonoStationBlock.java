@@ -30,7 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class KikonoStationBlock extends BaseEntityBlock {
-	public static final MapCodec<KikonoStationBlock> CODEC = simpleCodec(KikonoStationBlock::new);
+	public static final com.mojang.serialization.MapCodec<KikonoStationBlock> CODEC = simpleCodec(KikonoStationBlock::new);
 
 	@Override
 	protected MapCodec<? extends BaseEntityBlock> codec() {

@@ -200,7 +200,6 @@ public class SaiyanInvaderRenderer<T extends DBSagasEntity & SagaSaiyanInvadersE
 			this.delegate.setNormal(x, y, z);
 			return this;
 		}
-
 	}
 
 	public static class Puppet extends RemotePlayer implements GeoAnimatable, DMZRendererCache.NpcPuppet {

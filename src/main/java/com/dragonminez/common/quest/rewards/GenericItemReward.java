@@ -1,11 +1,15 @@
 package com.dragonminez.common.quest.rewards;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestReward;
 import com.dragonminez.common.util.types.items.GenericItemDTO;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+@Getter
+@Setter
 
 public class GenericItemReward extends QuestReward {
 	protected GenericItemDTO itemReward;
@@ -25,7 +29,7 @@ public class GenericItemReward extends QuestReward {
 		int scaledCount = scaledCount(rewardMultiplier);
 		if (scaledCount <= 0) return;
 		// Built through the DTO so enchantments, potion data and armour trims are kept.
-		ItemStack stack = itemReward.getItemStack(player.serverLevel().registryAccess());
+		ItemStack stack = itemReward.getItemStack();
 		if (stack.isEmpty()) return;
 		stack.setCount(scaledCount);
 		player.getInventory().add(stack);
@@ -51,14 +55,10 @@ public class GenericItemReward extends QuestReward {
 	}
 
 	private Component describe(int shownCount) {
-		return Component.translatable("gui.dragonminez.quests.rewards.item", shownCount, Component.translatable("item." + itemReward.getItemId().toLanguageKey()));
-	}
-
-	public GenericItemDTO getItemReward() {
-		return this.itemReward;
-	}
-
-	public void setItemReward(final GenericItemDTO itemReward) {
-		this.itemReward = itemReward;
+		return Component.translatable(
+				"gui.dragonminez.quests.rewards.item",
+				shownCount,
+				Component.translatable("item." + itemReward.getItemId().toLanguageKey())
+		);
 	}
 }

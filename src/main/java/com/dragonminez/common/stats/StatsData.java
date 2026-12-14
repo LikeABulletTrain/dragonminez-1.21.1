@@ -1,5 +1,6 @@
 package com.dragonminez.common.stats;
 
+import lombok.*;
 import com.dragonminez.client.render.shader.ClientGravityState;
 import com.dragonminez.common.hair.HairStyleSlot;
 import com.dragonminez.common.config.CombatConfig;
@@ -41,13 +42,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.neoforged.api.distmarker.Dist;
 import com.dragonminez.compat.DistExecutor;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+@Getter
 
 public class StatsData {
 	private static final double DEFENSE_FLAT_FOLD = 0.12;
 	private static final double RUN_SPEED_BONUS_SCALE = 0.85;
+
 	private static final double STAT_COST_PER_POINT = 1.25;
 	private static final double STAT_COST_LATE_KNEE_FRACTION = 0.05;
 	private static final double STAT_COST_LATE_EXPONENT = 0.7;
@@ -61,12 +65,21 @@ public class StatsData {
 	private final Effects effects;
 	private final SecondaryStatEffects secondaryStatEffects;
 	private final PlayerQuestData playerQuestData;
+	private final com.dragonminez.common.progression.RuntimeState runtime = new com.dragonminez.common.progression.RuntimeState();
+    private final com.dragonminez.common.progression.PowerSnapshots snapshots = new com.dragonminez.common.progression.PowerSnapshots();
+    public com.dragonminez.common.progression.PowerSnapshots getSnapshots() { return snapshots; }
+    public com.dragonminez.common.progression.RuntimeState getRuntime() { return runtime; }
+	private final com.dragonminez.common.progression.RebirthState rebirth = new com.dragonminez.common.progression.RebirthState();
+    private final com.dragonminez.api.forms.FormHistory formHistory = new com.dragonminez.api.forms.FormHistory();
+	private final com.dragonminez.api.content.ContentProgress contentProgress = new com.dragonminez.api.content.ContentProgress();
 	private final BonusStats bonusStats;
 	private final Techniques techniques;
 	private final DynamicGrowthData dynamicGrowth;
 	private final RacialData racialData;
+	private final transient com.dragonminez.api.forms.FormCompositionRuntime formComposition = new com.dragonminez.api.forms.FormCompositionRuntime();
 	private final transient FormTransition formTransition = new FormTransition();
 	private FusedData fusedData;
+
 	private boolean hasInitializedHealth = false;
 	private boolean isDataLoaded = false;
 
@@ -85,6 +98,11 @@ public class StatsData {
 		this.effects = new Effects();
 		this.secondaryStatEffects = new SecondaryStatEffects();
 		this.playerQuestData = new PlayerQuestData();
+        this.playerQuestData.setCompletionListener(questKey -> {
+            if (player instanceof ServerPlayer serverPlayer) {
+                com.dragonminez.api.content.ContentCompletionApi.questCompleted(serverPlayer, questKey);
+            }
+        });
 		this.bonusStats = new BonusStats();
 		this.techniques = new Techniques();
 		this.dynamicGrowth = new DynamicGrowthData();
@@ -97,18 +115,6 @@ public class StatsData {
 
 	public Techniques getTechniques() {
 		return fusedData != null ? fusedData.getTechniques() : techniques;
-	}
-
-	public RacialData getRacialData() {
-		return racialData;
-	}
-
-	public FormTransition getFormTransition() {
-		return formTransition;
-	}
-
-	public FusedData getFusedData() {
-		return fusedData;
 	}
 
 	public Skills getBaseSkills() {
@@ -167,7 +173,8 @@ public class StatsData {
 		double racialMultiplier = com.dragonminez.common.racial.RacialRegistry.forPlayer(this)
 				.map(ability -> ability.maxReleaseMultiplier(this))
 				.orElse(1.0);
-		return (int) Math.floor(base * racialMultiplier);
+		int ceiling=ConfigManager.getServerConfig().getGameplay().getMaxPowerRelease();
+        return Math.min(ceiling,(int)Math.floor(base * racialMultiplier * ceiling / 115.0));
 	}
 
 	private void migrateRacialDataFromLegacy() {
@@ -180,26 +187,9 @@ public class StatsData {
 	public boolean isMaxLevelValueInsteadOfStats() {
 		return ConfigManager.getServerConfig().getGameplay().getMaxLevelValueInsteadOfStats();
 	}
-
-	/**
-	 * Total budget across all six main stats: {@code maxValue * 6}.
-	 * Must use long — with maxValue=1e9 the product is 6e9 and must not clamp to
-	 * {@link Integer#MAX_VALUE} (that left only ~147M for RES and 0 for VIT/PWR/ENE).
-	 */
-	public long getConfiguredMaxTotalStatsLong() {
-		long raw = getConfiguredMaxTotalStatsRaw();
-		return raw < 0L ? Long.MAX_VALUE / 8L : raw;
-	}
-
-	/** Int view for UI; saturates at Integer.MAX_VALUE when the long budget is larger. */
 	public int getConfiguredMaxTotalStats() {
 		long rawMax = getConfiguredMaxTotalStatsLong();
 		return rawMax > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) rawMax;
-	}
-
-	public long getRemainingAssignableStatsLong() {
-		long remaining = getConfiguredMaxTotalStatsLong() - stats.getTotalStats();
-		return Math.max(0L, remaining);
 	}
 
 	public int getRemainingAssignableStats() {
@@ -218,11 +208,6 @@ public class StatsData {
 			default -> 0;
 		};
 	}
-
-	/**
-	 * How many points may still be spent on this stat (gameplay add / UI).
-	 * Uses long total budget so high maxValue configs (e.g. 1_000_000_000) work.
-	 */
 	public int getMaxAllowedIncreaseForStat(String statName, int requestedAmount) {
 		int safeRequested = Math.max(0, requestedAmount);
 		if (safeRequested <= 0) return 0;
@@ -239,16 +224,6 @@ public class StatsData {
 			allowedByTotal = Math.min(allowedByTotal, remainingStat);
 		}
 		return (int) Math.min(Integer.MAX_VALUE, allowedByTotal);
-	}
-
-	/**
-	 * Absolute admin/set target for one stat: clamp to [0, maxValue] only
-	 * (does not consume shared total budget — operators expect set = set).
-	 */
-	public int clampStatToConfiguredMax(int value) {
-		int max = getConfiguredMaxValue();
-		if (value < 0) return 0;
-		return Math.min(value, max);
 	}
 
 	private static final double K = 100.0;
@@ -455,6 +430,7 @@ public class StatsData {
 		double ep5 = classStats.getBaseEp5() + (effectiveEne * classStats.getEp5EneScaling());
 		int totalEnchLvl = TickHandler.getTotalArmorEnchantmentLevel(MainEnchants.ENERGY_RECOVERY, player);
 		double enchMult = TickHandler.getRecoveryMultiplier(totalEnchLvl);
+
 		int meditationLevel = getSkills().getSkillLevel("meditation");
 		double meditationBonus = meditationLevel > 0 ? 1.0 + (meditationLevel * TickHandler.MEDITATION_BONUS_PER_LEVEL) : 1.0;
 		double kiConductivityMult = TickHandler.getRecoveryMultiplier(TickHandler.getTotalArmorEnchantmentLevel(MainEnchants.KI_CONDUCTIVITY, player));
@@ -471,6 +447,7 @@ public class StatsData {
 		} else if (currentEnergy < maxEnergy) {
 			energyChange += PotionEffectHelper.applyKiRegenMultiplier(player, baseRegenPerSecond) * androidRegenMult;
 		}
+
 		return energyChange * GlindDivinity.regenMultiplier(this) * secondaryStatEffects.getMultiplier(SecondaryStatEffects.ENE_REGEN);
 	}
 
@@ -698,8 +675,9 @@ public class StatsData {
 		double flatAbsorbCap = incomingDamage * ConfigManager.getCombatConfig().getFlatMitigationMaxAbsorbFraction();
 		double flatMitigation = Math.min(rawFlatMitigation, flatAbsorbCap);
 		double postFlatDamage = Math.max(0.0, incomingDamage - flatMitigation);
-		double expectedMaxDef = getConfiguredMaxValue() * getStatScaling("DEF");
-		double baseReduction = getBaseDamageReduction(baseDefense, expectedMaxDef);
+
+		double baseReduction = getBaseDamageReduction(baseDefense);
+
 		double remainingDamage = postFlatDamage * (1.0 - baseReduction);
 		int totalProtection = 0;
 		if (player != null) totalProtection = TickHandler.getTotalArmorEnchantmentLevel(Enchantments.PROTECTION, player);
@@ -730,16 +708,16 @@ public class StatsData {
 	}
 
 	public double getBaseDamageReduction(double baseDefense) {
-		return getBaseDamageReduction(baseDefense, getConfiguredMaxValue() * getStatScaling("DEF"));
-	}
-
-	private double getBaseDamageReduction(double baseDefense, double expectedMaxDef) {
-		var cfg = ConfigManager.getCombatConfig();
+		CombatConfig cfg = ConfigManager.getCombatConfig();
+		int maxValue = getConfiguredMaxValue();
+		double expectedMaxStats = isMaxLevelValueInsteadOfStats() ? maxValue * 3.0 : maxValue;
+		double expectedMaxDef = expectedMaxStats * getStatScaling("DEF");
 		double cap = cfg.getBaseDamageReductionCap();
 		double softcapReduction = Math.min(cfg.getDefenseSoftcapReduction(), cap);
 		double softcap = Math.max(12.0, expectedMaxDef * cfg.getDefenseSoftcapStatFraction());
 		double hardcap = Math.max(softcap * 1.01, expectedMaxDef * cfg.getDefenseHardcapStatFraction());
 		double k = softcap * (1.0 - softcapReduction) / softcapReduction;
+
 		if (baseDefense < 0) return baseDefense / (k - baseDefense);
 		if (baseDefense <= softcap) return Math.min(baseDefense / (k + baseDefense), cap);
 		if (baseDefense >= hardcap) return cap;
@@ -819,8 +797,7 @@ public class StatsData {
 		double strScaling = getStatScaling("STR");
 		double releaseMultiplier = resources.getPowerRelease() / 100.0;
 		double secondaryMeleeDamage = getSecondaryAttributeValue(MainAttributes.MELEE_DAMAGE, 1.0);
-		double strMult = getTotalMultiplier("STR");
-		return secondaryMeleeDamage + (strength * strScaling * strMult) * releaseMultiplier;
+		return secondaryMeleeDamage + (strength * strScaling) * releaseMultiplier;
 	}
 
 	private double getStrikeDamageNoBonus() {
@@ -830,9 +807,7 @@ public class StatsData {
 		double strScaling = getStatScaling("STR");
 		double releaseMultiplier = resources.getPowerRelease() / 100.0;
 		double secondaryStrikeDamage = getSecondaryAttributeValue(MainAttributes.STRIKE_DAMAGE, 1.0);
-		double skpMult = getTotalMultiplier("SKP");
-		double strMult = getTotalMultiplier("STR");
-		double baseDamage = (strikePower * skpScaling * skpMult) + (strength * strScaling * strMult) * 0.25;
+		double baseDamage = (strikePower * skpScaling) + (strength * strScaling) * 0.25;
 		return secondaryStrikeDamage + baseDamage * releaseMultiplier;
 	}
 
@@ -841,8 +816,7 @@ public class StatsData {
 		double pwrScaling = getStatScaling("PWR");
 		double releaseMultiplier = resources.getPowerRelease() / 100.0;
 		double secondaryKiDamage = getSecondaryAttributeValue(MainAttributes.KI_DAMAGE, 0.0);
-		double pwrMult = getTotalMultiplier("PWR");
-		return secondaryKiDamage + (kiPower * pwrScaling * pwrMult) * releaseMultiplier;
+		return secondaryKiDamage + (kiPower * pwrScaling) * releaseMultiplier;
 	}
 
 	public double getEffectiveEnergyDrain() {
@@ -856,7 +830,7 @@ public class StatsData {
 		if (character.hasActiveStackForm() && character.getActiveStackFormData() != null)
 			formRawEneDrain += Math.max(0.0, character.getActiveStackFormData().getEnergyDrain());
 		double percentageEnergy = maxEnergy * (formRawEneDrain * 0.01) * 0.75 * masteryWeightedCostFactor(FormConfig.FormData::getEnergyDrain);
-		return (base * energyRatio) + percentageEnergy;
+		return ((base * energyRatio) + percentageEnergy) * ConfigManager.getRuntime().behaviors().factor(this,"energyDrain");
 	}
 
 	public double getEffectiveStaminaDrain() {
@@ -865,7 +839,7 @@ public class StatsData {
 		double maxStamina = getMaxStamina();
 		double staminaRatio = Math.max(1.0, getReducedOffense() / Math.max(1.0, maxStamina * 1.5));
 		double percentageStamina = maxStamina * 0.005 * masteryWeightedCostFactor(FormConfig.FormData::getStaminaDrain);
-		return (base * staminaRatio) + percentageStamina;
+		return ((base * staminaRatio) + percentageStamina) * ConfigManager.getRuntime().behaviors().factor(this,"staminaDrain");
 	}
 
 	public double getEffectiveHealthDrain() {
@@ -874,7 +848,7 @@ public class StatsData {
 		double maxHealth = getMaxHealth();
 		double healthRatio = Math.max(1.0, getReducedOffense() / Math.max(1.0, maxHealth * 1.5));
 		double percentageHealth = maxHealth * 0.005 * masteryWeightedCostFactor(FormConfig.FormData::getHealthDrain);
-		return (base * healthRatio) + percentageHealth;
+		return ((base * healthRatio) + percentageHealth) * ConfigManager.getRuntime().behaviors().factor(this,"healthDrain");
 	}
 
 	public double getTotalMultiplier(String statName) {
@@ -884,8 +858,9 @@ public class StatsData {
 		double secondary = statName.equalsIgnoreCase("DEF") ? 1.0 : secondaryStatEffects.getMultiplier(statName);
 		double kiShare = GodRitualHelper.kiShareMultiplier(this, statName);
 
-		if (ConfigManager.getServerConfig().getGameplay().getMultiplicationInsteadOfAdditionForMultipliers()) return form * stack * effect * secondary * kiShare;
-		else return (1.0 + (form - 1.0) + (stack - 1.0) + (effect - 1.0) + (secondary - 1.0)) * kiShare;
+        double potential=ConfigManager.getAttributes().multiplier(this,statName.toUpperCase(java.util.Locale.ROOT)) * ConfigManager.getRuntime().behaviors().factor(this,statName.toUpperCase(java.util.Locale.ROOT));
+		if (ConfigManager.getServerConfig().getGameplay().getMultiplicationInsteadOfAdditionForMultipliers()) return potential * form * stack * effect * secondary * kiShare;
+		else return potential * (1.0 + (form - 1.0) + (stack - 1.0) + (effect - 1.0) + (secondary - 1.0)) * kiShare;
 	}
 
 	public double getFormMultiplier(String statName) {
@@ -893,10 +868,15 @@ public class StatsData {
 		String currentFormGroup = character.getActiveFormGroup();
 		if (currentForm == null || currentForm.isEmpty() || currentForm.equals("base")) return 1.0;
 		if (currentFormGroup == null || currentFormGroup.isEmpty()) return 1.0;
+        var effective=com.dragonminez.api.forms.FormVariants.resolve(this,currentFormGroup,currentForm);
+        currentFormGroup=effective.group();currentForm=effective.form();
 		var formConfig = ConfigManager.getFormGroup(character.getRaceName(), currentFormGroup);
 		if (formConfig == null) return 1.0;
 		var formData = formConfig.getForm(currentForm);
 		if (formData == null) return 1.0;
+        if (com.dragonminez.api.forms.FormCompositionRuntime.isComposed(formData)) {
+            return applyRacialFormPowerModifier(currentFormGroup, formComposition.multiplier(this, currentFormGroup, formData, statName));
+        }
 		double baseMult = switch (statName.toUpperCase()) {
 			case "STR" -> formData.getStrMultiplier();
 			case "SKP" -> formData.getSkpMultiplier();
@@ -909,6 +889,7 @@ public class StatsData {
 			case "SPEED" -> formData.getSpeedMultiplier();
 			default -> 1.0;
 		};
+
 		if (TransformationsHelper.isGodRitualFormType(formConfig.getFormType())) {
 			return applyRacialFormPowerModifier(currentFormGroup, getGodRitualMultiplier(formData, statName));
 		}
@@ -916,6 +897,7 @@ public class StatsData {
 		if (isRageBorrowedForm(currentFormGroup, formData)) {
 			return applyRacialFormPowerModifier(currentFormGroup, getRageBorrowedMultiplier(formData, statName));
 		}
+
 		double mastery = character.getFormMasteries().getMastery(currentFormGroup, currentForm);
 		double result = applyMasteryStatBonus(formData, baseMult, mastery);
 		result = applyMutantFormPowerModifier(currentFormGroup, formData, result);
@@ -1055,6 +1037,7 @@ public class StatsData {
 		String raceName = character.getRaceName();
 		Map<String, FormConfig> groups = FusionForms.allFormGroups(this);
 		if (groups == null || groups.isEmpty()) return new Object[]{null, null};
+
 		FormConfig.FormData best = null;
 		String bestGroup = null;
 		double bestAverage = -1.0;
@@ -1069,6 +1052,7 @@ public class StatsData {
 				if (formData == null) continue;
 				if (forUltimate && formData.isIncompatibleWith(StackForms.GROUP_ULTIMATE, StackForms.ULTIMATE)) continue;
 				if (skipRageBorrowed && isRageBorrowedForm(groupName, formData)) continue;
+
 				double mastery = character.getFormMasteries().getMastery(groupName, formData.getName());
 				double average = (getMasteryAdjustedMultiplier(formData, "STR", mastery) + getMasteryAdjustedMultiplier(formData, "SKP", mastery) + getMasteryAdjustedMultiplier(formData, "DEF", mastery) + getMasteryAdjustedMultiplier(formData, "VIT", mastery) + getMasteryAdjustedMultiplier(formData, "PWR", mastery) + getMasteryAdjustedMultiplier(formData, "ENE", mastery)) / 6.0;
 				if (average > bestAverage) {
@@ -1102,10 +1086,15 @@ public class StatsData {
 		String currentFormGroup = character.getActiveStackFormGroup();
 		if (currentForm == null || currentForm.isEmpty()) return 1.0;
 		if (currentFormGroup == null || currentFormGroup.isEmpty()) return 1.0;
+        var effective=com.dragonminez.api.forms.FormVariants.resolve(this,currentFormGroup,currentForm);
+        currentFormGroup=effective.group();currentForm=effective.form();
 		var formConfig = ConfigManager.getStackFormGroup(currentFormGroup);
 		if (formConfig == null) return 1.0;
 		var formData = formConfig.getForm(currentForm);
 		if (formData == null) return 1.0;
+        if (com.dragonminez.api.forms.FormCompositionRuntime.isComposed(formData)) {
+            return formComposition.multiplier(this, currentFormGroup, formData, statName);
+        }
 		if (StackForms.GROUP_ULTIMATE.equalsIgnoreCase(currentFormGroup) && !ConfigManager.getServerConfig().getGameplay().getUltimateFormFixedValue()) {
 			Object[] bestResult = getBestUltimateBaseFormWithGroup();
 			String bestGroup = (String) bestResult[0];
@@ -1301,6 +1290,7 @@ public class StatsData {
 		character.setEye2Color(eye2Color);
 		character.setAuraColor(auraColor);
 		status.setHasCreatedCharacter(true);
+
 		com.dragonminez.common.stats.techniques.KiAttackData rageScreamTemplate =
 				com.dragonminez.common.stats.techniques.PredefinedTechniques.REGISTRY.get("rage_scream");
 		if (rageScreamTemplate != null) {
@@ -1308,6 +1298,7 @@ public class StatsData {
 			rageScreamClone.load(rageScreamTemplate.save());
 			techniques.unlockTechnique(rageScreamClone);
 		}
+
 		RaceStatsConfig raceConfig = ConfigManager.getRaceStats(raceName);
 		RaceStatsConfig.ClassStats classStats = getClassStats(raceConfig, characterClass);
 		RaceStatsConfig.BaseStats baseStats = classStats.getBaseStats();
@@ -1421,11 +1412,13 @@ public class StatsData {
 		stats.setKiPower(baseStats.getKiPower());
 		stats.setEnergy(baseStats.getEnergy());
 		float newHealthBonus = getHealthBonus();
-		if (newHealthBonus != oldHealthBonus) {
-			StatsEvents.applyHealthBonus(serverPlayer);
-			if (serverPlayer.getHealth() > serverPlayer.getMaxHealth()) {
-				serverPlayer.setHealth(serverPlayer.getMaxHealth());
+		if (newHealthBonus < oldHealthBonus) {
+			var attribute = serverPlayer.getAttribute(Attributes.MAX_HEALTH);
+			if (attribute != null) {
+				attribute.removeModifier(com.dragonminez.common.util.AttributeMods.id(StatsEvents.DMZ_HEALTH_MODIFIER_UUID));
+				attribute.addPermanentModifier(com.dragonminez.common.util.AttributeMods.of(StatsEvents.DMZ_HEALTH_MODIFIER_UUID, "DMZ Health", newHealthBonus, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
 			}
+			if (serverPlayer.getHealth() > serverPlayer.getMaxHealth()) serverPlayer.setHealth(serverPlayer.getMaxHealth());
 		}
 		resources.setCurrentEnergy(Math.min(resources.getCurrentEnergy(), getMaxEnergy()));
 		resources.setCurrentStamina(Math.min(resources.getCurrentStamina(), getMaxStamina()));
@@ -1634,6 +1627,7 @@ public class StatsData {
 		double strength = ConfigManager.getServerConfig().getGameplay().getIncreaseTPGainRelativeToTPCost();
 		if (strength <= 0.0) return 1.0;
 		if (!ConfigManager.getServerConfig().getDynamicGrowth().isManualTpPurchasesEnabled()) return 1.0;
+
 		int referenceCost = getSingleStatCost(getProgressionReferenceTotalStats());
 		if (referenceCost <= 0 || referenceCost == Integer.MAX_VALUE) return 1.0;
 		int currentCost = getSingleStatCost(getTpCostTotalStats());
@@ -1668,9 +1662,25 @@ public class StatsData {
 		return kneeCost + (kneeCost / STAT_COST_LATE_EXPONENT) * (Math.pow(ratio, STAT_COST_LATE_EXPONENT) - 1.0);
 	}
 
+    public double levelCost(int level) {
+        int maximum=getConfiguredMaxValue();
+        if(maximum<=1)return 0;
+        int initial=getInitialTotalStats();
+        long total=Math.max(initial,getConfiguredMaxTotalStatsRaw());
+        long target=initial+(long)Math.ceil((double)(Math.clamp(level,1,maximum)-1)*(total-initial)/(maximum-1));
+        double cost=0;
+        long start=Math.max(initial,stats.getTotalStats());
+        long costStart=Math.max(initial,getTpCostTotalStats());
+        for(long point=start;point<target&&costStart+point-start<Integer.MAX_VALUE;point++)cost+=statCost((int)(costStart+point-start));
+        return cost;
+    }
+
 	public int getSingleStatCost(int simulatedTotalStats) {
+        if(!ConfigManager.getServerConfig().getDynamicGrowth().isManualTpPurchasesEnabled())return Integer.MAX_VALUE;
+        return statCost(simulatedTotalStats);
+    }
+    private int statCost(int simulatedTotalStats) {
 		var dynamicGrowthConfig = ConfigManager.getServerConfig().getDynamicGrowth();
-		if (!dynamicGrowthConfig.isManualTpPurchasesEnabled()) return Integer.MAX_VALUE;
 		double globalMult = ConfigManager.getServerConfig().getGameplay().getGlobalTpCostMultiplier();
 		double raceMult = getRaceTpCostMultiplier();
 		double totalMult = globalMult * raceMult;
@@ -1751,7 +1761,9 @@ public class StatsData {
 		int totalCap = getConfiguredMaxTotalStats();
 		while (statsIncreased < maxStatsToAdd) {
 			if (currentTotalStats + statsIncreased >= totalCap) break;
+
 			long costForNext = Math.max(0, getSingleStatCost(costTotalStats + statsIncreased));
+
 			if (costAccumulated + costForNext > availableTPs) break;
 			costAccumulated += costForNext;
 			statsIncreased++;
@@ -1770,12 +1782,14 @@ public class StatsData {
 			int newEne = (int) ((long) currentStats.getEnergy() * keepPercentage / 100);
 			double currentTPs = getResources().getTrainingPointsExact();
 			double newTPs = (currentTPs * keepPercentage) / 100;
+
 			currentStats.setStrength(Math.max(0, newStr));
 			currentStats.setStrikePower(Math.max(0, newSkp));
 			currentStats.setResistance(Math.max(0, newRes));
 			currentStats.setVitality(Math.max(0, newVit));
 			currentStats.setKiPower(Math.max(0, newPwr));
 			currentStats.setEnergy(Math.max(0, newEne));
+
 			getResources().setTrainingPointsExact(newTPs);
 			getDynamicGrowth().scaleGrowthStats(keepPercentage);
 		} else {
@@ -1789,6 +1803,7 @@ public class StatsData {
 			getDynamicGrowth().clearGrowthStats();
 		}
 		if (getStatus().isFused()) FusionLogic.endFusion(player, this, false);
+        com.dragonminez.server.util.MutantManager.reconcileHolder(player,this);
 		getCharacter().clearActiveForm(player);
 		getCharacter().clearActiveStackForm(player);
 		TransformStatusHandler.clearAllPersistentFormEffects(player);
@@ -1828,6 +1843,11 @@ public class StatsData {
 		nbt.put("Effects", effects.save());
 		nbt.put("SecondaryStatEffects", secondaryStatEffects.save());
 		nbt.put("PlayerQuestData", playerQuestData.serializeNBT());
+		nbt.put("CompletedContent", contentProgress.save());
+        nbt.put("Reincarnation", rebirth.save());
+        nbt.put("RuntimeMeters", runtime.save());
+        nbt.put("PowerSnapshots", snapshots.save());
+        nbt.put("FormHistory", formHistory.save());
 		nbt.put("BonusStats", bonusStats.save());
 		nbt.put("Techniques", techniques.save());
 		nbt.put("DynamicGrowth", dynamicGrowth.save());
@@ -1839,10 +1859,25 @@ public class StatsData {
 
 	public void load(CompoundTag nbt) throws ClassNotFoundException {
 		boolean fullPayload = nbt.contains("Character") && nbt.contains("Stats");
+        if(nbt.contains("PowerSnapshots"))snapshots.load(nbt.getCompound("PowerSnapshots"));
+        else if(fullPayload)snapshots.load(new CompoundTag());
+        if(nbt.contains("RuntimeMeters"))runtime.load(nbt.getCompound("RuntimeMeters"));
+        else if(fullPayload)runtime.load(new CompoundTag());
+        if(nbt.contains("RuntimeView"))runtime.view(nbt.getCompound("RuntimeView"));
+        if(nbt.contains("Reincarnation"))rebirth.load(nbt.getCompound("Reincarnation"));
+        else if(fullPayload)rebirth.load(new CompoundTag());
+        if (nbt.contains("FormHistory")) formHistory.load(nbt.getCompound("FormHistory"));
+        else if (fullPayload) formHistory.load(new CompoundTag());
+        if (nbt.contains("CompletedContent")) contentProgress.load(nbt.getCompound("CompletedContent"));
+        else if (fullPayload) contentProgress.load(new CompoundTag());
 		if (nbt.contains("Stats")) stats.load(nbt.getCompound("Stats"));
 		if (nbt.contains("Status")) status.load(nbt.getCompound("Status"));
 		if (nbt.contains("Cooldowns")) cooldowns.load(nbt.getCompound("Cooldowns"));
 		if (nbt.contains("Character")) character.load(nbt.getCompound("Character"));
+        if(fullPayload && !nbt.contains("FormHistory")) {
+            if(character.hasActiveForm())formHistory.resume("base",character.getRaceName(),character.getActiveFormGroup()+"."+character.getActiveForm());
+            if(character.hasActiveStackForm())formHistory.resume("stack",character.getRaceName(),character.getActiveStackFormGroup()+"."+character.getActiveStackForm());
+        }
 		if (nbt.contains("Resources")) resources.load(nbt.getCompound("Resources"));
 		if (nbt.contains("Skills")) skills.load(nbt.getCompound("Skills"));
 		if (nbt.contains("Effects")) effects.load(nbt.getCompound("Effects"));
@@ -1851,6 +1886,21 @@ public class StatsData {
 		if (nbt.contains("PlayerQuestData")) playerQuestData.deserializeNBT(nbt.getCompound("PlayerQuestData"));
 		else if (fullPayload) throw new ClassNotFoundException("PlayerQuestData not found in NBT. This is required for quest progression to work correctly. " +
 				"Please update the mod or re-generate your config files.");
+        if (fullPayload && !nbt.contains("CompletedContent") && nbt.contains("PlayerQuestData")) {
+            CompoundTag migrated = new CompoundTag();
+            for (String questId : playerQuestData.getKnownQuestIds()) {
+                int count = Math.max(playerQuestData.getTimesCompleted(questId), playerQuestData.isQuestCompleted(questId) ? 1 : 0);
+                if (count <= 0) continue;
+                String id = com.dragonminez.api.content.ContentCompletionApi.questContentId(questId);
+                migrated.putInt(id, count);
+                var quest = com.dragonminez.common.quest.QuestRegistry.getQuest(questId);
+                if (quest != null && quest.getCompletionId() != null && !quest.getCompletionId().equals(id)) {
+                    String alias = quest.getCompletionId();
+                    migrated.putInt(alias, (int) Math.min(Integer.MAX_VALUE, (long) migrated.getInt(alias) + count));
+                }
+            }
+            contentProgress.load(migrated);
+        }
 		if (nbt.contains("BonusStats")) bonusStats.load(nbt.getCompound("BonusStats"));
 		if (nbt.contains("Techniques")) techniques.load(nbt.getCompound("Techniques"));
 		if (nbt.contains("DynamicGrowth")) dynamicGrowth.load(nbt.getCompound("DynamicGrowth"));
@@ -1860,12 +1910,16 @@ public class StatsData {
 		else if (nbt.contains("Skills")) fusedData = null;
 		if (nbt.contains("HasInitializedHealth")) hasInitializedHealth = nbt.getBoolean("HasInitializedHealth");
 		if (character.getRaceName() != null && !character.getRaceName().isEmpty()) updateTransformationSkillLimits(character.getRaceName());
-		// NeoForge attachment deserialize can run before AttributeInstances exist; re-push fields.
 		stats.applyToAttributes();
 		this.isDataLoaded = true;
 	}
 
 	public void copyFrom(StatsData other) {
+		this.contentProgress.copyFrom(other.contentProgress);
+        this.rebirth.load(other.rebirth.save());
+        this.runtime.load(other.runtime.save());
+        this.snapshots.load(other.snapshots.save());
+        this.formHistory.copyFrom(other.formHistory);
 		this.stats.copyFrom(other.stats);
 		this.status.copyFrom(other.status);
 		this.cooldowns.copyFrom(other.cooldowns);
@@ -1885,73 +1939,21 @@ public class StatsData {
 		stats.applyToAttributes();
 		this.isDataLoaded = true;
 	}
-	/** Re-bind live attribute mirrors after login/clone (NeoForge attach order). */
+	public long getConfiguredMaxTotalStatsLong() {
+		long raw = getConfiguredMaxTotalStatsRaw();
+		return raw < 0L ? Long.MAX_VALUE / 8L : raw;
+	}
+
+	public long getRemainingAssignableStatsLong() {
+		long remaining = getConfiguredMaxTotalStatsLong() - stats.getTotalStats();
+		return Math.max(0L, remaining);
+	}
+	public int clampStatToConfiguredMax(int value) {
+		int max = getConfiguredMaxValue();
+		if (value < 0) return 0;
+		return Math.min(value, max);
+	}
 	public void reapplyStatAttributes() {
 		stats.applyToAttributes();
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Player getPlayer() {
-		return this.player;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Stats getStats() {
-		return this.stats;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Status getStatus() {
-		return this.status;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Cooldowns getCooldowns() {
-		return this.cooldowns;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Character getCharacter() {
-		return this.character;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Resources getResources() {
-		return this.resources;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public Effects getEffects() {
-		return this.effects;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public SecondaryStatEffects getSecondaryStatEffects() {
-		return this.secondaryStatEffects;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public PlayerQuestData getPlayerQuestData() {
-		return this.playerQuestData;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public BonusStats getBonusStats() {
-		return this.bonusStats;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public DynamicGrowthData getDynamicGrowth() {
-		return this.dynamicGrowth;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isHasInitializedHealth() {
-		return this.hasInitializedHealth;
-	}
-
-	@java.lang.SuppressWarnings("all")
-	public boolean isDataLoaded() {
-		return this.isDataLoaded;
 	}
 }

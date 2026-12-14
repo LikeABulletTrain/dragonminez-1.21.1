@@ -1,5 +1,6 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 
 /**
@@ -7,6 +8,7 @@ import com.dragonminez.common.quest.QuestObjective;
  * The npcId matches the QuestNPCEntity's synched npcId field, or a MastersEntity's masterName.
  * (Compatible con maestros)
  */
+@Getter
 public class TalkToObjective extends QuestObjective {
 	private final String npcId;
 
@@ -24,9 +26,5 @@ public class TalkToObjective extends QuestObjective {
 			}
 		}
 		return false;
-	}
-
-	public String getNpcId() {
-		return this.npcId;
 	}
 }

@@ -1,8 +1,10 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.biome.Biome;
+@Getter
 
 public class BiomeObjective extends QuestObjective {
 	private final String biomeId;
@@ -22,9 +24,5 @@ public class BiomeObjective extends QuestObjective {
 			}
 		}
 		return false;
-	}
-
-	public String getBiomeId() {
-		return this.biomeId;
 	}
 }

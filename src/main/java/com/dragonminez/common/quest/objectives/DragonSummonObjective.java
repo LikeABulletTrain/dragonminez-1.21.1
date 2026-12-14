@@ -1,6 +1,8 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
+@Getter
 
 public class DragonSummonObjective extends QuestObjective {
 	private final String dragonId;
@@ -33,13 +35,5 @@ public class DragonSummonObjective extends QuestObjective {
 
 	private static String normalize(String value) {
 		return value == null ? "" : value.trim().toLowerCase();
-	}
-
-	public String getDragonId() {
-		return this.dragonId;
-	}
-
-	public String getBallSetId() {
-		return this.ballSetId;
 	}
 }

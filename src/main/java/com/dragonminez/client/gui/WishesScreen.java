@@ -14,6 +14,7 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.wish.Wish;
 import com.dragonminez.common.wish.WishManager;
+import com.dragonminez.common.wish.WishText;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -24,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,7 +65,7 @@ public class WishesScreen extends ScaledScreen {
 	private TexturedTextButton confirmButton;
 
 	public WishesScreen(int dragonEntityId, String dragonType, int wishCount) {
-		super(Component.literal("Wishes").withStyle(Style.EMPTY.withFont(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth"))));
+		super(net.minecraft.network.chat.Component.translatable("text.dragonminez.wishesscreen.403cc21502").withStyle(Style.EMPTY.withFont(ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "smooth"))));
 		this.dragonEntityId = dragonEntityId;
 		this.dragonType = dragonType;
 		this.maxWishesToSelect = wishCount;
@@ -105,6 +107,19 @@ public class WishesScreen extends ScaledScreen {
 			if (reviveTargets.isEmpty()) closePicker();
 		}
 		refreshConfirmButton();
+	}
+
+	private static Component wishLabel(Wish wish, boolean description) {
+		String text = description ? wish.getDescription() : wish.getName();
+		if (wish.isTranslated() && wish.getId() != null) {
+			String key = WishText.key(wish.getId(), description ? "desc" : "name");
+			if (net.minecraft.client.resources.language.I18n.exists(key)) return Component.translatable(key);
+		}
+		if (wish.isTranslated() && !text.isEmpty() && net.minecraft.client.resources.language.I18n.exists(text)) {
+			return Component.translatable(text);
+		}
+		return text.isEmpty() ? Component.empty()
+				: Component.translatable("gui.dragonminez.wishes.raw_text", text);
 	}
 
 	private boolean needsTargets(Wish wish) {
@@ -227,7 +242,7 @@ public class WishesScreen extends ScaledScreen {
 			int color = isSelected ? SELECTED_FILL : (isHovered ? HOVER_FILL : 0);
 			graphics.fill(listLeft, itemY, listLeft + listWidth, itemY + ITEM_HEIGHT, color);
 
-			TextUtil.drawStringWithBorder(graphics, this.font, tr(wish.getName()), listLeft + 5, itemY + 6, selectable ? 0xFFFFFF : DISABLED_TEXT);
+			TextUtil.drawStringWithBorder(graphics, this.font, wishLabel(wish, false), listLeft + 5, itemY + 6, selectable ? 0xFFFFFF : DISABLED_TEXT);
 
 			if (isSelected) {
 				graphics.renderOutline(listLeft, itemY, listWidth, ITEM_HEIGHT, SELECTED_OUTLINE);
@@ -287,7 +302,7 @@ public class WishesScreen extends ScaledScreen {
 		StringBuilder badge = new StringBuilder();
 		for (int slot = 0; slot < selectedIndices.size(); slot++) {
 			if (selectedIndices.get(slot) != wishIndex) continue;
-			if (badge.length() > 0) badge.append(" - ");
+			if (badge.length() > 0) badge.append(net.minecraft.network.chat.Component.translatable("text.dragonminez.fragment.d3150495ce").getString());
 			badge.append(slot + 1);
 		}
 		return badge.toString();
@@ -297,7 +312,7 @@ public class WishesScreen extends ScaledScreen {
 		int index = rowAt(uiMouseX, uiMouseY, availableWishes.size());
 		if (index < 0) return;
 		Wish wish = availableWishes.get(index);
-		List<Component> description = List.of(tr(wish.getDescription()));
+		List<Component> description = List.of(wishLabel(wish, true));
 		List<Component> extraLines = new ArrayList<>();
 		if (needsTargets(wish) && reviveTargets.isEmpty()) {
 			extraLines.add(tr("gui.dragonminez.wishes.revive_nobody").withStyle(net.minecraft.ChatFormatting.RED));
@@ -308,7 +323,7 @@ public class WishesScreen extends ScaledScreen {
 		}
 		List<Component> extras = extraLines.isEmpty() ? null : extraLines;
 		TextUtil.renderAdvancedTooltip(graphics, this.font, uiMouseX, uiMouseY, getUiWidth(), getUiHeight(),
-				tr(wish.getName()), description, extras, 0xFFD700);
+				wishLabel(wish, false), description, extras, 0xFFD700);
 	}
 
 	private int rowAt(double uiX, double uiY, int rowCount) {
@@ -349,9 +364,9 @@ public class WishesScreen extends ScaledScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (listBar.scrollWheel(scrollY)) return true;
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+		if (listBar.scrollWheel(delta)) return true;
+		return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
 	}
 
 	@Override
@@ -378,6 +393,11 @@ public class WishesScreen extends ScaledScreen {
 
 	private void addSelection(int index) {
 		Wish wish = availableWishes.get(index);
+        var data=com.dragonminez.common.stats.StatsProvider.get(com.dragonminez.common.stats.StatsCapability.INSTANCE,minecraft.player).orElse(null);
+        if(data==null||!wish.available(data,dragonType)) {
+            com.dragonminez.client.gui.RuleNoticeScreen.open(Component.translatable("gui.dragonminez.wishes.unavailable"),null);
+            return;
+        }
 		if (needsTargets(wish) && reviveTargets.isEmpty()) return;
 		boolean alreadyPicked = selectedIndices.contains(index);
 		if (maxWishesToSelect == 1) {

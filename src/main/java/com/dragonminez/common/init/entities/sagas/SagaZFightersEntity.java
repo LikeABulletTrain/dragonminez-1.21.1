@@ -10,7 +10,6 @@ import com.dragonminez.common.quest.QuestService;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
-import com.dragonminez.common.util.AttributeMods;
 import net.minecraft.core.BlockPos;
 import com.dragonminez.common.init.entities.WildSpawnRules;
 import net.minecraft.util.RandomSource;
@@ -743,9 +742,9 @@ public class SagaZFightersEntity {
     public static class AkkumanEntity extends DBSagasEntity {
 
         private static final double MOVE_SPEED = 0.38D;
-        private static final UUID EVIL_BONUS_ID = UUID.fromString("0f2f4a1c-6b3d-4c0e-9a71-5c8d2e7b4a10");
+        private static final net.minecraft.resources.ResourceLocation EVIL_BONUS_ID = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("dragonminez", "modifier/0f2f4a1c-6b3d-4c0e-9a71-5c8d2e7b4a10");
         private static final AttributeModifier EVIL_BONUS =
-                AttributeMods.of(EVIL_BONUS_ID, "Akkuman evil alignment bonus", 1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+                new AttributeModifier(EVIL_BONUS_ID, 1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         public AkkumanEntity(EntityType<? extends Monster> pEntityType, Level pLevel) {
             super(pEntityType, pLevel);

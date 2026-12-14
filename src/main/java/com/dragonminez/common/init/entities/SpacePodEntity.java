@@ -2,7 +2,8 @@ package com.dragonminez.common.init.entities;
 
 import com.dragonminez.common.init.MainItems;
 import com.dragonminez.common.init.MainSounds;
-import com.dragonminez.client.util.KeyBinds;
+import com.dragonminez.common.network.C2S.StopPodC2S;
+import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.init.entities.vehicle.VehicleEntity;
 import com.dragonminez.common.init.entities.vehicle.VehicleProperties;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -12,18 +13,16 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.PlayState;
+import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
 
 public class SpacePodEntity extends VehicleEntity {
 
@@ -37,10 +36,12 @@ public class SpacePodEntity extends VehicleEntity {
             .fallbackSeat(0.0D, 10.9D, -1.0D)
             .exhaust(WISP, 0.0D, 10.0D, 18.0D)
             .tilt(8.0F, 5.0F, 0.0F, 1.0D)
-            .engine(() -> MainSounds.VEHICLE_SPACEPOD_ENGINE.get(), 0.12F, 0.5F, 0.8F, 1.25F)
+            .engine(MainSounds.VEHICLE_SPACEPOD_ENGINE, 0.12F, 0.5F, 0.8F, 1.25F)
             .build();
 
     private static final EntityDataAccessor<Boolean> IS_OPEN = SynchedEntityData.defineId(SpacePodEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> AUTO_DESCENT = SynchedEntityData.defineId(SpacePodEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final double DESCENT_SPEED = 0.35D;
     private static final RawAnimation ANIM_ABIERTO = RawAnimation.begin().then("open", Animation.LoopType.HOLD_ON_LAST_FRAME);
     private static final RawAnimation ANIM_CERRADO = RawAnimation.begin().then("close", Animation.LoopType.HOLD_ON_LAST_FRAME);
 
@@ -57,58 +58,7 @@ public class SpacePodEntity extends VehicleEntity {
     protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(IS_OPEN, false);
-    }
-
-    @Override
-    public void travel(Vec3 pTravelVector) {
-        if (this.isAlive()) {
-            if (this.getControllingPassenger() instanceof Player passenger) {
-                this.setYRot(passenger.getYRot());
-                this.yRotO = this.getYRot();
-                this.setXRot(passenger.getXRot() * 0.5F);
-                this.setRot(this.getYRot(), this.getXRot());
-                this.yBodyRot = this.getYRot();
-                this.yHeadRot = this.getYRot();
-
-                double speed = this.getAttributeValue(Attributes.FLYING_SPEED) * 0.45D;
-
-                double verticalSpeed = 0;
-
-                if (this.level().isClientSide) {
-                    if (net.minecraft.client.Minecraft.getInstance().options.keyJump.isDown()) {
-                        verticalSpeed = 0.35;
-                    }
-                    else if (KeyBinds.SECOND_FUNCTION_KEY.isDown()) {
-                        verticalSpeed = -0.35;
-                    }
-                }
-
-                float forwardInput = passenger.zza;
-                float strafeInput = passenger.xxa;
-
-                Vec3 inputVector = new Vec3(strafeInput, 0, forwardInput);
-                Vec3 moveVector = inputVector.yRot((float) -Math.toRadians(this.getYRot()));
-
-                if (moveVector.lengthSqr() > 1.0E-7D) {
-                    moveVector = moveVector.normalize().scale(speed);
-                }
-                this.setDeltaMovement(moveVector.x, verticalSpeed, moveVector.z);
-                this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
-
-                return;
-            }
-        }
-
-        Vec3 currentMotion = this.getDeltaMovement();
-
-        this.setDeltaMovement(currentMotion.x * 0.9, -0.07, currentMotion.z * 0.9);
-
-        super.travel(pTravelVector);
-    }
-
-    @Override
-    public LivingEntity getControllingPassenger() {
-        return this.getFirstPassenger() instanceof LivingEntity entity ? entity : null;
+        builder.define(AUTO_DESCENT, false);
     }
 
     @Override
@@ -125,6 +75,30 @@ public class SpacePodEntity extends VehicleEntity {
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    public boolean isDescending() {
+        return this.entityData.get(AUTO_DESCENT);
+    }
+
+    public void startDescent() {
+        if (!this.level().isClientSide) this.entityData.set(AUTO_DESCENT, true);
+    }
+
+    public void stopDescent() {
+        if (!isDescending()) return;
+        this.entityData.set(AUTO_DESCENT, false);
+        if (this.level().isClientSide) NetworkHandler.sendToServer(new StopPodC2S());
+    }
+
+    @Override
+    protected double adjustVertical(Player driver, double vertical, boolean ascend, boolean descend, boolean boost) {
+        if (!isDescending()) return vertical;
+        if (ascend || descend || boost || Math.abs(driver.zza) > 0.01F || Math.abs(driver.xxa) > 0.01F) {
+            stopDescent();
+            return vertical;
+        }
+        return -DESCENT_SPEED;
     }
 
     public boolean isOpen() {

@@ -51,10 +51,9 @@ public class UpdateStatC2S {
             if (player == null) return;
 
             StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> {
-					boolean kiShareLocked = data.getStatus().isKiShareLocked();
-					boolean locked = player.hasEffect(MainEffects.STUN) || kiShareLocked;
-					if (locked && (msg.statusKey != StatAction.BLOCK || kiShareLocked)) {
-						if (msg.statusKey == StatAction.BLOCK && data.getStatus().isBlocking()) data.getStatus().setBlocking(false);
+                    boolean locked = player.hasEffect(MainEffects.STUN) || data.getStatus().isKiShareLocked();
+                    if (locked && (msg.statusKey != StatAction.BLOCK || data.getStatus().isKiShareLocked())) {
+                      if (msg.statusKey == StatAction.BLOCK && data.getStatus().isBlocking()) data.getStatus().setBlocking(false);
                       if (msg.statusKey == StatAction.CHARGE_KI && data.getStatus().isChargingKi()) data.getStatus().setChargingKi(false);
                       if (msg.statusKey == StatAction.DESCEND && data.getStatus().isDescending()) data.getStatus().setDescending(false);
                       if (msg.statusKey == StatAction.ACTION_CHARGE && data.getStatus().isActionCharging()) data.getStatus().setActionCharging(false);

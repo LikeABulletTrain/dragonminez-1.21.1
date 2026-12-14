@@ -43,7 +43,7 @@ public class DragonBallSavedData extends SavedData {
 	}
 
 	public static DragonBallSavedData get(ServerLevel level) {
-		return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(DragonBallSavedData::new, DragonBallSavedData::load), "dragon_balls_data");
+		return level.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(DragonBallSavedData::new, (tag, registries) -> DragonBallSavedData.load(tag)), "dragon_balls_data");
 	}
 
 	public Map<Integer, List<BlockPos>> getActiveBalls(String setId) {
@@ -123,7 +123,7 @@ public class DragonBallSavedData extends SavedData {
 		return summons;
 	}
 
-	public static DragonBallSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+	public static DragonBallSavedData load(CompoundTag tag) {
 		DragonBallSavedData data = new DragonBallSavedData();
 		if (tag.contains("SetData")) {
 			CompoundTag setData = tag.getCompound("SetData");
@@ -154,12 +154,13 @@ public class DragonBallSavedData extends SavedData {
 	}
 
 	@Override
-	public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+	public @NotNull CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 		Set<String> setIds = new LinkedHashSet<>();
 		for (DragonBallSetDefinition definition : DragonBallDefinitions.getBallSets()) setIds.add(definition.getId());
 		setIds.addAll(getKnownSetIds());
 		setIds.addAll(firstSpawnedSetIds);
 		setIds.addAll(spawnedCopiesBySet.keySet());
+
 		CompoundTag setData = new CompoundTag();
 		for (String setId : setIds) {
 			CompoundTag entry = new CompoundTag();

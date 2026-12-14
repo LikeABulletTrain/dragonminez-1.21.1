@@ -1,8 +1,10 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+@Getter
 
 public class StructureObjective extends QuestObjective {
 	private final String structureId;
@@ -19,9 +21,5 @@ public class StructureObjective extends QuestObjective {
 			return true;
 		}
 		return false;
-	}
-
-	public String getStructureId() {
-		return this.structureId;
 	}
 }

@@ -1,9 +1,11 @@
 package com.dragonminez.common.dialogue;
 
+import lombok.*;
 import com.dragonminez.common.quest.rewards.CommandReward;
 import com.dragonminez.common.quest.QuestService;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsProvider;
+import lombok.Getter;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -12,10 +14,15 @@ import net.minecraft.server.level.ServerPlayer;
  * {@code {"type": "COMMAND", "command": "give %player% minecraft:apple"}},
  * {@code {"type": "START_QUEST", "quest": "my_sidequest"}}, {@code {"type": "OPEN_QUESTS"}}.
  */
+@Getter
 public class DialogueAction {
 
 	public enum Type {
-		ALIGNMENT, TPS, COMMAND, START_QUEST, OPEN_QUESTS;
+		ALIGNMENT,
+		TPS,
+		COMMAND,
+		START_QUEST,
+		OPEN_QUESTS
 	}
 
 	private final Type type;
@@ -28,14 +35,14 @@ public class DialogueAction {
 		this.value = value != null ? value : "";
 	}
 
-	/**
-	 * Executes this action. OPEN_QUESTS is handled by DialogueService, not here.
-	 */
+	/** Executes this action. OPEN_QUESTS is handled by DialogueService, not here. */
 	public void execute(ServerPlayer player) {
 		switch (type) {
-			case ALIGNMENT -> StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> data.getResources().addAlignment(amount));
+			case ALIGNMENT -> StatsProvider.get(StatsCapability.INSTANCE, player)
+					.ifPresent(data -> data.getResources().addAlignment(amount));
 			case TPS -> {
-				if (amount > 0) StatsProvider.get(StatsCapability.INSTANCE, player).ifPresent(data -> data.getResources().addTrainingPoints(amount, false));
+				if (amount > 0) StatsProvider.get(StatsCapability.INSTANCE, player)
+						.ifPresent(data -> data.getResources().addTrainingPoints(amount, false));
 			}
 			case COMMAND -> {
 				if (!value.isBlank()) CommandReward.runAs(player, value);
@@ -46,17 +53,5 @@ public class DialogueAction {
 			case OPEN_QUESTS -> {
 			}
 		}
-	}
-
-	public Type getType() {
-		return this.type;
-	}
-
-	public int getAmount() {
-		return this.amount;
-	}
-
-	public String getValue() {
-		return this.value;
 	}
 }

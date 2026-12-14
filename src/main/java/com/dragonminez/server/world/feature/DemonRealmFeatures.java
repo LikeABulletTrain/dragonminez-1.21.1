@@ -6,7 +6,6 @@ import com.dragonminez.common.init.block.custom.DemonRealmBlocks;
 import com.dragonminez.server.world.gen.ColumnCache;
 import com.dragonminez.server.world.gen.DemonRealmGeneration;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -47,7 +46,7 @@ import java.util.stream.Stream;
 public class DemonRealmFeatures {
 	public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Reference.MOD_ID);
 	public static final DeferredRegister<PlacementModifierType<?>> PLACEMENT_MODIFIERS = DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE, Reference.MOD_ID);
-	public static final DeferredRegister<MapCodec<? extends DensityFunction>> DENSITY_FUNCTIONS = DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, Reference.MOD_ID);
+	public static final DeferredRegister<com.mojang.serialization.MapCodec<? extends DensityFunction>> DENSITY_FUNCTIONS = DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, Reference.MOD_ID);
 
 	public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> SEA = FEATURES.register("demon_realm_sea",
 			() -> new SeaFeature(NoneFeatureConfiguration.CODEC));
@@ -67,9 +66,9 @@ public class DemonRealmFeatures {
 	public static final DeferredHolder<PlacementModifierType<?>, PlacementModifierType<SurfaceInBand>> SURFACE_IN_BAND = PLACEMENT_MODIFIERS.register("surface_in_band",
 			() -> () -> SurfaceInBand.CODEC);
 
-	public static final DeferredHolder<MapCodec<? extends DensityFunction>, MapCodec<TunnelDistance>> TUNNEL_DISTANCE = DENSITY_FUNCTIONS.register("tunnel_distance",
+	public static final DeferredHolder<com.mojang.serialization.MapCodec<? extends DensityFunction>, com.mojang.serialization.MapCodec<TunnelDistance>> TUNNEL_DISTANCE = DENSITY_FUNCTIONS.register("tunnel_distance",
 			TunnelDistance.CODEC::codec);
-	public static final DeferredHolder<MapCodec<? extends DensityFunction>, MapCodec<ColumnCache>> COLUMN_CACHE = DENSITY_FUNCTIONS.register("column_cache",
+	public static final DeferredHolder<com.mojang.serialization.MapCodec<? extends DensityFunction>, com.mojang.serialization.MapCodec<ColumnCache>> COLUMN_CACHE = DENSITY_FUNCTIONS.register("column_cache",
 			ColumnCache.CODEC::codec);
 
 	public static final ResourceKey<ConfiguredFeature<?, ?>> SEA_CONFIGURED = configuredKey("demon_realm_sea");
@@ -274,7 +273,7 @@ public class DemonRealmFeatures {
 	}
 
 	public static class SurfaceInBand extends PlacementModifier {
-		public static final MapCodec<SurfaceInBand> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+		public static final com.mojang.serialization.MapCodec<SurfaceInBand> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
 				Codec.INT.fieldOf("top").forGetter(placement -> placement.top),
 				Codec.INT.fieldOf("bottom").forGetter(placement -> placement.bottom)
 		).apply(instance, SurfaceInBand::new));

@@ -2,9 +2,10 @@ package com.dragonminez.common.init.effects;
 
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
-import net.neoforged.neoforge.common.EffectCure;
+import net.minecraft.world.item.ItemStack;
 
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 public class DMZEffect extends MobEffect {
 	private boolean curable = true;
@@ -26,11 +27,10 @@ public class DMZEffect extends MobEffect {
 		return this;
 	}
 
-	@Override
-	public void fillEffectCures(Set<EffectCure> cures, net.minecraft.world.effect.MobEffectInstance effectInstance) {
-		if (curable) super.fillEffectCures(cures, effectInstance);
-		else cures.clear();
-	}
+    @Override
+    public void fillEffectCures(java.util.Set<net.neoforged.neoforge.common.EffectCure> cures, net.minecraft.world.effect.MobEffectInstance instance) {
+        if (curable) super.fillEffectCures(cures, instance);
+    }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {

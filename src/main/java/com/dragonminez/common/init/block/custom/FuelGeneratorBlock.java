@@ -29,7 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class FuelGeneratorBlock extends BaseEntityBlock {
-	public static final MapCodec<FuelGeneratorBlock> CODEC = simpleCodec(FuelGeneratorBlock::new);
+	public static final com.mojang.serialization.MapCodec<FuelGeneratorBlock> CODEC = simpleCodec(FuelGeneratorBlock::new);
 
 	@Override
 	protected MapCodec<? extends BaseEntityBlock> codec() {

@@ -15,6 +15,7 @@ import com.dragonminez.common.network.S2C.StoryToastS2C;
 import com.dragonminez.common.quest.objectives.DeliverObjective;
 import com.dragonminez.common.quest.objectives.ItemObjective;
 import com.dragonminez.common.quest.objectives.KillObjective;
+import com.dragonminez.common.quest.objectives.SparObjective;
 import com.dragonminez.common.quest.objectives.TalkToObjective;
 import com.dragonminez.common.quest.rewards.KiTechniqueReward;
 import com.dragonminez.common.stats.StatsCapability;
@@ -34,9 +35,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -62,7 +63,7 @@ public final class QuestService {
 		Quest quest = QuestRegistry.getQuest(entity.getPersistentData().getString(QUEST_KEY_TAG));
 		int index = entity.getPersistentData().getInt(QUEST_OBJECTIVE_INDEX_TAG);
 		return quest != null && index >= 0 && index < quest.getObjectives().size()
-				&& quest.getObjectives().get(index) instanceof com.dragonminez.common.quest.objectives.SparObjective;
+				&& quest.getObjectives().get(index) instanceof SparObjective;
 	}
 
 	private static final long RESUMMON_MIN_INTERVAL_MS = 1500L;
@@ -140,11 +141,12 @@ public final class QuestService {
 			if (memberBlocker == null) {
 				memberBlocker = NpcDispositionService.questGiverBlocker(memberData, quest);
 			}
-			if (memberBlocker != null && !isFinishedFor(memberData.getPlayerQuestData(), resolved)) {
-				return Component.translatable("message.dragonminez.quest.start.party_member_requirement",
-						member.getGameProfile().getName(), memberBlocker);
+			if (memberBlocker == null) {
+				joiners.add(member);
+			} else if (!isFinishedFor(memberData.getPlayerQuestData(), resolved)) {
+				requester.sendSystemMessage(Component.translatable("message.dragonminez.quest.start.party_member_skipped",
+						member.getGameProfile().getName(), memberBlocker).withStyle(ChatFormatting.YELLOW));
 			}
-			if (memberBlocker == null) joiners.add(member);
 		}
 
 		DMZEvent.QuestStartEvent startEvent = new DMZEvent.QuestStartEvent(
@@ -306,9 +308,7 @@ public final class QuestService {
 				quest,
 				participants
 		);
-		if (NeoForge.EVENT_BUS.post(completeEvent).isCanceled()) {
-			return false;
-		}
+		NeoForge.EVENT_BUS.post(completeEvent);
 
 		pqd.completeQuest(questKey);
 		if (questKey.equals(pqd.getTrackedQuestId())) {
@@ -555,6 +555,7 @@ public final class QuestService {
 		}
 		return true;
 	}
+
 	@Nullable
 	private static Component describeDeliveryBlocker(ServerPlayer player, PlayerQuestData pqd, String questKey,
 													 Quest quest, String npcId) {

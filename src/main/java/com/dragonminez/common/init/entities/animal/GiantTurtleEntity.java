@@ -33,8 +33,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -48,6 +46,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.animation.PlayState;
 
 public class GiantTurtleEntity extends Animal implements GeoEntity, ITextureVariant {
+    @Override public boolean isFood(net.minecraft.world.item.ItemStack stack) { return stack.is(net.minecraft.world.item.Items.SEAGRASS); }
 
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(GiantTurtleEntity.class, EntityDataSerializers.INT);
 
@@ -70,7 +69,7 @@ public class GiantTurtleEntity extends Animal implements GeoEntity, ITextureVari
 
     public GiantTurtleEntity(EntityType<? extends Animal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-		this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
     }
 
     public static AttributeSupplier createAttributes() {
@@ -96,14 +95,9 @@ public class GiantTurtleEntity extends Animal implements GeoEntity, ITextureVari
     }
 
     @Override
-	protected int decreaseAirSupply(int air) {
-		return air;
+    public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) {
+        return false;
     }
-
-	@Override
-	public boolean isFood(ItemStack stack) {
-		return stack.is(ItemTags.TURTLE_FOOD);
-	}
 
     @Override
     public boolean isPushedByFluid() {
@@ -154,7 +148,7 @@ public class GiantTurtleEntity extends Animal implements GeoEntity, ITextureVari
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(VARIANT, 0);
     }

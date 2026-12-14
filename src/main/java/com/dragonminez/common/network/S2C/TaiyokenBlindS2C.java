@@ -1,10 +1,8 @@
 package com.dragonminez.common.network.S2C;
 
-import com.dragonminez.common.network.ClientPacketHandler;
-import com.dragonminez.compat.DistExecutor;
+import com.dragonminez.client.systems.taiyoken.TaiyokenBlindState;
 import net.minecraft.network.FriendlyByteBuf;
 import com.dragonminez.compat.network.NetworkEvent;
-import net.neoforged.api.distmarker.Dist;
 
 import java.util.function.Supplier;
 
@@ -25,8 +23,7 @@ public class TaiyokenBlindS2C {
 	}
 
 	public void handle(Supplier<NetworkEvent.Context> ctx) {
-		ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-				() -> () -> ClientPacketHandler.handleTaiyokenBlind(durationTicks)));
+		ctx.get().enqueueWork(() -> TaiyokenBlindState.startBlind(durationTicks));
 		ctx.get().setPacketHandled(true);
 	}
 }

@@ -25,7 +25,7 @@ public class FriezaCapsuleEntity extends VehicleEntity {
 			.fallbackSeat(0.0D, 7.0D, 0.0D)
 			.tilt(10.0F, 6.0F, 7.0F, 1.0D)
 			.hoverBob(0.06F)
-			.engine(() -> MainSounds.VEHICLE_FRIEZA_CAPSULE_ENGINE.get(), 0.15F, 0.55F, 1.1F, 1.6F)
+			.engine(MainSounds.VEHICLE_FRIEZA_CAPSULE_ENGINE, 0.15F, 0.55F, 1.1F, 1.6F)
 			.dismountBeside()
 			.build();
 

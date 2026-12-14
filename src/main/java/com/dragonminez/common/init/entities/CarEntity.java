@@ -57,8 +57,8 @@ public class CarEntity extends VehicleEntity {
 			.fallbackSeat(-5.5D, 8.5D, 2.0D)
 			.exhaust(EXHAUST, -6.0D, 4.75D, 28.5D)
 			.exhaust(EXHAUST, 6.0D, 4.75D, 28.5D)
-			.engine(() -> MainSounds.VEHICLE_CAR_ENGINE.get(), 0.2F, 0.85F, 0.65F, 1.3F)
-			.boardSound(() -> MainSounds.VEHICLE_DOOR.get())
+			.engine(MainSounds.VEHICLE_CAR_ENGINE, 0.2F, 0.85F, 0.65F, 1.3F)
+			.boardSound(MainSounds.VEHICLE_DOOR)
 			.dismountBeside()
 			.build();
 
@@ -111,7 +111,7 @@ public class CarEntity extends VehicleEntity {
 	}
 
 	@Override
-	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(COLOR, Color.RED.ordinal());
 	}

@@ -1,10 +1,12 @@
 package com.dragonminez.common.quest.objectives;
 
+import lombok.*;
 import com.dragonminez.common.quest.QuestObjective;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+@Getter
 
 public class ItemObjective extends QuestObjective {
 	private final String itemId;
@@ -26,13 +28,5 @@ public class ItemObjective extends QuestObjective {
 			}
 		}
 		return false;
-	}
-
-	public String getItemId() {
-		return this.itemId;
-	}
-
-	public int getCount() {
-		return this.count;
 	}
 }

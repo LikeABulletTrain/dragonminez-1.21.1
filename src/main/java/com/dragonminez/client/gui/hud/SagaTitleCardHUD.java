@@ -4,13 +4,13 @@ import com.dragonminez.Reference;
 import com.dragonminez.client.util.LocalizationUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.client.gui.LayeredDraw;
 
 /**
  * Cinematic title card shown when a saga begins: small header line, then the saga name
@@ -37,8 +37,9 @@ public class SagaTitleCardHUD {
 	}
 
 	public static final LayeredDraw.Layer HUD_SAGA_TITLE_CARD = (guiGraphics, deltaTracker) -> {
-		int width = guiGraphics.guiWidth();
-		int height = guiGraphics.guiHeight();
+        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        int width = guiGraphics.guiWidth();
+        int height = guiGraphics.guiHeight();
 		String name = sagaName;
 		if (name == null) return;
 

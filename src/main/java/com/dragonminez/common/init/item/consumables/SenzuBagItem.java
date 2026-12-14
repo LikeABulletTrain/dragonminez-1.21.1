@@ -2,7 +2,9 @@ package com.dragonminez.common.init.item.consumables;
 
 import com.dragonminez.common.init.MainTags;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -18,10 +20,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +32,7 @@ import java.util.stream.Stream;
 
 public class SenzuBagItem extends Item {
 
+	private static final String TAG_ITEMS = "Items";
 	public static final int MAX_BEANS = 64;
 	private static final int BAR_COLOR = Mth.color(0.4F, 0.8F, 0.4F);
 
@@ -47,74 +48,53 @@ public class SenzuBagItem extends Item {
 		return getContents(bag).mapToInt(ItemStack::getCount).sum();
 	}
 
-	public static Stream<ItemStack> getContents(ItemStack bag) {
-		return bag.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream();
-	}
+    public static Stream<ItemStack> getContents(ItemStack bag) {
+        return bag.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.EMPTY).stream();
+    }
 
-	private static List<ItemStack> getContentStacks(ItemStack bag) {
-		return getContents(bag).map(ItemStack::copy).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-	}
+    private static void setContents(ItemStack bag, List<ItemStack> items) {
+        bag.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
+    }
 
-	private static void setContents(ItemStack bag, List<ItemStack> contents) {
-		bag.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
-	}
+    private static int add(ItemStack bag, ItemStack inserted) {
+        if (!isAllowed(inserted)) return 0;
+        int moved = Math.min(MAX_BEANS - getContentCount(bag), inserted.getCount());
+        if (moved <= 0) return 0;
+        List<ItemStack> items = new ArrayList<>(getContents(bag).map(ItemStack::copy).toList());
+        if (!items.isEmpty() && !inserted.isDamaged() && ItemStack.isSameItemSameComponents(items.getFirst(), inserted)) items.getFirst().grow(moved);
+        else items.addFirst(inserted.copyWithCount(moved));
+        setContents(bag, items);
+        return moved;
+    }
 
-	private static int add(ItemStack bag, ItemStack inserted) {
-		if (inserted.isEmpty() || !isAllowed(inserted)) return 0;
+    private static Optional<ItemStack> removeOne(ItemStack bag) {
+        ItemStack stored = getContents(bag).findFirst().orElse(ItemStack.EMPTY);
+        if (stored.isEmpty()) return Optional.empty();
+        int taken = Math.min(stored.getCount(), stored.getMaxStackSize());
+        ItemStack out = stored.copyWithCount(taken);
+        shrinkEntry(bag, 0, taken);
+        return Optional.of(out);
+    }
 
-		List<ItemStack> contents = getContentStacks(bag);
-		int space = MAX_BEANS - contents.stream().mapToInt(ItemStack::getCount).sum();
-		if (space <= 0) return 0;
-		int moved = Math.min(space, inserted.getCount());
+    private static void shrinkEntry(ItemStack bag, int index, int amount) {
+        List<ItemStack> items = new ArrayList<>(getContents(bag).map(ItemStack::copy).toList());
+        if (index < 0 || index >= items.size()) return;
+        items.get(index).shrink(amount);
+        if (items.get(index).isEmpty()) items.remove(index);
+        setContents(bag, items);
+    }
 
-		ItemStack top = contents.isEmpty() ? ItemStack.EMPTY : contents.get(0);
-		if (!inserted.isDamaged() && ItemStack.isSameItemSameComponents(top, inserted)) {
-			top.grow(moved);
-			contents.set(0, top);
-		} else {
-			contents.add(0, inserted.copyWithCount(moved));
-		}
-		setContents(bag, contents);
-		return moved;
-	}
+    private static boolean hasContents(ItemStack bag) { return getContents(bag).findAny().isPresent(); }
 
-	private static Optional<ItemStack> removeOne(ItemStack bag) {
-		List<ItemStack> contents = getContentStacks(bag);
-		if (contents.isEmpty()) return Optional.empty();
-		ItemStack stored = contents.get(0);
-		int taken = Math.min(stored.getCount(), stored.getMaxStackSize());
-		ItemStack out = stored.copyWithCount(taken);
-		stored.shrink(taken);
-		if (stored.isEmpty()) contents.remove(0);
-		else contents.set(0, stored);
-		setContents(bag, contents);
-		return Optional.of(out);
-	}
-
-	private static void shrinkEntry(ItemStack bag, int index, int amount) {
-		List<ItemStack> contents = getContentStacks(bag);
-		if (index >= contents.size()) return;
-		ItemStack stored = contents.get(index);
-		stored.shrink(amount);
-		if (stored.isEmpty()) contents.remove(index);
-		else contents.set(index, stored);
-		setContents(bag, contents);
-	}
-
-	private static boolean hasContents(ItemStack bag) {
-		return getContents(bag).findAny().isPresent();
-	}
-
-	private static boolean unloadLatestStack(ItemStack bag, Player player) {
-		List<ItemStack> contents = getContentStacks(bag);
-		if (contents.isEmpty()) return false;
-		ItemStack stored = contents.get(0);
-		ItemStack out = stored.copyWithCount(Math.min(stored.getCount(), stored.getMaxStackSize()));
-		int moved = moveToInventory(player.getInventory(), out);
-		if (moved <= 0) return false;
-		shrinkEntry(bag, 0, moved);
-		return true;
-	}
+    private static boolean unloadLatestStack(ItemStack bag, Player player) {
+        ItemStack stored = getContents(bag).findFirst().orElse(ItemStack.EMPTY);
+        if (stored.isEmpty()) return false;
+        ItemStack out = stored.copyWithCount(Math.min(stored.getCount(), stored.getMaxStackSize()));
+        int moved = moveToInventory(player.getInventory(), out);
+        if (moved <= 0) return false;
+        shrinkEntry(bag, 0, moved);
+        return true;
+    }
 
 	private static int moveToInventory(Inventory inventory, ItemStack stack) {
 		int start = stack.getCount();
@@ -129,30 +109,30 @@ public class SenzuBagItem extends Item {
 		return start - stack.getCount();
 	}
 
-	private static int findEdibleIndex(ItemStack bag, Player player, boolean fireUseStart) {
-		List<ItemStack> contents = getContentStacks(bag);
-		for (int i = 0; i < contents.size(); i++) {
-			ItemStack stored = contents.get(i);
-			FoodProperties food = stored.getFoodProperties(player);
-			if (food == null || !player.canEat(food.canAlwaysEat())) continue;
-			if (player.getCooldowns().isOnCooldown(stored.getItem())) continue;
-			if (fireUseStart) {
-				ItemStack probe = stored.copyWithCount(1);
-				LivingEntityUseItemEvent.Start event = NeoForge.EVENT_BUS.post(
-					new LivingEntityUseItemEvent.Start(player, probe, probe.getUseDuration(player)));
-				if (event.isCanceled()) continue;
-			}
-			return i;
-		}
-		return -1;
-	}
+    private static int findEdibleIndex(ItemStack bag, Player player, boolean fireUseStart) {
+        List<ItemStack> items = getContents(bag).toList();
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack stored = items.get(i);
+            FoodProperties food = stored.getFoodProperties(player);
+            if (food == null || !player.canEat(food.canAlwaysEat())) continue;
+            if (player.getCooldowns().isOnCooldown(stored.getItem())) continue;
+            if (fireUseStart) {
+                ItemStack probe = stored.copyWithCount(1);
+                if (EventHooks.onItemUseStart(player, probe, probe.getUseDuration(player)) < 0) continue;
+            }
+            return i;
+        }
+        return -1;
+    }
 
-	private static void eatEntry(ItemStack bag, int index, Level level, Player player) {
-		ItemStack bean = getContentStacks(bag).get(index).copyWithCount(1);
-		shrinkEntry(bag, index, 1);
-		ItemStack eaten = bean.copy();
-		NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Finish(player, eaten, 0, bean.finishUsingItem(level, player)));
-	}
+    private static void eatEntry(ItemStack bag, int index, Level level, Player player) {
+        List<ItemStack> items = getContents(bag).toList();
+        if (index < 0 || index >= items.size()) return;
+        ItemStack bean = items.get(index).copyWithCount(1);
+        shrinkEntry(bag, index, 1);
+        ItemStack eaten = bean.copy();
+        EventHooks.onItemUseFinish(player, eaten, 0, bean.finishUsingItem(level, player));
+    }
 
 	@Override
 	public boolean overrideStackedOnOther(@NotNull ItemStack bag, @NotNull Slot slot, @NotNull ClickAction action, @NotNull Player player) {
@@ -168,7 +148,7 @@ public class SenzuBagItem extends Item {
 		}
 		if (isAllowed(other)) {
 			int space = MAX_BEANS - getContentCount(bag);
-		if (space > 0 && add(bag, slot.safeTake(other.getCount(), space, player)) > 0) {
+			if (space > 0 && add(bag, slot.safeTake(other.getCount(), space, player)) > 0) {
 				playInsertSound(player);
 			}
 			return true;
@@ -250,6 +230,7 @@ public class SenzuBagItem extends Item {
 
 	@Override
 	public void appendHoverText(@NotNull ItemStack stack, Item.TooltipContext context, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
+        net.minecraft.world.level.Level level = context.level();
 		List<ItemStack> contents = getContents(stack).toList();
 		if (contents.isEmpty()) {
 			tooltip.add(Component.translatable("item.dragonminez.senzu_bean_bag.empty").withStyle(ChatFormatting.GRAY));
