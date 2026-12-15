@@ -5,6 +5,7 @@ import com.dragonminez.client.events.FlySkillEvent;
 import com.dragonminez.client.flight.FlightOrientationHandler;
 import com.dragonminez.client.render.HelmetFormLook;
 import com.dragonminez.client.render.shader.DMZShaders;
+import com.dragonminez.client.render.shader.BloomPipeline;
 import com.dragonminez.client.render.util.AuraMeshFactory;
 import com.dragonminez.client.render.util.IrisCompat;
 import com.dragonminez.client.render.util.ModRenderTypes;
@@ -177,6 +178,7 @@ public class AuraRenderer {
 	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
 		ResourceLocation texture, float[] color, float alpha, float speed, boolean ground, boolean localThirdPersonCompat) {
 		captureAuraBloom(mesh, texture, poseStack.last().pose(), projectionMatrix, color, alpha, speed);
+		configureAuraSkyMask(shader, localThirdPersonCompat);
 		mesh.bind();
 
 		if (!localThirdPersonCompat) {
@@ -204,6 +206,17 @@ public class AuraRenderer {
 			if (hadStencilTest) GL11.glEnable(GL11.GL_STENCIL_TEST);
 			else GL11.glDisable(GL11.GL_STENCIL_TEST);
 		}
+	}
+
+	private static void configureAuraSkyMask(ShaderInstance shader, boolean enabled) {
+		if (shader != DMZShaders.auraShader) return;
+
+		int visibilityTexture = enabled
+				? BloomPipeline.prepareAuraSkyVisibility(Minecraft.getInstance().getMainRenderTarget())
+				: 0;
+		boolean maskSky = visibilityTexture > 0;
+		shader.safeGetUniform("MaskSky").set(maskSky ? 1.0f : 0.0f);
+		if (maskSky) shader.setSampler("SkyVisibility", visibilityTexture);
 	}
 
 	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
@@ -260,6 +273,7 @@ public class AuraRenderer {
 		if (shader == null) return;
 
 		shader.safeGetUniform("bloomMode").set(1.0f);
+		shader.safeGetUniform("MaskSky").set(0.0f);
 		shader.safeGetUniform("speed").set(speed);
 		shader.safeGetUniform("ProjMat").set(projectionMatrix);
 		shader.safeGetUniform("modelMatrix").set(modelMatrix);

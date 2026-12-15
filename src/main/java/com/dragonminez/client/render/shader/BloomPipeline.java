@@ -25,6 +25,7 @@ public final class BloomPipeline {
 	private static final int MAX_FAILURES = 3;
 
 	private static TextureTarget mask;
+	private static TextureTarget skyVisibility;
 	private static final TextureTarget[] levels = new TextureTarget[LEVELS];
 	private static final TextureTarget[] scratch = new TextureTarget[LEVELS];
 
@@ -35,18 +36,62 @@ public final class BloomPipeline {
 
 	private static boolean maskCleared;
 	private static boolean pending;
+	private static boolean maskAuraBloomAgainstSky;
+	private static boolean skyVisibilityReady;
 	private static int restoreFramebuffer;
 
 	private BloomPipeline() {}
 
 	public static void resetFrame() {
 		pending = false;
+		maskAuraBloomAgainstSky = false;
+		skyVisibilityReady = false;
 		maskCleared = false;
 		redrawAttached = false;
 	}
 
 	public static boolean hasPendingBloom() {
 		return pending;
+	}
+
+	public static int prepareAuraSkyVisibility(RenderTarget main) {
+		int depthTexture = main.getDepthTextureId();
+		ShaderInstance skyMask = DMZShaders.bloomSkyMaskShader;
+		if (depthTexture <= 0 || skyMask == null) return 0;
+
+		int bound = GlStateManager.getBoundFramebuffer();
+		if (mask == null || mask.width != main.width || mask.height != main.height) {
+			ensureTargets(main, bound);
+			skyVisibilityReady = false;
+		}
+		if (!skyVisibilityReady) {
+			boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+			boolean stencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+			boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+			boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+			boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+			RenderSystem.disableDepthTest();
+			RenderSystem.disableBlend();
+			RenderSystem.disableCull();
+			GL11.glDisable(GL11.GL_STENCIL_TEST);
+			RenderSystem.depthMask(false);
+			skyVisibility.bindWrite(true);
+			skyMask.setSampler("SceneDepth", depthTexture);
+			drawQuad(skyMask, AuraMeshFactory.getFullscreenQuad());
+			main.bindWrite(false);
+			if (depthTest) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+			if (stencilTest) GL11.glEnable(GL11.GL_STENCIL_TEST); else GL11.glDisable(GL11.GL_STENCIL_TEST);
+			if (blend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
+			if (cull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+			RenderSystem.depthMask(depthMask);
+			skyVisibilityReady = true;
+		}
+		maskAuraBloomAgainstSky = true;
+		return skyVisibility.getColorTextureId();
+	}
+
+	public static void maskAuraBloomFromSky() {
+		maskAuraBloomAgainstSky = true;
 	}
 
 	public static boolean beginRedraw(RenderTarget main) {
@@ -137,7 +182,8 @@ public final class BloomPipeline {
 		maskCleared = false;
 
 		ShaderInstance composite = DMZShaders.bloomCompositeShader;
-		if (!shadersReady() || mask == null) return;
+		ShaderInstance skyMask = DMZShaders.bloomSkyMaskShader;
+		if (!shadersReady() || mask == null || skyMask == null) return;
 		if (mask.width != main.width || mask.height != main.height) return;
 
 		RenderSystem.disableDepthTest();
@@ -145,6 +191,8 @@ public final class BloomPipeline {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		VertexBuffer quad = AuraMeshFactory.getFullscreenQuad();
+		int skyVisibilityTexture = maskAuraBloomAgainstSky ? prepareAuraSkyVisibility(main) : 0;
+		boolean shouldMaskSky = skyVisibilityTexture > 0;
 
 		RenderTarget source = mask;
 		for (int i = 0; i < LEVELS; i++) {
@@ -156,8 +204,10 @@ public final class BloomPipeline {
 		composite.setSampler("Bloom0", levels[0]);
 		composite.setSampler("Bloom1", levels[1]);
 		composite.setSampler("Bloom2", levels[2]);
+		composite.setSampler("SkyVisibility", skyVisibility);
 		composite.safeGetUniform("Intensity").set(INTENSITY);
 		composite.safeGetUniform("Spread").set(SPREAD);
+		composite.safeGetUniform("MaskSky").set(shouldMaskSky ? 1.0f : 0.0f);
 		composite.apply();
 		RenderSystem.enableBlend();
 		RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
@@ -174,6 +224,8 @@ public final class BloomPipeline {
 	public static void reset() {
 		if (mask != null) mask.destroyBuffers();
 		mask = null;
+		if (skyVisibility != null) skyVisibility.destroyBuffers();
+		skyVisibility = null;
 		for (int i = 0; i < LEVELS; i++) {
 			if (levels[i] != null) levels[i].destroyBuffers();
 			if (scratch[i] != null) scratch[i].destroyBuffers();
@@ -237,6 +289,8 @@ public final class BloomPipeline {
 		if (mask != null && mask.width == main.width && mask.height == main.height) return false;
 
 		mask = resize(mask, main.width, main.height);
+		skyVisibility = resize(skyVisibility, main.width, main.height);
+		skyVisibilityReady = false;
 		for (int i = 0; i < LEVELS; i++) {
 			int w = Math.max(1, main.width >> (i + 1));
 			int h = Math.max(1, main.height >> (i + 1));

@@ -4,9 +4,11 @@ in vec2 v_texCoord;
 out vec4 fragColor;
 
 uniform sampler2D Sampler0;
+uniform sampler2D SkyVisibility;
 uniform float speed;
 uniform float alp1;
 uniform float bloomMode;
+uniform float MaskSky;
 
 uniform vec4 color1;
 uniform vec4 color2;
@@ -39,6 +41,10 @@ vec4 adjustColor(vec4 colorTex) {
 }
 
 void main() {
+    if (MaskSky > 0.5) {
+        float visible = texelFetch(SkyVisibility, ivec2(gl_FragCoord.xy), 0).r;
+        if (visible < 0.5) discard;
+    }
     // Aislar índices de los frames
     float currentFrameIdx = floor(mod(speed, 4.0));
     float nextFrameIdx = floor(mod(speed + 1.0, 4.0));
