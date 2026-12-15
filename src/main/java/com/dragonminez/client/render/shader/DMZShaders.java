@@ -24,6 +24,7 @@ public class DMZShaders {
 	public static ShaderInstance bloomDownShader;
 	public static ShaderInstance bloomBlurShader;
 	public static ShaderInstance bloomCompositeShader;
+	public static ShaderInstance bloomSkyMaskShader;
 	public static ShaderInstance lightningShader;
 	public static ShaderInstance lightningBoltShader;
 	public static ShaderInstance outlineShader;
@@ -92,6 +93,11 @@ public class DMZShaders {
 						ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "bloom_composite"),
 						DefaultVertexFormat.POSITION),
 				shaderInstance -> bloomCompositeShader = shaderInstance);
+
+		event.registerShader(new ShaderInstance(event.getResourceProvider(),
+						ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "bloom_sky_mask"),
+						DefaultVertexFormat.POSITION),
+				shaderInstance -> bloomSkyMaskShader = shaderInstance);
 
 		event.registerShader(new ShaderInstance(event.getResourceProvider(),
 						ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "lightning"),

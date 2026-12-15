@@ -10,8 +10,10 @@
 uniform sampler2D Bloom0;
 uniform sampler2D Bloom1;
 uniform sampler2D Bloom2;
+uniform sampler2D SkyVisibility;
 uniform float Intensity;
 uniform float Spread;
+uniform float MaskSky;
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -30,6 +32,7 @@ vec3 tonemap(vec3 c) {
 }
 
 void main() {
+    if (MaskSky > 0.5 && texture(SkyVisibility, texCoord).r < 0.5) discard;
     vec4 bloom = texture(Bloom0, texCoord) * levelWeight(0.8)
                + texture(Bloom1, texCoord) * levelWeight(0.6)
                + texture(Bloom2, texCoord) * levelWeight(0.4);
