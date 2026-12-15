@@ -87,6 +87,22 @@ public class ModRenderTypes extends RenderType {
                         .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                         .createCompositeState(false));
     }
+    public static RenderType getCustomAuraDepthTestedCompat(ResourceLocation texture) {
+        return RenderType.create("dragonminez_custom_aura_depth_tested_compat",
+                DefaultVertexFormat.POSITION_COLOR_NORMAL,
+                VertexFormat.Mode.QUADS,
+                256,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(() -> DMZShaders.auraShader))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(RenderStateShard.NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                        .createCompositeState(false));
+    }
 
     public static RenderType getCustomLightningCompat(ResourceLocation texture) {
         return RenderType.create("dragonminez_custom_lightning_compat",

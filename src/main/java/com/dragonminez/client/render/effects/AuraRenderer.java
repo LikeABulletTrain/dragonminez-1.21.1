@@ -114,7 +114,7 @@ public class AuraRenderer {
 	}
 
 	private static RenderType auraType(ResourceLocation texture, boolean localThirdPerson) {
-		return localThirdPerson ? ModRenderTypes.getCustomAuraCompat(texture) : auraType(texture);
+		return localThirdPerson ? ModRenderTypes.getCustomAuraDepthTestedCompat(texture) : auraType(texture);
 	}
 
 	public static RenderType lightningType(ResourceLocation texture) {
@@ -154,39 +154,39 @@ public class AuraRenderer {
 	}
 
 	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
-									 ResourceLocation texture, float[] color, float alpha, float speed, boolean ground, boolean ignoreSceneDepth) {
+		ResourceLocation texture, float[] color, float alpha, float speed, boolean ground, boolean localThirdPersonCompat) {
 		captureAuraBloom(mesh, texture, poseStack.last().pose(), projectionMatrix, color, alpha, speed);
 		mesh.bind();
-		// Both flags are captured and restored exactly. An earlier version disabled the stencil
-		// test and never re-enabled it, so after the local third-person aura drew, stencil testing
-		// stayed off for everything rendered afterwards — including DMZ's own stencil effects,
-		// which clear GL_STENCIL_BUFFER_BIT and then rely on the test being live. Restoring the
-		// prior value rather than forcing "enabled" matters because this runs mid-frame and the
-		// caller's state is not ours to assume.
-		boolean hadDepthTest = false;
-		boolean hadStencilTest = false;
-		if (ignoreSceneDepth) {
-			// RenderType state can be reapplied by VertexBuffer.drawWithShader on 1.21.
-			// Force this at the actual draw boundary for the local third-person aura.
-			hadDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-			hadStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
-			GL11.glDisable(GL11.GL_DEPTH_TEST);
-			GL11.glDisable(GL11.GL_STENCIL_TEST);
+
+		if (!localThirdPersonCompat) {
+			mesh.drawWithShader(poseStack.last().pose(), projectionMatrix, shader);
+			return;
 		}
-		mesh.drawWithShader(poseStack.last().pose(), projectionMatrix, shader);
-		if (ignoreSceneDepth) {
-			if (hadDepthTest) {
-				GL11.glEnable(GL11.GL_DEPTH_TEST);
-				GL11.glDepthFunc(GL11.GL_LEQUAL);
-			}
-			if (hadStencilTest) {
-				GL11.glEnable(GL11.GL_STENCIL_TEST);
-			}
+
+		boolean hadDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+		boolean hadStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+		boolean hadDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+		int previousDepthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+		// Keep the local aura outside the stencil mask, but let nearer scene geometry occlude it.
+		GL11.glEnable(GL11.GL_DEPTH_TEST);
+		GL11.glDepthFunc(GL11.GL_LEQUAL);
+		GL11.glDepthMask(false);
+		GL11.glDisable(GL11.GL_STENCIL_TEST);
+
+		try {
+			mesh.drawWithShader(poseStack.last().pose(), projectionMatrix, shader);
+		} finally {
+			if (hadDepthTest) GL11.glEnable(GL11.GL_DEPTH_TEST);
+			else GL11.glDisable(GL11.GL_DEPTH_TEST);
+			GL11.glDepthFunc(previousDepthFunction);
+			GL11.glDepthMask(hadDepthMask);
+			if (hadStencilTest) GL11.glEnable(GL11.GL_STENCIL_TEST);
+			else GL11.glDisable(GL11.GL_STENCIL_TEST);
 		}
 	}
 
 	private static void applyAndDraw(VertexBuffer mesh, PoseStack poseStack, Matrix4f projectionMatrix, ShaderInstance shader,
-									 ResourceLocation texture, float[] color, float alpha, float speed, boolean ground) {
+		ResourceLocation texture, float[] color, float alpha, float speed, boolean ground) {
 		applyAndDraw(mesh, poseStack, projectionMatrix, shader, texture, color, alpha, speed, ground, false);
 	}
 
@@ -1221,9 +1221,9 @@ public class AuraRenderer {
 
 				shader.safeGetUniform("alp1").set((1.0f - crossFactor) * finalAlpha);
 				shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-				RenderType mainRender = auraType(mainTex);
+				RenderType mainRender = auraType(mainTex, localThirdPerson);
 				customSetup(mainRender, mainTex, shader);
-				applyAndDraw(mesh, poseStack, projectionMatrix, shader, mainTex, layer.color, (1.0f - crossFactor) * finalAlpha, animSpeed, false);
+				applyAndDraw(mesh, poseStack, projectionMatrix, shader, mainTex, layer.color, (1.0f - crossFactor) * finalAlpha, animSpeed, false, localThirdPerson);
 				customClear(mainRender);
 
 				poseStack.pushPose();
@@ -1232,11 +1232,11 @@ public class AuraRenderer {
 
 				poseStack.translate(0.0, -0.25, 0.0);
 
-				RenderType sparkingRender = auraType(sparkingTex);
+				RenderType sparkingRender = auraType(sparkingTex, localThirdPerson);
 				customSetup(sparkingRender, sparkingTex, shader);
 				shader.safeGetUniform("alp1").set((1.0f - crossFactor) * finalAlpha * 0.8f);
 				shader.safeGetUniform("modelMatrix").set(poseStack.last().pose());
-				applyAndDraw(mesh, poseStack, projectionMatrix, shader, sparkingTex, layer.color, (1.0f - crossFactor) * finalAlpha * 0.8f, animSpeed, false);
+				applyAndDraw(mesh, poseStack, projectionMatrix, shader, sparkingTex, layer.color, (1.0f - crossFactor) * finalAlpha * 0.8f, animSpeed, false, localThirdPerson);
 				customClear(sparkingRender);
 				poseStack.popPose();
 			}
